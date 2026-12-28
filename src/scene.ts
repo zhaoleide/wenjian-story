@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Beast } from './beasts'
+import { BeastBatch } from './beastBatch'
 import { Summons } from './spirits'
 import { Companions } from './companions'
 import { Effects } from './effects'
@@ -19,6 +20,7 @@ export class Stage {
   spirits = new Summons(this.scene)
   companions = new Companions(this.scene)
   actors = new Map<number, Beast>()
+  private crowd = new BeastBatch(this.scene)
   chest = new T.Group()
   clock = 0
   camera = new T.PerspectiveCamera(38, 1, 0.1, 110)
@@ -122,6 +124,7 @@ export class Stage {
       this.scene.add(this.world.root)
     }
     this.effects.clear()
+    this.crowd.clear()
     this.regalia.reset()
     this.people.clear()
     this.talking = 0
@@ -269,6 +272,7 @@ export class Stage {
       !!speaker
     )
     fx.frame(g, dt, destination, halo)
+    this.crowd.draw(this.actors.values(), this.clock, v.run ? -1 - v.run.id : v.realm, this.lens)
     this.renderer.render(this.scene, this.lens)
   }
 }

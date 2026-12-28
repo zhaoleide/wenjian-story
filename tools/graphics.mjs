@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url)
 export const THREE = require('three')
 const bundle = await build({
   stdin: {
-    contents: ['realmSurfaces', 'realmScene', 'companions', 'beasts']
+    contents: ['realmSurfaces', 'realmScene', 'companions', 'beasts', 'beastBatch']
       .map(file => "export * from './src/" + file + ".ts'")
       .join('\n'),
     resolveDir: process.cwd(),

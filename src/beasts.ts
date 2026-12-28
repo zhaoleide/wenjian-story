@@ -464,6 +464,7 @@ function boneCrown(){
 export class Beast {
   root = new T.Group()
   body: T.Mesh
+  readonly meshes: T.Mesh[] = []
   parts: Piece[]
   stopped = false
   readonly size: number
@@ -477,7 +478,9 @@ export class Beast {
     const def = design(spec, boss)
     this.body = def.body.clone(true)
     this.body.traverse(m => {
-      if (m instanceof T.Mesh && m.material === lit) m.material = this.material
+      if (!(m instanceof T.Mesh)) return
+      this.meshes.push(m)
+      if (m.material === lit) m.material = this.material
     })
     this.root.add(this.body)
     this.parts = def.parts.map((p, i) => ({ ...p, mesh: this.body.children[i + 1] as T.Mesh }))
