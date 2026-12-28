@@ -94,7 +94,7 @@ export function tactic(g,i,style='auto'){
   g.events=[]
   g.notices=[]
 }
-export function play(g,seconds=520,choice=0,style='auto',check=()=>{}){
+export function play(g,seconds=520,choice=0,style='auto',check=()=>{},atRest=()=>{}){
   let phase=-1,min=1
   for(let i=0;i<seconds*60;i++){
     if(g.mode==='fallen'||g.voyage.finished||!g.voyage.active)break
@@ -102,6 +102,7 @@ export function play(g,seconds=520,choice=0,style='auto',check=()=>{}){
     if(!g.voyage.battle){
       if(!g.voyage.wait)break
       snapshot(g)
+      atRest(g)
       if(!g.voyage.proceed())throw Error('cannot proceed')
       continue
     }
