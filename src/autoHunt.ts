@@ -32,6 +32,12 @@ function grounds(g: Game, origin: Pos): Pack[] {
   return around(origin, 36).filter(h => !h.site && h.zone === g.wild.region)
 }
 
+function packName(pack: Pack) {
+  // An adjacent outpost can join an ordinary patrol's fight.
+  if ('core' in pack) return pack.site?.name ?? (gate(pack) ? gateName(pack) : '巡逻妖群')
+  return pack.den?.name ?? '巡逻妖群'
+}
+
 export class AutoHunt {
   private session?: Session
   private target?: Pack
@@ -80,7 +86,7 @@ export class AutoHunt {
     this.hiddenRemainder = 0
     this.input.dx = this.input.dz = 0
     this.input.aim = null
-    g.notice('自动挂机已开启 · 移动或手动出招可停止')
+    g.notice('挂机中 · 移动或出招可停止')
     return true
   }
   stop(silent = false) {
@@ -237,7 +243,7 @@ export class AutoHunt {
       active: true as const,
       phase: this.phase,
       remaining: Math.max(0, Math.ceil(this.wake - g.time)),
-      target: t && { id: t.id, level: this.level(t), name: 'core' in t && gate(t) ? gateName(t) : '巡逻妖群' },
+      target: t && { id: t.id, level: this.level(t), name: packName(t) },
       seconds: Math.floor(g.time - run.since + 1e-6),
       kills: s.kills - run.kills,
       xp,

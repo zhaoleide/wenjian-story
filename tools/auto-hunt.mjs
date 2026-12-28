@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { parseProgress } from './logic.mjs'
 
-const dir = 'output/auto-hunt'
+const dir = 'output/' + (process.env.HUNT_OUTPUT || 'auto-hunt')
 mkdirSync(dir, { recursive: true })
 const url = pathToFileURL('dist/问剑山海-归灯.html').href
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
@@ -49,11 +49,26 @@ async function check(width, height, touch) {
     await tick(100)
     assert(await button.isVisible(), '自动挂机开关不可见')
     assert.equal(await button.getAttribute('aria-pressed'), 'false')
+    assert.equal(await button.getAttribute('aria-keyshortcuts'), 'U')
+    assert.match(await button.getAttribute('title'), /自动挂机 U/)
     await snap('off')
+    if (touch && height > width) {
+      assert(
+        await page.evaluate(() => {
+          const tools = document.querySelector('.sky-tools').getBoundingClientRect()
+          return [...document.querySelectorAll('#landmarks .pin.main')].every(el => {
+            const r = el.getBoundingClientRect()
+            return r.right <= tools.left || r.bottom <= tools.top || r.top >= tools.bottom
+          })
+        }),
+        '右侧工具遮挡初始人物名'
+      )
+    }
     await toggle()
     let s = await tick(350)
     assert(s.autoHunt.active && (await ledger.isVisible()))
     assert.equal(await button.getAttribute('aria-pressed'), 'true')
+    assert.match(await button.getAttribute('title'), /停止挂机 U/)
     assert(
       await button.evaluate(el => {
         const r = el.getBoundingClientRect()
@@ -74,6 +89,14 @@ async function check(width, height, touch) {
     )
     await tick(1150)
     await snap('action')
+    assert(
+      await button.evaluate(el => {
+        const b = el.getBoundingClientRect()
+        const message = document.querySelector('#message').getBoundingClientRect()
+        return message.bottom <= b.top || message.top >= b.bottom || message.right <= b.left
+      }),
+      '挂机提示遮挡停止按钮'
+    )
     await page.evaluate(() => window.dispatchEvent(new Event('blur')))
     assert.equal((await tick()).panel, '')
     await click('[data-do=pause]')
@@ -116,24 +139,61 @@ async function check(width, height, touch) {
     if (!touch) {
       // Simulate a throttled tab. With no foreground frames, the visibility
       // handler must run the same battle and persist pickups before returning.
+      const hide = () =>
+        page.evaluate(() => {
+          window.resumeTime()
+          Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+          document.dispatchEvent(new Event('visibilitychange'))
+        })
+      const show = () =>
+        page.evaluate(() => {
+          delete document.hidden
+          document.dispatchEvent(new Event('visibilitychange'))
+          window.advanceTime(0)
+        })
       await toggle()
-      await page.evaluate(() => {
-        window.resumeTime()
-        Object.defineProperty(document, 'hidden', { configurable: true, value: true })
-        document.dispatchEvent(new Event('visibilitychange'))
-      })
+      await hide()
       await page.clock.fastForward(45000)
       const background = await stored()
       assert(background.kills > save.kills)
-      await page.evaluate(() => {
-        delete document.hidden
-        document.dispatchEvent(new Event('visibilitychange'))
-        window.advanceTime(0)
-      })
+      await show()
       const returned = await tick()
       assert(!returned.panel && returned.autoHunt.active && returned.autoHunt.seconds >= 45)
       assert.equal(returned.autoHunt.kills, background.kills - save.kills)
       report.background = returned.autoHunt
+      for (const failure of ['full', 'conflict']) {
+        if (failure === 'conflict') {
+          await page.reload()
+          await start()
+          await toggle()
+        }
+        await hide()
+        const protectedData = await page.evaluate(failure => {
+          const key = 'wenjian.guideng.v2'
+          if (failure === 'full') {
+            const write = Storage.prototype.setItem
+            Storage.prototype.setItem = function (k, v) {
+              if (k === key) throw new DOMException('no space', 'QuotaExceededError')
+              return write.call(this, k, v)
+            }
+          } else {
+            // Another tab's update can be observed before its storage event arrives.
+            const data = JSON.parse(localStorage.getItem(key))
+            data.stones++
+            localStorage.setItem(key, JSON.stringify(data))
+          }
+          return localStorage.getItem(key)
+        }, failure)
+        await page.clock.fastForward(18000)
+        await page.clock.fastForward(9000)
+        await show()
+        const protectedState = await tick()
+        assert.equal(protectedState.panel, 'pause', '后台存档异常时应暂停 · ' + failure)
+        assert(!protectedState.autoHunt.active)
+        assert.match(await page.locator('#screen').innerText(), failure === 'full' ? /浏览器无法保存/ : /其他窗口/)
+        assert.equal(await page.evaluate(() => localStorage.getItem('wenjian.guideng.v2')), protectedData)
+        assert(await page.locator('#screen [data-do=export]').isVisible())
+      }
     }
     report.results.push({ width, height, touch, ...a })
     console.log('PASS', width, a.kills, 'kills,', a.gear, 'drops')

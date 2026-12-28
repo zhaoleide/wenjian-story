@@ -269,7 +269,7 @@ export class Wild {
   }
   private explore(p: Pos) {
     const g = this.g
-    if (this.pin && dist(this.pin, p) < 2.35) {
+    if (this.pin && !g.autoHunt.active && dist(this.pin, p) < 2.35) {
       g.notice('抵达路标 · ' + this.pin.label)
       this.pin = undefined
     }

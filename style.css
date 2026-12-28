@@ -4123,10 +4123,11 @@ header .pages {
 .hunt-totals {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1px 13px;
+  gap: 1px 20px;
   border-top: 1px solid #efce8e45;
   padding-top: 5px;
   color: #bcd0c9;
+  background: linear-gradient(#efce8e38, #efce8e38) 50% 85% / 1px 80% no-repeat;
 }
 .hunt-totals span {
   display: flex;
@@ -4146,17 +4147,17 @@ header .pages {
     font-size: 16px;
   }
   #hunt-ledger header { font-size: 19px; }
-  .hunt-totals { gap: 0 10px; }
+  .hunt-totals { gap: 0 16px; }
 }
-@media (max-width: 380px) and (orientation: portrait) {
-  .sky-tools #auto-hunt {
-    width: 70px;
-    gap: 1px;
-    font-size: 15px;
-  }
-}
-@media (max-height: 540px) {
+@media (max-height: 540px) and (orientation: landscape) {
   .sky-tools #auto-hunt { width: 100%; }
+  #hud.hunting ~ #message {
+    bottom: 25%;
+    font-size: 12px;
+    width: max-content;
+    max-width: calc(100vw - 292px);
+    padding: 5px 10px;
+  }
 }
 #dots i.haven,
 #dots i.lord,
@@ -4837,16 +4838,27 @@ header .pages {
   }
 }
 
-@media (max-width: 380px) and (orientation: portrait) {
+@media (max-width: 450px) and (orientation: portrait) {
+  #hud.hunting ~ #message {
+    width: max-content;
+    max-width: calc(100vw - 136px);
+    padding: 5px 9px;
+    font-size: 12px;
+    bottom: 25%;
+  }
+  #landmarks .pin {
+    padding-inline: 10px;
+  }
   .sky-tools {
     top: 174px;
-    width: 60px;
+    width: 76px;
     right: 12px;
     gap: 7px;
   }
-  .sky-tools button {
-    width: 60px;
-    height: 54px;
+  .sky-tools button,
+  .sky-tools #auto-hunt {
+    width: 76px;
+    height: 56px;
     flex-direction: column;
     font-size: 15px;
     gap: 0;
@@ -6093,7 +6105,7 @@ header .pages {
   .realm-main{grid-template-columns:42% 1fr}
   .realm-instance{grid-template-columns:148px 1fr}
 }
-@media(max-height:540px){
+@media(max-height:540px) and (orientation:landscape){
   .sky-tools{grid-template-columns:repeat(2,auto);width:auto}
   .sky-tools button {width:94px}
   .sky-tools kbd{display:none}

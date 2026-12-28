@@ -804,8 +804,10 @@ export class Journey {
   }
   guide(wish?: boolean, override?: Marker) {
     if (!this.ready || this.newArt) return
-    this.g.wild.pin = undefined
-    if (wish !== undefined && !this.escort) {
+    // A hunting detour borrows the route without changing the player's quest.
+    const detour = this.g.autoHunt.active && override?.id === 'field'
+    if (!detour) this.g.wild.pin = undefined
+    if (!detour && wish !== undefined && !this.escort) {
       this.course = undefined
       this.targetWish = wish && this.sideOpen
       this.tempest.tracking = override?.priority === 'trial'

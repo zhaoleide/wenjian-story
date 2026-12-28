@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Game, around, gate, idle, markersByDomain, newSave, realmOf, respawnTime, threshold } from './logic.mjs'
-import { advanced, setup, snapshot } from './pilgrim.mjs'
+import {
+  Game,
+  around,
+  gate,
+  habitats,
+  idle,
+  markersByDomain,
+  newSave,
+  realmOf,
+  respawnTime,
+  threshold,
+} from './logic.mjs'
+import { advanced, equipped, setup, snapshot } from './pilgrim.mjs'
 
 function play(g, seconds, inspect = () => {}) {
   const input = idle()
@@ -199,4 +210,46 @@ test('挂机照常消耗还灵丹并受冷却限制，阵亡后停止，复活�
   assert(g.enter(0))
   play(g, 2)
   assert(!g.autoHunt.active && g.save.kills === kills)
+})
+
+test('临时挂机航线保留玩家的路标、灯愿和风雷试炼追踪', () => {
+  for (const trial of [false, true]) {
+    const s = equipped(3)
+    s.step = 1
+    const g = new Game(s, 45)
+    if (trial) g.journey.tempest.guide()
+    else g.journey.guide(true)
+    g.journey.stop()
+    assert(g.wild.mark({ x: 12, z: 75 }, '唐梨'))
+    const original = g.journey.target.id
+    assert.equal(g.journey.tempest.tracking, trial)
+    assert.equal(g.journey.targetWish, !trial)
+    assert(g.autoHunt.start())
+    play(g, 6)
+    assert(g.kills)
+    g.autoHunt.stop()
+    assert.equal(g.wild.pin?.label, '唐梨')
+    assert.equal(g.journey.target.id, original)
+    assert.equal(g.journey.tempest.tracking, trial)
+    assert.equal(g.journey.targetWish, !trial)
+  }
+})
+
+test('遇上主动围攻的妖寨，挂机栏显示真实地点', () => {
+  const h = habitats.find(h => h.site?.kind === 'den' && h.zone === 0)
+  const m = markersByDomain[0].find(p => p.kind === 'den')
+  for (const spot of [h, m]) {
+    const s = advanced()
+    if (spot === m) {
+      s.sky.realm = 1
+      s.sky.stops[0] = [m.x, m.z, false]
+    }
+    const g = new Game(s, 42)
+    if (spot === h) Object.assign(g.player, g.wild.local(h))
+    play(g, 0.1)
+    if (spot === m) g.voyage.alert(g.mobs.find(e => e.away?.patrol?.den === m))
+    assert(g.inCombat && g.autoHunt.start())
+    play(g, 0.02)
+    assert.equal(g.autoHunt.state().target.name, spot === h ? h.site.name : m.name)
+  }
 })

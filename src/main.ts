@@ -120,6 +120,18 @@ async function boot() {
     $('hud').hidden = true
     system()
   }
+  function protectHunt() {
+    // Keep the warning and export controls visible even if a background save
+    // detects a conflicting tab before its storage event has been delivered.
+    if (!g.autoHunt.active) return
+    g.autoHunt.stop(true)
+    if (playing && !drill && !panels.menu) panels.open('pause')
+  }
+  function saveProgress() {
+    if (store.locked) return
+    store.save(g)
+    if (store.locked) protectHunt()
+  }
   function home() {
     g.autoHunt.stop(true)
     g.collect()
@@ -127,7 +139,7 @@ async function boot() {
     const saved = g.snapshot()
     g.save.wild = saved.wild
     if (saved.sky) g.save.sky = saved.sky
-    store.save(g)
+    saveProgress()
     // A failed write leaves the live character available on this tab until explicitly discarded.
     temporary = store.locked
     playing = false
@@ -293,7 +305,7 @@ async function boot() {
       if (k === 'auto-hunt') {
         release()
         if (g.autoHunt.active) g.autoHunt.stop()
-        else g.autoHunt.start()
+        else if (g.autoHunt.start() && store.locked) g.notice('本页进度无法自动保存，请在暂停菜单导出')
         step(0, true)
         return
       }
@@ -409,7 +421,7 @@ async function boot() {
   })
   window.addEventListener('storage', e => {
     if (!store.changed(e)) return
-    g.autoHunt.stop(true)
+    protectHunt()
     if (panels.menu === 'pause' || panels.menu === 'result') panels.render()
     if (!playing) title()
     if (playing) hud.toast(store.message)
@@ -422,7 +434,7 @@ async function boot() {
     const now = performance.now()
     if (playing && !drill && !panels.menu && !manual && g.autoHunt.active) {
       g.autoHunt.advanceHidden((now - hiddenAt) / 1000)
-      if (g.dirty) store.save(g)
+      if (g.dirty) saveProgress()
     }
     hiddenAt = now
   }
@@ -435,13 +447,13 @@ async function boot() {
   }
   window.addEventListener('pagehide', () => {
     endHiddenHunt()
-    if (playing) store.save(g)
+    if (playing) saveProgress()
   })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       release()
       sound.pause()
-      if (playing) store.save(g)
+      if (playing) saveProgress()
       if (playing && !panels.menu && !drill) {
         if (g.autoHunt.active && hiddenTimer === undefined) {
           hiddenAt = performance.now()
@@ -753,7 +765,7 @@ async function boot() {
       sound.mood(g.inCombat)
       stage.draw(g, dt, destination)
       hud.update(stage, dt)
-      if (g.dirty) store.save(g)
+      if (g.dirty) saveProgress()
       if (!panels.menu && !g.journey.scene && !g.journey.newArt && (g.mode === 'fallen' || g.mode === 'clear'))
         panels.open('result')
     }

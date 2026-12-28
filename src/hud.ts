@@ -91,7 +91,7 @@ export class Hud {
       <button data-do="realm" id="realm-btn">${icon('beacon',17)}五界图<kbd>Y</kbd></button>
       <button data-do="ride" id="fly-btn">${icon('blade', 17)}<span id="fly-label">御剑</span><kbd>Shift</kbd></button>
       <button data-do="stable" id="stable-btn" title="坐骑谱 C · 上下骑 X · 换乘 Z"><i id="steed-icon"></i><span id="steed-label">坐骑</span><kbd>C</kbd></button>
-      <button data-do="auto-hunt" id="auto-hunt" aria-pressed="false" title="自动挂机 U · 附近寻怪、出招、拾取，移动即停止">${icon('hunt', 19)}<span id="hunt-label">自动挂机</span><kbd>U</kbd></button>
+      <button data-do="auto-hunt" id="auto-hunt" aria-keyshortcuts="U">${icon('hunt', 19)}<span id="hunt-label">自动挂机</span><kbd>U</kbd></button>
     </nav>
     <div id="boss" hidden><span id="boss-name"></span>${line('boss-hp')}</div>
     <div id="banner"></div>
@@ -225,17 +225,24 @@ export class Hud {
     this.floats.push({ el, x: v.x, z: v.z, time: 0, life, y, dx, uid: v.uid })
   }
   private hunt() {
-    const g = this.game, h = g.autoHunt, report = h.state()
+    const g = this.game,
+      h = g.autoHunt,
+      report = h.state()
     const toggle = $<HTMLButtonElement>('auto-hunt')
-    toggle.hidden = !report.active && !h.available
-    toggle.setAttribute('aria-pressed', String(report.active))
-    write('hunt-label', report.active ? '停止挂机' : '自动挂机')
-    $('hunt-ledger').hidden = !report.active
-    $('hud').classList.toggle('hunting', report.active)
+    const hide = !report.active && !h.available
+    if (toggle.hidden !== hide) toggle.hidden = hide
+    if (toggle.getAttribute('aria-pressed') !== String(report.active)) {
+      toggle.setAttribute('aria-pressed', String(report.active))
+      toggle.title = report.active ? '停止挂机 U · 移动或出招也能接管' : '自动挂机 U · 附近寻怪、出招、拾取'
+      write('hunt-label', report.active ? '停止挂机' : '自动挂机')
+      $('hunt-ledger').hidden = !report.active
+      $('hud').classList.toggle('hunting', report.active)
+    }
     if (!report.active) return
     const { seconds, phase, target } = report
     const two = (n: number) => String(n).padStart(2, '0')
-    const time = (seconds >= 3600 ? Math.floor(seconds / 3600) + ':' : '') + two(Math.floor(seconds / 60) % 60) + ':' + two(seconds % 60)
+    const hours = seconds >= 3600 ? Math.floor(seconds / 3600) + ':' : ''
+    const time = hours + two(Math.floor(seconds / 60) % 60) + ':' + two(seconds % 60)
     write('hunt-time', time)
     const status = {
       search: '搜索附近妖群',
@@ -245,7 +252,8 @@ export class Hud {
       rest: '调息回血',
       wait: '等待刷新 · ' + report.remaining + ' 秒',
     }[phase]
-    write('hunt-phase', status + (target && (phase === 'fight' || phase === 'travel') ? ' · ' + target.level + ' 级' + target.name : ''))
+    const showTarget = target && (phase === 'fight' || phase === 'travel')
+    write('hunt-phase', showTarget ? status + ' · ' + target.level + ' 级' + target.name : status)
     write('hunt-kills', String(report.kills))
     write('hunt-gear', report.gear + ' 件')
     write('hunt-xp', report.xp ? '+' + report.xp : g.save.level === 99 ? '已满' : '0')
