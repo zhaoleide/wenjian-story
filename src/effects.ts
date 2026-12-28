@@ -4,7 +4,7 @@ import { type V } from './geometry'
 import { clamp, dist, angle, TAU, reduced, type Pos } from './common'
 import type { Game, Visual, Enemy, Shot, Zone } from './sim'
 import { linked } from './raids'
-import { MountTrail, mountGift } from './mountFx'
+import { MountTrail, mountGift, spiritFire } from './mountFx'
 import { Impact } from './impact'
 import { places } from './land'
 import {weather} from './weather'
@@ -463,8 +463,11 @@ export class Effects {
     const shadow = (at: Pos, r: number) => this.base.glow(vec(at, 0.026), r * 1.92, 0x0b0c19, 0.83, true, 0.77)
     const mount = g.stable.riding && g.stable.active
     shadow(p, mount ? 1.18 : 0.71)
-    if (mount) this.trail.draw(f, mount, p, p.a, this.altitude, time, p.move)
-    else {
+    if (mount) {
+      this.trail.draw(f, mount, p, p.a, this.altitude, time, p.move)
+      const title = g.voyage.honor
+      if (title) spiritFire(f, p, p.a, this.altitude, time, p.move, title.hue)
+    } else {
       this.trail.clear()
       if (this.altitude > 0.06) {
         const y = this.altitude

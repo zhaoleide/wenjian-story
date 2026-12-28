@@ -245,7 +245,8 @@ export class Stage {
           stopped ? 1 : clamp(e.hit / 0.135),
           clamp(e.attack / 0.32),
           e.chill > 0,
-          e.away?.ate
+          e.away?.ate,
+          e.away?.phase
         )
       model.stopped = stopped
     }

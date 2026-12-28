@@ -6,7 +6,7 @@ import { Swordsman } from './hero'
 import { RelicLight } from './relicLight'
 import { courtMap } from './world'
 import { mounts } from './mounts'
-import { MountTrail } from './mountFx'
+import { MountTrail, spiritFire } from './mountFx'
 import type { StableUI } from './stableUI'
 import type { MirrorUI } from './mirrorUI'
 import type { Stage } from './scene'
@@ -182,6 +182,8 @@ export class MountGallery {
       }
     this.shade.glow(vec(origin, 0.038), 1.83, 0x061117, 0.87 - this.height * 0.47, true)
     this.trail.draw(f, m, origin, a, this.height, t, moving, true)
+    const title = g.voyage.honor
+    if (title) spiritFire(f, origin, a, this.height, t, moving, title.hue)
     this.shade.draw()
     f.draw()
     const [w, top, low, offset] = framing[m.kind]

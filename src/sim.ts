@@ -1626,7 +1626,8 @@ export class Game {
       mode: this.mode,
       story: this.journey.state(),
       world: this.voyage.active?this.voyage.state():this.wild.state(),
-      voyage:this.save.sky?{realm:this.voyage.realm,pet:this.voyage.companion,petCast:this.voyage.petCast,wins:s.sky!.wins,tokens:s.sky!.tokens,archive:s.sky!.archive,chapters:s.sky!.chapters,ending:s.sky!.ending}:undefined,
+      voyage:this.save.sky?{realm:this.voyage.realm,pet:this.voyage.companion,petCast:this.voyage.petCast,wins:s.sky!.wins,tokens:s.sky!.tokens,archive:s.sky!.archive,chapters:s.sky!.chapters,ending:s.sky!.ending,
+        title:this.voyage.honor,shards:s.sky!.shards,aspects:s.sky!.aspects}:undefined,
       mount: this.stable.state(),
       sites: this.journey.route.sites,
       coords:

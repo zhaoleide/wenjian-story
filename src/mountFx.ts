@@ -4,6 +4,28 @@ import { type V } from './geometry'
 import { type Mount } from './mounts'
 import { Brush, polar, vec } from './paint'
 
+// Two plumes at the hindquarters. They are attached to the saddle even when
+// the trail is stationary or the player is inspecting a steed in the gallery.
+export function spiritFire(f: Brush, p: Pos, a: number, h: number, time: number, moving: boolean, color: number) {
+  const t = reduced ? 0 : time
+  for (const side of [-1, 1]) {
+    const base = orbit(p, a, side * .63, -.56, h + .6)
+    f.glow(base, 1.38, color, .85)
+    for (let plume = 0; plume < 3; plume++) {
+      let prev = base
+      for (let j = 1; j <= 7; j++) {
+        const u = j / 7
+        const pulse = Math.sin(6 * t + 3 * plume + side - 6 * u)
+        const pt = orbit(p, a, side * (.63 + u * (.65 + .24 * pulse - .19 * plume)),
+          -.56 - u * ((moving ? 3 : 1.5) - .34 * plume), h + .6 + u * (1.04 - .32 * plume + .18 * pulse))
+        f.ray(prev, pt, .29 * (1.08 - u), plume === 1 ? 0xfffadd : color, 1.09 - u, 1 - u)
+        prev = pt
+      }
+      f.glow(prev, .18, color, .56)
+    }
+  }
+}
+
 // The flight ribbons follow actual turns. Drop old samples on teleports and on a change of steed.
 type Step = Pos & { t: number; h: number; a: number; seed: number }
 export class MountTrail {

@@ -106,6 +106,6 @@ export function sovereign(id:number,trial:boolean){
   const b=beast(t?t.lord:domains[id].boss,shape,crest,'cleave','beam',col,tint)
   b.speed=2.27
   b.size=(zone>=9?3.06:1.91)*(shape==='spider'?1.29:shape==='dragon'?.78:1)
-  if(crest==='whale')b.size=2.87
+  if(!trial&&id>=9)b.size=[2.87,3.18,2.79][id-9]
   return b
 }

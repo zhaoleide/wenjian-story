@@ -150,6 +150,13 @@ export function realmFx(g:Game,f:Brush,base:Brush,t:number){
     if(e.away!.ate>=3)f.arc(e,1.4,t*3,4,0xff4524,.66,.14,1.77)
     if(role==='vine'&&target&&target!==e)f.ray(vec(e,1),vec(target,1.3),.08,mint,.41)
   }
+  if(b.rule==='armor'&&b.phase===2&&b.chief){
+    const boss=b.chief,s=boss.species.size
+    const core=polar(boss,boss.a,s*.51,s*1.08)
+    f.glow(core,s*(reduced?.94:1.06+.16*Math.sin(6*t)),0xff732c,.92)
+    f.glow(core,.5*s,0xffefad,.98)
+    for(let i=0;i<3;i++)f.arc(boss,1.49,reduced?2.09*i:t*2.12+i*2.09,1.47,warm,.76,.36,2.33)
+  }
   if(b.rule==='rod'&&b.phase===2&&b.chief){
     const boss=b.chief
     f.band(boss,2.67,.061,sky,.64,0,TAU,2.92)

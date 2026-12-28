@@ -262,11 +262,10 @@ export class RealmUI{
       if(this.item&&!g.inCombat)this.ritual=k==='rremove'?'-1':String(n)
     }else if(k==='rpet'&&a&&!g.inCombat&&a.chapters[n]===5){a.pet=n;g.dirty=true}
     else if(k==='rrest'&&a&&!g.inCombat){a.pet=-1;g.dirty=true}
-    else if(k==='rtitle'&&a&&a.wins[n*4+3]){a.title=n;g.dirty=true}
-    else if(k==='rhide'&&a){a.title=-1;g.dirty=true}
-    else if(k==='raspect'&&a&&!g.inCombat&&a.shards>=3&&a.aspects[n]<5){
-      a.aspects[n]++;a.shards-=3;g.dirty=true
-    }else return false
+    else if(k==='rtitle')v.wear(n)
+    else if(k==='rhide')v.wear(-1)
+    else if(k==='raspect')v.enhance(n)
+    else return false
     const node=$('screen').querySelector('.sheet'),scroll=node?.scrollTop??0
     p.render()
     if(!['rb','rr','rf','rz'].includes(k))$('screen').querySelector('.sheet')!.scrollTop=scroll

@@ -31,7 +31,13 @@ export function anatomy(s:Species,m:Model,light:Model,part:Part){
         fins.rod(j===0?r:gold,[0,0,-.19*j],p,.09,.008)
       }
       part(fins,[d*.46,.93,.12],'fin',d)
-      m.tri(c,[0,1.04,-2.34],[1.08*d,1.64,-3.4],[0,1.35,-2.93]).rod(gold,[0,1.24,-2.54],[1.08*d,1.64,-3.4],.08,.009)
+      const tip:V=[1.24*d,.38,-1.13]
+      const fluke=new Model().tri(c,[0,-.1,.17],tip,[0,.1,-.45])
+        .tri(c,[0,.1,-.45],tip,[.47*d,.11,-1.16])
+        .rod(gold,[0,0,0],tip,.08,.009)
+        .rod(r,[0,.04,-.22],[.47*d,.11,-1.16],.044,.004)
+      for(let j=1;j<6;j++)fluke.gem(r,[d*.162*j,.073*j,-.39-.11*j],[.036,.056,.076])
+      part(fluke,[0,1.21,-2.46],'fluke',d)
     }
     return
   }

@@ -392,6 +392,31 @@ function design(spec: Species, boss: boolean) {
   }
   if(!device)anatomy(spec,m,glow,part)
   if (boss) {
+    if (shape === 'golem' && spec.crest === 'idol') {
+      for (const side of ends) {
+        const plates = new Model()
+        for (let i = 0; i < 3; i++) {
+          const x = (.19 + .074 * i) * side, y = .35 - i * .18
+          plates.gem(i === 1 ? dark : c, [x, y, 0], [.49, .35, .55], [.11, 0, .43 * side])
+            .rod(gold, [x - .34 * side, y - .17, .36], [x + .39 * side, y + .15, .28], .068, .024)
+          if (!i) plates.rod(gold, [x, y, 0], [x + .58 * side, y + .53, -.23], .18, .006)
+        }
+        for (let j = 0; j < 6; j++) {
+          plates.torus(gold, [.5 * side, -.02 - j * .127, .22], .095, .022, [0, (j % 2) * 1.35, 0], 9)
+        }
+        part(plates, [side * .67, 1.37, 0], 'pauldron', side)
+      }
+    } else if (shape === 'mage' && spec.crest === 'eye') {
+      // Broken seal. Each of the six eyes revolves on its own axis, then
+      // spreads outward as the cracks and paired portals open.
+      for (let i = 0; i < 6; i++) {
+        const eye = new Model().torus(gold, [0, 0, 0], .198, .028)
+          .gem(dark, [0, 0, .02], [.178, .162, .084])
+          .gem(r, [0, 0, .097], [.049, .126, .023])
+          .rod(gold, [0, .17, 0], [0, .54, -.05], .069, 0)
+        part(eye, [0, 1.53, -.42], 'orbit', i * Math.PI / 3)
+      }
+    }
     const h = shape === 'fox' ? 1.21 : shape === 'spider' ? 0.82 : shape === 'dragon' ? 1.99 : 1.59
     m.torus(gold, [0, h, -0.34], 0.741, 0.036, [0.073, 0, 0], 32)
     glow.torus(r, [0, h, -0.34], 0.677, 0.014, [0.073, 0, 0], 36)
@@ -459,7 +484,7 @@ export class Beast {
     this.size = spec.size * (elite ? 1.22 : 1)
     this.root.scale.setScalar(this.size)
   }
-  pose(t: number, moving: boolean, wind: number, hit: number, attack: number, frozen: boolean, devoured = 0) {
+  pose(t: number, moving: boolean, wind: number, hit: number, attack: number, frozen: boolean, devoured = 0, stage = 0) {
     if(devoured>=3){
       if(!this.crown){
         this.crown=boneCrown()
@@ -478,6 +503,13 @@ export class Beast {
     this.body.position.y = fly ? 0.107 * Math.sin(4 * t) : Math.abs(step) * 0.046 + 0.012 * Math.sin(t * 3)
     this.body.rotation.x = (-0.23 * wind + 0.37 * attack - 0.06 * hit) * (this.spec.shape === 'dragon' ? 0.17 : 1)
     this.body.rotation.z = step * 0.056
+    if (this.spec.crest === 'whale') {
+      this.body.position.y = .12 + .14 * Math.sin(t * 2.44)
+      this.body.rotation.x += .069 * Math.sin(t * 2.44 - .63)
+      this.body.rotation.z += .113 * Math.sin(t * 1.64)
+    } else if (this.boss && this.spec.crest === 'eye') {
+      this.body.position.y += .28 + .11 * Math.sin(t * 2.1) + wind * .14
+    }
     this.body.scale.set(1 + 0.045 * hit, 1 - 0.112 * hit, 1 + 0.045 * hit)
     this.material.emissive
       .setHex(frozen ? 0x50b5dc : devoured>=3 ? 0x35e795 : 0xffd6ae)
@@ -485,7 +517,19 @@ export class Beast {
     for (const p of this.parts) {
       const { kind, mesh, point, phase } = p
       if(kind==='fin')mesh.rotation.z=phase*(.11+.21*Math.sin(t*(this.spec.crest==='whale'?2.4:4.6))+wind*.38)
-      else if(kind==='dial')mesh.rotation.z=t*.61+wind
+      else if (kind === 'fluke') {
+        mesh.rotation.set(.32 * Math.sin(t * 2.44 + .89) + .46 * wind - .37 * attack,
+          .13 * Math.sin(t * 1.64), phase * .12 * Math.sin(t * 2.44))
+      } else if (kind === 'pauldron') {
+        mesh.visible = stage < 2
+        mesh.rotation.z = phase * (.07 * step + .33 * wind + .15 * stage)
+        mesh.rotation.x = .21 * attack - .17 * wind
+      } else if (kind === 'orbit') {
+        const a = phase + t * (.48 + .18 * stage) + .53 * wind
+        const r = .97 + .11 * stage + .19 * wind + .08 * Math.cos(3 * t + phase)
+        mesh.position.set(r * Math.sin(a), point[1] + r * Math.cos(a), point[2] + .23 * Math.sin(a * 2))
+        mesh.rotation.set(-.23, Math.sin(a) * .29, -a)
+      } else if(kind==='dial')mesh.rotation.z=t*.61+wind
       else if(kind==='flower')mesh.rotation.y=t*.82
       else if(kind==='maul')mesh.rotation.x=1.21+attack*1.67-wind*1.42
       else if(kind==='scythe')mesh.rotation.x=phase*step*.45-wind*.6+attack*.94

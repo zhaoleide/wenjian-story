@@ -220,7 +220,13 @@ export class Hud {
       p = g.player,
       s = g.save,
       t = g.stat
-    write('rank', rank(s.level))
+    const honor = g.voyage.honor, label = $('rank')
+    write('rank', honor?.name ?? rank(s.level))
+    const tooltip = honor ? rank(s.level) + ' · ' + honor.name + ' · 噩梦称号与坐骑灵焰' : ''
+    if (label.title !== tooltip) {
+      label.title = tooltip
+      label.style.color = honor ? '#' + honor.hue.toString(16).padStart(6, '0') : ''
+    }
     write('level', '' + s.level)
     if ($('stones').dataset.n !== String(s.stones)) {
       $('stones').innerHTML = icon('coin', 15) + s.stones

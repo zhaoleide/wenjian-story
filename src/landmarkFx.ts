@@ -1,4 +1,4 @@
-import {slipstreams} from './skyWays'
+import { slipstreams } from './skyWays'
 import { dist, reduced, TAU } from './common'
 import { type Brush, polar, vec } from './paint'
 import { anchorOf, domains, dungeonGate, trials } from './realms'
@@ -16,7 +16,7 @@ export function landmarkFx(g: Game, f: Brush, t: number) {
     c = domains[id].light,
     center = anchorOf(id)
   const dy = -v.lift
-  if (v.realm===3 && !g.inCombat)slipstreams(g,f,t)
+  if (v.realm === 3 && !g.inCombat) slipstreams(g, f, t)
   for (const point of markersByDomain[id]) {
     const d = dist(p, point)
     if (d > 37) continue
@@ -129,6 +129,51 @@ export function landmarkFx(g: Game, f: Brush, t: number) {
         f.glow([center.x + x, 0.18, z], 1.16, i % 2 ? 0xff8d26 : c, 0.65 - u * 0.32)
         f.glow([center.x + x + 0.4 * u, u * u * 2.86, z], 0.126, 0xffc454, 1 - u)
       }
+  }
+  if (id >= 9 && dist(p, center) < 24) {
+    const a = reduced ? 0 : t
+    if (id === 9) {
+      f.glow([center.x, 2.92, -4.8], 4.29, warm, 0.78)
+      for (let i = 0; i < 19; i++) {
+        const u = (a * 0.34 + i * 0.391) % 1
+        const x = center.x + 11.2 * Math.sin(i * 1.74) + (1 - u) * 5.61
+        const y = 0.31 + (1 - u) * 6.16,
+          z = -4.1 + 5.38 * Math.sin(i * 8) + 1.32 * u
+        const color = i % 3 ? sky : warm
+        f.glow([x, y, z], 0.38, color, 1 - u)
+        f.ray([x, y, z], [x + 1.9, y + 2.1, z - 0.43], 0.092, color, 1 - u, 0)
+      }
+    } else if (id === 10) {
+      for (const k of [-1, 1]) f.glow([center.x + k * 0.47, 4.04, -4.095], 1.27, warm, 0.82)
+      for (let i = 0; i < 39; i++) {
+        const u = (a * 0.16 + i * 0.39) % 1
+        f.glow(
+          [center.x + 11 * Math.cos(i * 5) + u * 2, u * 4.36, -2.64 + 5 * Math.sin(i * 2.18)],
+          0.15,
+          warm,
+          Math.sin(u * Math.PI)
+        )
+      }
+    } else {
+      for (let i = 0; i < 5; i++)
+        f.glow(
+          [center.x - 1.42 + 0.71 * i, 1.47 - 0.42 * Math.sin(i * 0.76), -3],
+          0.91,
+          0xffdfba,
+          0.72 + 0.16 * Math.sin(a * 3 + i)
+        )
+      for (let i = 0; i < 36; i++) {
+        const u = (a * 0.19 + i * 0.431) % 1,
+          theta = i * 2.399 + a * 0.51
+        const r = 3.1 - 2.56 * u
+        f.glow(
+          [center.x + Math.sin(theta) * r, 3.23 + Math.cos(theta) * r, -4.06 + Math.cos(i + a) * 0.41],
+          0.23,
+          i % 2 ? orchid : sky,
+          Math.sin(u * Math.PI)
+        )
+      }
+    }
   }
   for (let i = 5; i < trials.length; i++) {
     const d = trials[i]

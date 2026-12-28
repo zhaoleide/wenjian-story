@@ -1,6 +1,6 @@
 import {clamp,dist,fmt,type Pos} from './common'
 import {gateOpen,canChallenge,canRead,journal,type Pilgrimage} from './pilgrimage'
-import {challengeLevel,domains,domainAt,dungeonGate,earthEvents,earthSite,heightLimit,realmOf,realms,trials,widthLimit,zoneId,type Arena} from './realms'
+import {challengeLevel,domains,titles,flareOf,domainAt,dungeonGate,earthEvents,earthSite,heightLimit,realmOf,realms,trials,widthLimit,zoneId,type Arena} from './realms'
 import {currentAt,spiritTide,markersByDomain,placesAbove,worldPoints,type Point} from './otherworld'
 import {Encounter,type Mission} from './encounter'
 import {CelestialHunt} from './celestialHunt'
@@ -105,6 +105,27 @@ export class Voyage{
   get goNext(){
     const t=this.treasury
     return t&&this.realm===2&&t.zone===this.zone&&dist(this.g.player,markersByDomain[t.zone][8])<=15?t.stake:0
+  }
+  get honor(){
+    const id=this.sky?.title??-1
+    if(id<0)return
+    const d=trials[id]
+    return {name:titles[id],hue:flareOf(d.realm,zoneId(d.realm,d.zone),id)}
+  }
+  wear(id:number){
+    const a=this.sky
+    if(!a||!Number.isInteger(id)||id< -1||id>=trials.length||id>=0&&!a.wins[id*4+3])return false
+    a.title=id
+    this.g.dirty=true
+    return true
+  }
+  enhance(i:number){
+    const a=this.sky
+    if(!a||!Number.isInteger(i)||i<0||i>=a.aspects.length||this.g.inCombat||a.shards<3||a.aspects[i]>=5)return false
+    a.aspects[i]++
+    a.shards-=3
+    this.g.dirty=true
+    return true
   }
   get combatBonus(){return (1+this.rage*.012)*(1+(this.sky?.aspects[0]??0)*.054)}
   get reduction(){return 1-(this.sky?.aspects[1]??0)*.042}
@@ -294,9 +315,9 @@ export class Voyage{
     let zone=base
     while(zone<base+3&&a.chapters[zone]===5)zone++
     if(zone===base+3){
-      if(this.realm===4&&!a.ending){
+      if(this.realm===4){
         if(!a.wins[68])return make(dungeonGate(17),'gate17','混沌之门','通关普通混沌之门')
-        return make(markersByDomain[11][0],'fate','无相门','决定五界的命运','person','main')
+        return make(markersByDomain[11][0],'fate','无相门',a.ending?'重写五界结局':'决定五界的命运','person','main')
       }
       const advance=this.realm===1?3:this.realm===3?4:0
       if(advance&&!gateOpen(this.g.save,advance)){

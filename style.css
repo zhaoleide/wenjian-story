@@ -504,6 +504,14 @@ svg {
   line-height: 29px;
   margin-bottom: 4px;
 }
+.who:has(#rank[title]:not([title=""])) {
+  gap: 7px;
+  white-space: nowrap;
+}
+#rank[title]:not([title=""]) {
+  font-size: 14px;
+  text-shadow: 0 1px 3px #000;
+}
 .who strong {
   font: 700 21px var(--song);
   letter-spacing: 0.09em;

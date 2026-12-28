@@ -351,6 +351,7 @@ export class Encounter {
     if(this.rule==='root'&&this.g.mobs.some(e=>e.hp>0&&e.away?.role==='vine'))return '先断寄生根，阻止回血'
     if(this.sea&&this.objects.some(o=>o.kind==='wind'&&!o.used))return '御剑过风眼 · '+this.count+'/3'
     if((this.rule==='mirror'||this.rule==='fox')&&this.g.mobs.some(e=>e.hp>0&&e.away?.role==='decoy'))return '击破脚下没有镜纹的真身'
+    if(this.chief&&this.rule==='armor'&&this.phase===2)return '弱点暴露 · 伤害提高 70%'
     if(this.chief)return this.phase===2?'终式 · 避开红圈':'击败'+this.chief.species.name
     if(this.task==='hunt')return '截击精英 · 第 '+this.wave+'/'+this.waves+' 波'
     return '第 '+this.wave+'/'+this.waves+' 波 · 已斩 '+this.kills
