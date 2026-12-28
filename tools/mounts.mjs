@@ -30,8 +30,9 @@ async function check(width, height, touch, earned) {
   })
   page.setDefaultTimeout(6500)
   await page.clock.setFixedTime(1798350000000 + width)
+  let seed
   if (earned)
-    await page.addInitScript(
+    seed = await page.addInitScript(
       ([key, data]) => {
         if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(data))
       },
@@ -88,6 +89,7 @@ async function check(width, height, touch, earned) {
     )
   try {
     const start = await enter()
+    await seed?.dispose()
     assert(start.world.shelter && !start.mount.riding && start.mount.id === null)
     assert.equal(start.mount.speed, 6.33)
     assert.equal(start.mount.unlocked.length, earned ? 5 : 2)

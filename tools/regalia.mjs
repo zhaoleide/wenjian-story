@@ -119,14 +119,16 @@ async function check(width, height, touch, fresh = false, partial = false) {
       s.stash = [{ ...s.stash[2], set: 0 }]
       assert(parseProgress(JSON.stringify(s)))
     }
+    let seed
     if (!fresh)
-      await p.addInitScript(
+      seed = await p.addInitScript(
         ([key, raw]) => {
           if (!localStorage.getItem(key)) localStorage.setItem(key, raw)
         },
         [storage, JSON.stringify(s)]
       )
     const start = await enter()
+    await seed?.dispose()
     assert.equal(start.hero.level, 1)
     const original = await read()
     assert.deepEqual(start.glory, displayGear(fresh ? newSave().items : s.items))

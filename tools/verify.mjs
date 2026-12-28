@@ -78,13 +78,15 @@ async function run(name, fn, options = {}) {
   }
   const preset = async data => {
     assert(parseProgress(JSON.stringify(data)))
-    await page.addInitScript(
+    const seed = await page.addInitScript(
       ([k, s]) => {
         if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(s))
       },
       [storage, data]
     )
     await page.goto(url)
+    // Only seed the first document. Reload must exercise the game’s own stored save.
+    await seed.dispose()
   }
   const chest = async () => {
     // Start at the central island. First pickup, storage and reloading use the real game.
