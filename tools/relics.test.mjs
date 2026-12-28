@@ -432,3 +432,20 @@ test('满级回刷赤狐秘窟，凭证每次只增加一枚，首通保底和�
   assert(redeem(g, 0, 0))
   assert.equal(g.save.sky.tokens[0], 4)
 })
+
+test('万骸骨墙每五次击杀叠盾，间隔超过四秒只会中断饮血连斩', () => {
+  const bone = pack(9),
+    blood = pack(21)
+  let layers = 0
+  for (let i = 0; i < 10; i++) {
+    for (const g of [bone, blood]) {
+      g.time += 5
+      kill(g, i)
+    }
+    if ((i + 1) % 5 === 0) layers++
+    assert.equal(bone.player.shield, layers * Math.ceil(bone.stat.life * 0.11))
+    assert.equal(blood.player.shield, 0)
+  }
+  kill(blood, 10)
+  assert(blood.player.shield > 0)
+})

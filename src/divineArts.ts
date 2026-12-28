@@ -8,6 +8,7 @@ import { sealOf, relics } from './treasures'
 export class DivineArts {
   private next = new Map<number,number>()
   private streak = 0
+  private bones = 0
   private until = -1
   private swing = 0
   constructor(private g:Game){}
@@ -64,7 +65,10 @@ export class DivineArts {
     this.until=g.time+4
     if(e.frozen>0&&!echo&&this.has(18))this.echo(18,e,.28,3.4,2.5)
     if(this.has(7))g.player.mp=Math.min(g.stat.mp,g.player.mp+3)
-    if(this.streak%5===0 && this.has(9))this.shield(.11*this.factor(9))
+    if (this.has(9) && ++this.bones === 5) {
+      this.bones = 0
+      this.shield(.11 * this.factor(9))
+    }
     if(this.streak>=2&&this.has(21)&&this.ready(21,.3)){
       this.heal(.034*this.factor(21))
       this.shield(.035*this.factor(21))
