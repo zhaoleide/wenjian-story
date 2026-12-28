@@ -88,8 +88,8 @@ export class Encounter {
     this.pool=creatures(this.realm,this.d?.zone??(this.home?m.zone:m.zone%3))
     this.hue=this.realm?domains[m.zone].light:lands[m.zone].air
     const rule=this.d?.rule??(this.home?earthRules:provinceRules)[m.zone]
-    this.rule=rule==='tower'&&!this.bossRoom?towerRule(this.run!.seed,this.run!.room):
-      rule==='chaos'&&!this.bossRoom?(['fox','root','duel','orbit'] as TrialRule[])[this.run!.room]:rule
+    this.rule=this.run&&rule==='tower'&&!this.bossRoom?towerRule(this.run.seed,this.run.room):
+      this.run&&rule==='chaos'&&!this.bossRoom?(['fox','root','duel','orbit'] as TrialRule[])[this.run.room]:rule
     this.waves=this.bossRoom?1:this.task==='siege'||this.task==='hunt'?4:this.task==='guard'||this.task==='unlock'||this.task==='wisp'?3:m.kind==='tide'?5:this.rule==='rod'&&this.run?.room===0?2:this.rule==='duel'?4:
       this.run?3+(this.run.room===1?1:0):this.guided?2:3
   }
