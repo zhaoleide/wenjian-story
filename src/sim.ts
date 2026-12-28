@@ -300,6 +300,7 @@ export class Game {
       const state = this.wild.snapshot()
       this.save.wild.cooling = state.cooling
       this.save.wild.pos = retry ? state.pos : null
+      if (this.save.sky) this.save.sky = this.voyage.snapshot()!
     }
     this.collect()
     this.save.stage = i
@@ -357,7 +358,7 @@ export class Game {
     return {
       ...this.save,
       ...(this.save.sky?{sky:this.voyage.snapshot()}:{}),
-      wild: this.voyage.active?this.save.wild:this.wild.snapshot(),
+      wild: this.wild.snapshot(),
       stage,
       stash: [...this.drops.map(d => d.item), ...this.save.stash],
     }

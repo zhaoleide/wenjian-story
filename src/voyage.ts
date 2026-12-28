@@ -142,7 +142,7 @@ export class Voyage{
   private capture(){
     const g=this.g
     g.collect()
-    if(!this.active)g.save.wild=g.wild.snapshot()
+    g.save.wild=g.wild.snapshot()
     if(this.sky)g.save.sky=this.snapshot()!
   }
   private reset(p:Pos,flying=false){
@@ -282,14 +282,11 @@ export class Voyage{
   exit(){
     const g=this.g
     if(!this.run&&!this.battle)return false
-    g.collect()
+    // Capture while the run is active, so no arena position becomes a return point.
+    this.capture()
     if(this.sky)this.sky.run=null
     if(!this.realm)g.enter(g.index,g.save.cycle,true)
-    else {
-      const saved=this.snapshot()
-      if(saved&&!this.d&&this.battle?.m.kind!=='crypt'&&this.passage===-1)g.save.sky=saved
-      this.restore()
-    }
+    else this.restore()
     g.notice('已离开 · 结算所得已保留')
     return true
   }

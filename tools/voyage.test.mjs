@@ -11,7 +11,7 @@ import {
   dungeonGate,
   nearbyNests,
 } from './logic.mjs'
-import { advanced, equipped, pause, snapshot } from './pilgrim.mjs'
+import { advanced, equipped, pause, play, snapshot } from './pilgrim.mjs'
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const tick = (g, n = 1) => {
@@ -181,5 +181,73 @@ test('刚入魔界可御剑探宝，云匣和地面遗宝不能零击杀跨越�
     const restored = new Game(save, 213)
     restored.voyage.interact(point)
     assert.deepEqual(snapshot(restored).stash, save.stash)
+  }
+})
+
+function sharedClocks() {
+  const s = advanced()
+  s.sky.cool = [[220, 1, 30]]
+  s.wild.cooling = [[1, 1, 30]]
+  s.wild.pos = [25, 25, true]
+  const g = new Game(s, 213)
+  snapshot(g)
+  return g
+}
+test('人间换章沿用当前的异界冷却，切卷时沿用新卷而非原卷的进程', () => {
+  const g = sharedClocks()
+  tick(g, 630)
+  const partial = snapshot(g)
+  assert.equal(partial.sky.cool[0][2], 20)
+  assert(g.enter(0))
+  assert.deepEqual(snapshot(g).sky.cool, partial.sky.cool)
+  assert(g.wild.toggle())
+  tick(g, 1250)
+  assert.deepEqual(snapshot(g).sky.cool, [])
+  assert(g.enter(1))
+  assert.deepEqual(snapshot(g).sky.cool, [])
+  assert(g.voyage.travel(1))
+  assert.deepEqual(snapshot(g).sky.cool, [])
+  g.save = partial
+  assert(g.enter(partial.stage, partial.cycle, true))
+  assert.deepEqual(snapshot(g).sky.cool, [[220, 1, 20]])
+  assert.deepEqual(snapshot(g).wild.cooling, [[1, 1, 20]])
+})
+test('游历异界保留人间位置和飞行，双方冷却都按游戏内时间扣减', () => {
+  const g = sharedClocks()
+  assert(g.voyage.travel(1))
+  tick(g, 630)
+  const middle = snapshot(g)
+  assert.deepEqual(middle.wild.pos, [25, 25, true])
+  assert.deepEqual(middle.wild.cooling, [[1, 1, 20]])
+  assert.deepEqual(middle.sky.cool, [[220, 1, 20]])
+  const reopened = new Game(middle, 213)
+  tick(reopened, 1250)
+  assert(reopened.voyage.travel(0))
+  const end = snapshot(reopened)
+  assert.deepEqual(end.wild.pos, [25, 25, true])
+  assert.deepEqual(end.wild.cooling, [])
+  assert.deepEqual(end.sky.cool, [])
+})
+test('人间副本中保留入口坐标，撤出与通关都不能把怪群冷却倒回入本时', () => {
+  for (const completed of [false, true]) {
+    const g = sharedClocks()
+    assert(g.voyage.enter(0, 0))
+    const entrance = snapshot(g).wild.pos
+    if (completed) {
+      play(g, 1200)
+      assert(g.voyage.finished)
+    } else tick(g, 90)
+    const before = snapshot(g)
+    assert.deepEqual(
+      before.wild.cooling.map(x => x[2]),
+      before.sky.cool.map(x => x[2])
+    )
+    assert(g.voyage.exit())
+    const after = snapshot(g)
+    assert.equal(after.sky.run, null)
+    assert.deepEqual(after.sky.cool, before.sky.cool)
+    assert.deepEqual(after.wild.cooling, before.wild.cooling)
+    assert.equal(after.wild.pos[2], entrance[2])
+    assert(Math.hypot(after.wild.pos[0] - entrance[0], after.wild.pos[1] - entrance[1]) < 1e-10)
   }
 })

@@ -168,6 +168,9 @@ export class Wild {
       const sec = this.remaining(habitats[id])
       if (sec > 0) cooling.push([id, t.mask, Math.min(respawnTime(habitats[id]), Math.ceil(sec))])
     }
+    // Other realms and arenas keep the human return point, while the
+    // respawn clocks continue to advance with this character's game time.
+    if (g.voyage.active) return { ...this.save, cooling }
     let pos: Expedition['pos'] = null
     if (g.mode === 'fallen' && !j.encounter) {
       const rest = places[this.save.home]
