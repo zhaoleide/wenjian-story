@@ -136,7 +136,10 @@ export class Journey {
   }
   get newArt() {
     // A trial or defeat can go straight to settlement without a ready frame.
-    return !this.scene && !this.g.inCombat && !this.g.wild?.aftermath ? this.unlocked[0] : undefined
+    // A discovery earned just before starting auto-hunt waits for manual play.
+    return !this.scene && !this.g.inCombat && !this.g.autoHunt.active && !this.g.wild?.aftermath
+      ? this.unlocked[0]
+      : undefined
   }
   get sideOpen() {
     return this.s.cycle === 0 && this.s.wishes[this.i] < 2 && (!this.active || this.s.step > 0)

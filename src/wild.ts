@@ -305,6 +305,7 @@ export class Wild {
     this.grace = this.g.time + 2.5
   }
   reset() {
+    this.g.autoHunt.stop(true)
     this.pin = undefined
     this.loaded.clear()
     this.expanded.clear()

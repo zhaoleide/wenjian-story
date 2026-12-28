@@ -18,6 +18,7 @@ import {
   type Tactic,
 } from './data'
 import { Voyage } from './voyage'
+import { AutoHunt } from './autoHunt'
 import type { Foe } from './foe'
 import { DivineArts } from './divineArts'
 import { Gearbox, gearName, points, newSave, type Gear, type HeroSave } from './gear'
@@ -230,6 +231,7 @@ export class Game {
   cleared = -1
   uid = 1
   stable = new Stable(this)
+  readonly autoHunt = new AutoHunt(this)
   divine=new DivineArts(this)
   journey = new Journey(this)
   wild!: Wild
@@ -295,6 +297,7 @@ export class Game {
   }
   enter(i: number, cycle = 0, resume = false) {
     if (!this.unlocked(i, cycle)) return false
+    this.autoHunt.stop(true)
     const retry = this.mode === 'fallen' && !this.journey.encounter && i === this.index && cycle === this.save.cycle
     if (this.wild && !resume) {
       const state = this.wild.snapshot()
@@ -514,6 +517,7 @@ export class Game {
         }
       }
       this.save.stash.unshift(d.item)
+      this.autoHunt.pickedUp(d.item)
       this.rewards.push(d.item)
       this.drops.splice(i, 1)
       const grade = d.item.quality >= 2 ? rarity[d.item.quality] + ' ' : ''
@@ -539,7 +543,9 @@ export class Game {
       const ids = spellIds.filter(id => skills[id].lv === s.level)
       for (const id of ids) {
         if (s.spellbook.length < 5) s.spellbook.push(id)
-        this.journey.unlocked.push(id)
+        // The level-up banner still announces the art while hunting. A modal
+        // discovery card would pause the next fight until the player returned.
+        if (!this.autoHunt.active) this.journey.unlocked.push(id)
       }
       this.notice(
         rank(s.level) +
@@ -704,6 +710,7 @@ export class Game {
     if(p.life>0)this.divine.defend()
     if (p.life === 0) {
       this.mode = 'fallen'
+      this.autoHunt.stop(true)
       this.collect()
       this.dirty = true
     }
@@ -795,6 +802,7 @@ export class Game {
     if (!chief) enemy.cast = null
   }
   cast(id: number, input: Action, quiet = false) {
+    if (!quiet) this.autoHunt.stop()
     const p = this.player,
       sk = skills[id],
       borrowed = id === 2 && this.wild.borrowed
@@ -831,7 +839,7 @@ export class Game {
       this.journey.stop()
       this.wild.land()
     }
-    if (!this.voyage.active&&this.mode === 'ready' && !this.wild.combat && ![6, 7, 9].includes(id)) {
+    if (!this.autoHunt.active && !this.voyage.active&&this.mode === 'ready' && !this.wild.combat && ![6, 7, 9].includes(id)) {
       const patrol = this.journey.roaming.find(m => dist(m, p) <= 10.5)
       if (patrol) this.journey.engage(patrol)
     }
@@ -1499,7 +1507,9 @@ export class Game {
   step(dt: number, input: Action) {
     const p = this.player
     const j = this.journey
+    if (this.autoHunt.active && (!this.autoHunt.available || input.dx || input.dz || input.attack)) this.autoHunt.stop()
     if ((this.mode !== 'fight' && this.mode !== 'ready') || j.scene || j.newArt) return
+    if (this.autoHunt.active) input = this.autoHunt.step()
     if (!input.attack || this.wild.combat) this.releaseAttack = false
     if (this.mode === 'ready' && j.guiding) {
       if (input.dx || input.dz || input.attack) j.stop()
@@ -1633,6 +1643,7 @@ export class Game {
     const pos = (e: Pos) => ({ x: fmt(e.x), z: fmt(e.z) })
     return {
       mode: this.mode,
+      autoHunt: this.autoHunt.state(),
       story: this.journey.state(),
       world: this.voyage.active?this.voyage.state():this.wild.state(),
       voyage:this.save.sky?{realm:this.voyage.realm,pet:this.voyage.companion,petCast:this.voyage.petCast,wins:s.sky!.wins,tokens:s.sky!.tokens,archive:s.sky!.archive,chapters:s.sky!.chapters,ending:s.sky!.ending,

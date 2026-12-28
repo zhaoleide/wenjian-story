@@ -34,7 +34,7 @@ export class Voyage{
   private petTime=0
   private drain=0
   private loaded=-1
-  private hunt:CelestialHunt
+  readonly hunt:CelestialHunt
   private landmarks:Point[]=[]
   private shape:Arena='ring'
   private columns:Pos[]=[]

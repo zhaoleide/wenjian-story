@@ -84,6 +84,7 @@ export class Panels {
   ) {}
   open(menu: Menu) {
     const g = this.game
+    if (['world', 'local', 'map', 'realm', 'journal', 'stable'].includes(menu)) g.autoHunt.stop()
     if (menu === 'journal') {
       this.chapter = g.index
       this.cycle = 0
@@ -243,6 +244,7 @@ export class Panels {
         ['W A S D', '移动，或按住鼠标右键前往指向位置'],
         ['左键 / J', '按住连斩，优先攻击鼠标附近的妖兽'],
         ['1 2 3 4 R', '释放法术，指向敌人可优先锁定'],
+        ['U', '自动挂机 · 在附近轮流刷怪、放技能、服丹和拾取装备。再按一次、移动或手动出招即可停止'],
         ['空格 / Q', '向前闪避 / 服用还灵丹'],
         ['E / 回车', '靠近后互动、继续对话。按 1–3 选择回应'],
         ['C', '坐骑谱 · 拖动旋转，按 1–5 预览，回车骑乘。战斗时下骑，保留出战天赋'],
@@ -261,6 +263,7 @@ export class Panels {
         '操作指南',
         `
         <div class="guide">${keys.map(([key, desc]) => `<div><kbd>${key}</kbd><span>${desc}</span></div>`).join('')}</div>
+        <p class="explain">在五界野外点「自动挂机」，会御剑寻找附近的巡逻妖群，清空后等它们陆续刷新。新装备只补空位，其余收入行囊。挂机期间不会推进剧情或进入副本。暂停菜单会暂停挂机，阵亡、返回山门或读档会结束挂机。</p>
         <p class="explain">在人间大地图选「推荐历练」，先清门外妖群，战后打开行囊换装。再攻妖寨夺地品装备，挑战妖王夺天品。怪群、妖寨、妖王分别在 36、75、150 秒后重聚。</p><p class="explain">八只以上群妖近身，1、2 级可按 2 或点「借雷破围」削弱群妖，长按普攻收尾。3 级领悟完整的紫霄神雷，可在功法中修炼。打不过可拉远脱战。</p>
         <div class="actions">${btn('close', '知道了', true)}</div>`
       )

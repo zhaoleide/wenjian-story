@@ -4058,6 +4058,106 @@ header .pages {
   border-color: var(--teal);
   background: #154447ea;
 }
+
+/* 自动挂机。战利品统计占用原任务栏的位置，开关始终留在同一处。 */
+.sky-tools #auto-hunt {
+  grid-column: 1 / -1;
+  color: #ffe5ab;
+  background: linear-gradient(110deg, #3e301beb, #322621f5);
+  border-color: #dda45f;
+  gap: 5px;
+}
+.sky-tools #auto-hunt[aria-pressed=true] {
+  color: #c9fff0;
+  background: linear-gradient(110deg, #104d4df7, #113238f5);
+  border-color: #7aebc7;
+  box-shadow: inset 0 0 0 2px #0b2325, 0 0 10px #60dabc54;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #auto-hunt[aria-pressed=true] svg {
+    animation: hunt-ring 5s linear infinite;
+  }
+}
+@keyframes hunt-ring {
+  to { transform: rotate(360deg); }
+}
+#hud.hunting :is(#quest-line, #waypoint, #interact, #landmarks, #hint, #gear-offer, #lightning-call) {
+  display: none;
+}
+#hunt-ledger {
+  margin-top: 8px;
+  padding: 9px 14px 11px;
+  width: 254px;
+  font: 15px/1.55 var(--sans);
+  color: var(--ivory);
+  background: linear-gradient(110deg, #081e25f5, #091a22d6);
+  border: 1px solid #7dc0ac7a;
+  border-left: 2px solid var(--teal);
+  border-radius: 1px 7px 7px 1px;
+  box-shadow: inset 0 0 12px #2d65552e, 0 2px 12px #0002;
+}
+#hunt-ledger header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #a1f6d9;
+  font: bold 18px/1.5 var(--song);
+  letter-spacing: 0.08em;
+}
+#hunt-ledger header i {
+  width: 8px;
+  height: 8px;
+  background: #8cf4ce;
+  box-shadow: 0 0 8px #6cface;
+  transform: rotate(45deg);
+}
+#hunt-time {
+  margin-left: auto;
+  letter-spacing: .05em;
+  font: 600 15px/1.3 var(--sans);
+}
+#hunt-phase {
+  padding: 3px 0 6px;
+  white-space: nowrap;
+}
+.hunt-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px 13px;
+  border-top: 1px solid #efce8e45;
+  padding-top: 5px;
+  color: #bcd0c9;
+}
+.hunt-totals span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px;
+  white-space: nowrap;
+}
+.hunt-totals b {
+  color: #ffdfa0;
+  font-weight: 600;
+}
+@media (max-width: 640px), (max-height: 540px) {
+  #hunt-ledger {
+    margin-top: 2px;
+    padding: 7px 10px;
+    font-size: 16px;
+  }
+  #hunt-ledger header { font-size: 19px; }
+  .hunt-totals { gap: 0 10px; }
+}
+@media (max-width: 380px) and (orientation: portrait) {
+  .sky-tools #auto-hunt {
+    width: 70px;
+    gap: 1px;
+    font-size: 15px;
+  }
+}
+@media (max-height: 540px) {
+  .sky-tools #auto-hunt { width: 100%; }
+}
 #dots i.haven,
 #dots i.lord,
 #dots i.den {

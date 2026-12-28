@@ -22,6 +22,11 @@ export class CelestialHunt{
     this.active.clear()
     this.check=0
   }
+  // Partially defeated patrols can still be hunted at their original position.
+  refillIn(nest:Nest){
+    const entry=this.timers.get(nest.id)
+    return entry&&entry.bits===(1<<nest.count)-1?Math.max(0,entry.end-this.g.time):0
+  }
   populate(p:Pos,realm:number){
     const g=this.g
     if(g.time<this.check)return

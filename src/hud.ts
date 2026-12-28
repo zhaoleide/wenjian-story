@@ -64,6 +64,14 @@ export class Hud {
         <div class="portrait"><i></i><b id="level">1</b></div>
       </button>
       <div id="next-xp"><span id="exp-n"></span><span id="ward"></span><span id="advance"></span></div>
+      <section id="hunt-ledger" aria-label="本次挂机收益" hidden>
+        <header><i></i>挂机中<time id="hunt-time"></time></header>
+        <div id="hunt-phase"></div>
+        <div class="hunt-totals">
+          <span>斩妖<b id="hunt-kills"></b></span><span>装备<b id="hunt-gear"></b></span>
+          <span>修为<b id="hunt-xp"></b></span><span>灵石<b id="hunt-stones"></b></span>
+        </div>
+      </section>
       <div class="quest" id="quest-line">
         <button data-do="journal" id="open-journal" aria-label="行记 L"><strong>${icon('target', 23)}<span id="act"></span></strong>${icon('help', 16)}</button>
         <div id="objective"></div>
@@ -83,6 +91,7 @@ export class Hud {
       <button data-do="realm" id="realm-btn">${icon('beacon',17)}五界图<kbd>Y</kbd></button>
       <button data-do="ride" id="fly-btn">${icon('blade', 17)}<span id="fly-label">御剑</span><kbd>Shift</kbd></button>
       <button data-do="stable" id="stable-btn" title="坐骑谱 C · 上下骑 X · 换乘 Z"><i id="steed-icon"></i><span id="steed-label">坐骑</span><kbd>C</kbd></button>
+      <button data-do="auto-hunt" id="auto-hunt" aria-pressed="false" title="自动挂机 U · 附近寻怪、出招、拾取，移动即停止">${icon('hunt', 19)}<span id="hunt-label">自动挂机</span><kbd>U</kbd></button>
     </nav>
     <div id="boss" hidden><span id="boss-name"></span>${line('boss-hp')}</div>
     <div id="banner"></div>
@@ -215,6 +224,33 @@ export class Hud {
     const y = taken ? 2.25 : target?.boss ? 2.75 : 1.66 + Math.random() * 0.43
     this.floats.push({ el, x: v.x, z: v.z, time: 0, life, y, dx, uid: v.uid })
   }
+  private hunt() {
+    const g = this.game, h = g.autoHunt, report = h.state()
+    const toggle = $<HTMLButtonElement>('auto-hunt')
+    toggle.hidden = !report.active && !h.available
+    toggle.setAttribute('aria-pressed', String(report.active))
+    write('hunt-label', report.active ? '停止挂机' : '自动挂机')
+    $('hunt-ledger').hidden = !report.active
+    $('hud').classList.toggle('hunting', report.active)
+    if (!report.active) return
+    const { seconds, phase, target } = report
+    const two = (n: number) => String(n).padStart(2, '0')
+    const time = (seconds >= 3600 ? Math.floor(seconds / 3600) + ':' : '') + two(Math.floor(seconds / 60) % 60) + ':' + two(seconds % 60)
+    write('hunt-time', time)
+    const status = {
+      search: '搜索附近妖群',
+      travel: '御剑寻怪',
+      fight: '自动战斗',
+      loot: '收取战利品',
+      rest: '调息回血',
+      wait: '等待刷新 · ' + report.remaining + ' 秒',
+    }[phase]
+    write('hunt-phase', status + (target && (phase === 'fight' || phase === 'travel') ? ' · ' + target.level + ' 级' + target.name : ''))
+    write('hunt-kills', String(report.kills))
+    write('hunt-gear', report.gear + ' 件')
+    write('hunt-xp', report.xp ? '+' + report.xp : g.save.level === 99 ? '已满' : '0')
+    write('hunt-stones', '+' + report.stones)
+  }
   update(stage: Stage, dt: number) {
     const g = this.game,
       p = g.player,
@@ -260,6 +296,7 @@ export class Hud {
     $('fly-btn').classList.toggle('soaring', w.flying)
     $<HTMLButtonElement>('fly-btn').disabled = !w.canRide
     this.story.update(stage)
+    this.hunt()
     const boss = g.bossAlive ?? w.lord
     $('boss').hidden = !boss
     if (boss) {
@@ -312,7 +349,7 @@ export class Hud {
     $('journal-ping').hidden = g.voyage.active||!g.journey.sideOpen || !!g.journey.encounter
     const offer = $('gear-offer')
     // A pickup and a salvage during combat can leave the same number of items.
-    if (g.inCombat || g.drops.length) this.checkedStash = -1
+    if (g.autoHunt.active || g.inCombat || g.drops.length) this.checkedStash = -1
     else if (this.checkedStats !== t || this.checkedStash !== s.stash.length) {
       const gain = g.box.bestGain()
       $('bag-ping').hidden = gain <= 0

@@ -16,6 +16,7 @@ const line: Record<string, string> = {
   pause: '<path stroke-width="3" d="M8 5v14m8-14v14"/>',
   help: '<path d="M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1ZM12 6v14M5 9h4M5 12h4m6-3h4m-4 3h4"/>',
   blade: '<path d="M8 13 17 4l5-2-2 5-9 9m-6-5 8 8M3 21l6-6m-7 4 3 3"/>',
+  hunt: '<path d="M3 12A9 9 0 0 1 18.4 5.6L20 7m0-5v5h-5M21 12a9 9 0 0 1-15.4 6.4L4 17m0 5v-5h5"/><path fill="currentColor" d="m12 6 1.5 4.5L17 12l-3.5 1.5L12 18l-1.5-4.5L7 12l3.5-1.5Z"/>',
   bag: '<path d="M9 6 7 2l5 1 5-1-2 4m-7 1h8m-7 1c-7 4-10 14 3 14S22 12 15 8M7 11l-3-2M8 7 4 6M10 15l2-2 2 2-2 2Z"/>',
   arts: '<path d="M4 20V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0 0 4h13M7 3v15m6-12-2 4 2 4 2-4Z"/>',
   map: '<path d="M2 6l6-3 8 3 6-3v15l-6 3-8-3-6 3ZM8 3v15m8-12v15M4 14l2-4 4 3 3-5 5 6 2-2"/>',

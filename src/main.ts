@@ -121,6 +121,7 @@ async function boot() {
     system()
   }
   function home() {
+    g.autoHunt.stop(true)
     g.collect()
     // In-page continuation rebuilds the Game from memory, even when storage is locked.
     const saved = g.snapshot()
@@ -289,7 +290,15 @@ async function boot() {
         step(0, true)
         return
       }
+      if (k === 'auto-hunt') {
+        release()
+        if (g.autoHunt.active) g.autoHunt.stop()
+        else g.autoHunt.start()
+        step(0, true)
+        return
+      }
       if (k === 'ride' || k === 'mount' || k === 'exchange') {
+        g.autoHunt.stop()
         if (k === 'exchange') g.stable.next()
         else if (k === 'mount') g.stable.toggle()
         else g.wild.toggle()
@@ -297,10 +306,12 @@ async function boot() {
         return
       }
       if (k === 'interact' && g.inCombat) {
+        g.autoHunt.stop()
         g.collect()
         return
       }
       if (['interact', 'guide', 'stop-guide', 'fly-pin'].includes(k) || k.startsWith('point-')) {
+        g.autoHunt.stop()
         release()
         const v=g.voyage
         const near=k==='interact'?j.near:k.startsWith('point-')?j.markers().find(m=>m.id===k.slice(6)):undefined
@@ -394,15 +405,36 @@ async function boot() {
   })
   window.addEventListener('blur', () => {
     release()
-    if (playing && !panels.menu && g.inCombat) panels.open('pause')
+    if (playing && !panels.menu && g.inCombat && !g.autoHunt.active) panels.open('pause')
   })
   window.addEventListener('storage', e => {
     if (!store.changed(e)) return
+    g.autoHunt.stop(true)
     if (panels.menu === 'pause' || panels.menu === 'result') panels.render()
     if (!playing) title()
     if (playing) hud.toast(store.message)
   })
+  // A hidden tab can lose all animation callbacks. Run the same fixed-step
+  // battle without rendering until the tab becomes visible again.
+  let hiddenTimer: number | undefined
+  let hiddenAt = 0
+  function hiddenHunt() {
+    const now = performance.now()
+    if (playing && !drill && !panels.menu && !manual && g.autoHunt.active) {
+      g.autoHunt.advanceHidden((now - hiddenAt) / 1000)
+      if (g.dirty) store.save(g)
+    }
+    hiddenAt = now
+  }
+  function endHiddenHunt() {
+    if (hiddenTimer === undefined) return
+    clearInterval(hiddenTimer)
+    hiddenTimer = undefined
+    hiddenHunt()
+    last = performance.now()
+  }
   window.addEventListener('pagehide', () => {
+    endHiddenHunt()
     if (playing) store.save(g)
   })
   document.addEventListener('visibilitychange', () => {
@@ -410,8 +442,16 @@ async function boot() {
       release()
       sound.pause()
       if (playing) store.save(g)
-      if (playing && !panels.menu && g.inCombat) panels.open('pause')
-    } else if (playing) sound.start()
+      if (playing && !panels.menu && !drill) {
+        if (g.autoHunt.active && hiddenTimer === undefined) {
+          hiddenAt = performance.now()
+          hiddenTimer = window.setInterval(hiddenHunt, 1000)
+        } else if (g.inCombat && !g.autoHunt.active) panels.open('pause')
+      }
+    } else {
+      endHiddenHunt()
+      if (playing) sound.start()
+    }
   })
   document.addEventListener('contextmenu', e => e.preventDefault())
   const modes: Record<string, string> = {
@@ -526,6 +566,11 @@ async function boot() {
       return
     }
     if (panels.menu) return
+    if (e.code === 'KeyU') {
+      action('auto-hunt')
+      return
+    }
+    if (e.code.startsWith('Arrow') || ['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) g.autoHunt.stop()
     keys.add(e.code)
     sound.start()
     if (e.code === 'KeyE') {
@@ -584,6 +629,7 @@ async function boot() {
   }
   $('game').addEventListener('pointerdown', e => {
     if (!playing || drill || panels.menu || g.journey.scene || g.journey.newArt) return
+    g.autoHunt.stop()
     $('game').setPointerCapture(e.pointerId)
     sound.start()
     if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.46 && !joy) {
@@ -715,7 +761,7 @@ async function boot() {
   function frame(now: number) {
     const d = clamp((now - last) / 1000, 0, 0.06667)
     last = now
-    if (!manual && (!reduced || playing || !ready)) step(d)
+    if (hiddenTimer === undefined && !manual && (!reduced || playing || !ready)) step(d)
     ready = $('loading').hidden
     requestAnimationFrame(frame)
   }
