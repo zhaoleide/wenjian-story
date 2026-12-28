@@ -57,7 +57,7 @@ export class RealmScene{
       this.scenery.update(g)
     }
     this.surface=r?zero:otherHeight
-    this.lift=v.airborne?3.93:0
+    this.lift=v.lift
     this.floor=this.lift?this.high:this.surface
     const sky=this.sky,s=this.sun,day=!r&&[1,6,7,10].includes(v.zone)
     const flash=(r?r.id===2||r.id===13:v.zone===8)?Math.pow(Math.max(0,Math.cos(time*1.42)),60)*.7:0

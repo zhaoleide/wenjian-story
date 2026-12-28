@@ -77,6 +77,9 @@ export class Voyage{
   get portal(){return {x:0,z:-radiusAt(this.physical,Math.PI)+1.28}}
   get localPoints(){return this.landmarks}
   get airborne(){return !!this.battle?.sea||this.realm===3&&this.g.wild.flying}
+  get lift(){return this.airborne?3.93:0}
+  // Markers remain on the physical terrain even when the combat plane rises.
+  markerHeight(high=false){return (high?4.38:0)-this.lift}
   get shelter(){
     if(this.battle)return false
     if(this.run)return true
@@ -604,6 +607,7 @@ export class Voyage{
         g.notice(this.place+' · '+this.domain.start+' 级起','banner')
       }
       this.hunt.populate(p,this.realm)
+      if(this.realm===3)for(const e of g.mobs)if(e.away)e.away.air=this.airborne
       if(w.combat&&!g.mobs.some(e=>e.hp>0&&e.away?.active)){
         w.combat=false
         g.shots=g.shots.filter(q=>!q.hostile)

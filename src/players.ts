@@ -416,12 +416,12 @@ export class Players {
           ? 0
           : angle(pt, g.player)
       }
-      a.root.position.set(pt.x, floor(pt.x,pt.z), pt.z)
+      a.root.position.set(pt.x, floor(pt.x,pt.z)+g.voyage.markerHeight(pt.high), pt.z)
       a.pose(pt.prop === 'beast' ? g.time : t, g.player, dt)
       if (pt.id === 'guide' || pt.id === 'escort') {
         a.root.rotation.y = pt.id === 'guide' ? angle(g.player, next) : angle(pt, j.target)
         a.root.scale.setScalar(pt.id === 'guide' ? 0.69 : 1)
-        a.root.position.y += pt.id === 'guide' ? (g.wild.flying && !g.voyage.airborne ? 4.75 : 0.37) : 0.02
+        a.root.position.y += pt.id === 'guide' ? (g.wild.flying ? 4.75 : 0.37) : 0.02
         a.root.rotation.x = Math.sin(t * 6.5) * 0.08
         a.shine.scale.y = 1 + Math.sin(t * 7) * 0.024
       }

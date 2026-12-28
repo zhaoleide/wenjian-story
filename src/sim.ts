@@ -25,7 +25,7 @@ import { wall, separate, fieldLimit } from './bounds'
 import { Journey, chapterXp } from './journey'
 import { linked } from './raids'
 import { isThunder } from './data'
-import { charge, drumAttack, invokeThunder, pulseThunder } from './thunder'
+import { charge, drumAttack, followBolt, invokeThunder, pulseThunder, pursuit } from './thunder'
 import { at } from './route'
 import { Wild, type Roamer } from './wild'
 import { displayGear } from './regalia'
@@ -101,9 +101,11 @@ export interface Zone extends Pos {
     | 'hazard'
     | 'shield'
     | 'storm'
+    | 'pursuit'
     | 'echo'
     | 'drake'
   art?: number
+  tracking?: boolean
   struck?: Set<number>
   returned?: Set<number>
   r: number
@@ -928,6 +930,7 @@ export class Game {
           hit.stun = Math.max(hit.stun, chief ? 0.24 : 1.13)
           if (!chief) hit.cast = null
           this.hurt(hit, (k === 0 ? 4.32 : 2.08) * mult, hue, 0, prev, { art: id, weight: k === 0 ? 1.16 : 0.55 })
+          followBolt(this, hit, mult, k)
           prev = hit
         }
         break
@@ -1079,8 +1082,12 @@ export class Game {
         this.divine.moveDragon(z)
         continue
       }
+      if (type === 'pursuit') {
+        pursuit(this,z)
+        continue
+      }
       if (type === 'storm') {
-        if (this.cleared < 0 && !z.fading) pulseThunder(this, z)
+        if (this.cleared < 0 && !z.fading) pulseThunder(this, z, dt)
         continue
       }
       if (type === 'blade' && z.target && z.target.hp > 0) {

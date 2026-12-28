@@ -165,7 +165,7 @@ export class Stage {
     if(v.external||this.above.root.visible)this.above.update(g,this.clock,dt)
     this.scene.fog=v.external?this.above.fog:this.world.fog
     this.scene.background=this.scene.fog.color
-    this.localFlight=!v.external&&v.airborne?3.93:0
+    this.localFlight=v.external?0:v.lift
     const floor = v.external?this.above.floor:this.localFlight?this.floor:this.world.ground.height
     fx.base.floor = fx.light.floor = fx.danger.floor = floor
     const inAir = g.wild.flying

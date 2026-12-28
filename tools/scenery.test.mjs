@@ -11,6 +11,9 @@ const locations = [
   ['blood-moon', 'dead-grove', 'barracks'],
   ['titan', 'bone-tower', 'ribs'],
   ['ramparts', 'molten', 'black-palace'],
+  ['golden-roofs', 'jade-stairs', 'heaven-pool'],
+  ['blade-storm', 'split-peaks', 'forge'],
+  ['thunderhead', 'sky-towers', 'inductor'],
 ]
 function at(zone) {
   const s = advanced()

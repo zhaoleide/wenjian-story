@@ -78,9 +78,13 @@ export const nestById=(id:number)=>nests.get(id)
 export const magmaZ = (x: number) => -3.4 + Math.sin(x * 0.52) * 0.69
 export const spiritTide=(time:number)=>Math.floor(time/17)%2===1
 export const weatherAt=(t:number,i:number)=>Math.floor((t+i*37)/54)%3
+export const currents=[
+  {width:5.8,curve:(x:number)=>19*Math.sin(x*.034)},
+  {width:5,curve:(z:number)=>31*Math.sin(z*.022)},
+]
 export function currentAt(p:Pos){
   const x=p.x-anchorOf(domainAt(p)).x
-  return Math.abs(p.z-19*Math.sin(x*.034))<5.8||Math.abs(x-31*Math.sin(p.z*.022))<5
+  return Math.abs(p.z-currents[0].curve(x))<currents[0].width||Math.abs(x-currents[1].curve(p.z))<currents[1].width
 }
 export function otherHeight(x:number,z:number){
   const e=2.4*Math.sin(x*.034)*Math.cos(z*.037)+1.45*Math.cos(z*.064+x*.024)+.66*Math.sin(x*.13+z*.06)

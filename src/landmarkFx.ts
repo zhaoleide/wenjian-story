@@ -1,3 +1,4 @@
+import {slipstreams} from './skyWays'
 import { dist, reduced, TAU } from './common'
 import { type Brush, polar, vec } from './paint'
 import { anchorOf, domains, dungeonGate, trials } from './realms'
@@ -14,7 +15,8 @@ export function landmarkFx(g: Game, f: Brush, t: number) {
     id = v.zone,
     c = domains[id].light,
     center = anchorOf(id)
-  const dy = v.airborne ? -3.93 : 0
+  const dy = -v.lift
+  if (v.realm===3 && !g.inCombat)slipstreams(g,f,t)
   for (const point of markersByDomain[id]) {
     const d = dist(p, point)
     if (d > 37) continue

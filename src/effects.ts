@@ -370,6 +370,12 @@ export class Effects {
       t = this.t
     const fade = Math.min(1, k * 6)
     switch (z.kind) {
+      case 'pursuit':{
+        f.band(z,r*(.35+.65*k),.053,h,.89,t*2.7,TAU*.84,.14)
+        f.glow(vec(z,2.11+.41*k),.84,h,.36+u*.56)
+        f.ray(vec(z,1.88+.48*k),vec(z,3.12),.081,h,.87,.12)
+        return
+      }
       case 'echo':{
         f.band(z,r,.045,h,.61,0,TAU*u,.09)
         f.glow(vec(z,.12),r*1.7,h,.19,true)
@@ -518,14 +524,15 @@ export class Effects {
       if (dist(p, m) > 15 || m.priority === 'echo' || m.prop === 'none' || journey.scene) continue
       const h = m.priority === 'wild' ? 0xff7541 : m.priority === 'wish' ? aqua : cream
       const size = m.prop === 'gate' ? 1.52 : m.prop === 'person' ? 0.68 : 0.91
-      f.band(m, size, 0.05, h, 0.77)
-      f.band(m, size * 0.85, 0.023, h, 0.85)
-      f.glow(vec(m, 0.09), size * 2, h, 0.47, true)
-      if (m.prop !== 'person') f.glow(vec(m, 1.36), 2.1, h, 0.52)
+      const offset = g.voyage.markerHeight(m.high)
+      f.band(m, size, 0.05, h, 0.77, 0, TAU, offset + 0.06)
+      f.band(m, size * 0.85, 0.023, h, 0.85, 0, TAU, offset + 0.06)
+      f.glow(vec(m, offset + 0.09), size * 2, h, 0.47, true)
+      if (m.prop !== 'person') f.glow(vec(m, offset + 1.36), 2.1, h, 0.52)
       if (!reduced)
         for (let k = 0; k < 7; k++) {
           const u = (k * 0.177 + time * 0.54) % 1
-          f.glow(polar(m, k * 2.4 + time, size * 0.85, 0.18 + 1.94 * u), 0.18, h, 1 - u)
+          f.glow(polar(m, k * 2.4 + time, size * 0.85, offset + 0.18 + 1.94 * u), 0.18, h, 1 - u)
         }
     }
     const lead = journey.path[0]

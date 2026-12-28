@@ -1,3 +1,4 @@
+import { immortalCamp, immortalWild } from './immortalViews'
 import * as T from 'three'
 import { dist, type Pos } from './common'
 import { lit, unlit } from './geometry'
@@ -71,6 +72,7 @@ export class RealmScenery {
     if (p.kind === 'camp') {
       if (p.zone < 3) spiritCamp(node, p.zone)
       else if (p.zone < 6) demonCamp(node, p.zone)
+      else if (p.zone < 9) immortalCamp(node, p.zone)
     } else buildLandmark(node, p.zone, p.kind)
     node.traverse(o => {
       if (!(o instanceof T.Mesh)) return
@@ -87,6 +89,7 @@ export class RealmScenery {
     const art = new Sculpture()
     if (zone < 3) spiritWild(art, zone, variant)
     else if (zone < 6) demonWild(art, zone, variant)
+    else if (zone < 9) immortalWild(art, zone, variant)
     const patch: Patch = { meshes: [], used: 0 }
     for (const part of [art.m, art.b])
       if (part.indices.length) {

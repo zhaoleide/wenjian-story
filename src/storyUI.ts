@@ -1,3 +1,4 @@
+import { spiritTide } from './otherworld'
 import { $, dist } from './common'
 import { castKeys, skills, nextArt, threshold } from './data'
 import { wishesDone } from './gear'
@@ -162,7 +163,7 @@ export class StoryUI {
       if (dist(m, p) > 16 || m.prop === 'none') continue
       const pt = stage.project(
         m,
-        m.high ? (g.voyage.airborne ? 2.66 : 6.59) : m.prop === 'beast' ? 3.08 : m.prop === 'person' ? 2.57 : m.prop === 'gate' ? 3.02 : 2.32
+        g.voyage.markerHeight(m.high) + (m.prop === 'beast' ? 3.08 : m.prop === 'person' ? 2.57 : m.prop === 'gate' ? 3.02 : 2.32)
       )
       if (pt.x < 20 || pt.x > innerWidth - 20 || pt.y < 20 || pt.y > innerHeight - 18) continue
       visible.add(m.id)
@@ -255,7 +256,7 @@ export class StoryUI {
       const wait=v.wait||v.finished
       text('act',v.badge)
       text('objective',v.details)
-      text('advance',v.rage?'魔气 · 增伤 '+Math.round(v.rage*1.2)+'%':v.airborne?v.windFactor>1?'御风 · 加速':'御剑 · 凌空战':v.realm===1&&v.zone===2&&Math.floor(g.time/17)%2===1?'灵潮 · 快速回灵':v.realm&& !v.run?v.domain.weather:v.run?'第 '+(v.roomKey+1)+' 层 · '+(v.legKey+1)+'/'+v.route.length:'奇遇')
+      text('advance',v.rage?'魔气 · 增伤 '+Math.round(v.rage*1.2)+'%':v.airborne?v.windFactor>1?'御风 · 加速':'御剑 · 凌空战':!v.run&&v.realm===1&&v.zone===2&&spiritTide(g.time)?'灵潮 · 快速回灵':v.realm&& !v.run?v.domain.weather:v.run?'第 '+(v.roomKey+1)+' 层 · '+(v.legKey+1)+'/'+v.route.length:'奇遇')
       const b=v.battle
       line.hidden=!b&&!v.goNext
       if(b){

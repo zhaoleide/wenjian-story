@@ -1,4 +1,5 @@
 import { along, angle, clamp, dist, TAU, type Pos } from './common'
+import { clearedRealm } from './pilgrimage'
 import { skills } from './data'
 import type { Enemy, Game, Zone } from './sim'
 
@@ -41,6 +42,7 @@ export function invokeThunder(g: Game, id: number, to: Pos, a: number, mult: num
   ][id - 16]
   g.zone('storm', id === 17 || id === 22 ? to : g.player, radius, duration, mult, skills[id].color, {
     art: id,
+    tracking: id === 22 && clearedRealm(g.save.sky, 3),
     heading: a,
     beat: 0,
     struck: new Set(),
@@ -155,11 +157,52 @@ function sweep(g: Game, z: Zone, t: number) {
   }
 }
 
-export function pulseThunder(g: Game, z: Zone) {
+// The second strike follows the marked enemy only. A kill or a retreat
+// cancels it instead of carrying it over into the next patrol.
+export function followBolt(g: Game, hit: Enemy, power: number, index: number) {
+  if (hit.hp <= 0 || !clearedRealm(g.save.sky, 3)) return
+  g.zone('pursuit', hit, 1.04, 0.38 + 0.042 * index, 1.69 * power, 0xffd580, { target: hit, art: 2 })
+}
+
+const reachable = (e: Enemy) => e.hp > 0 && (!e.away || e.away.active) && (!e.wild || e.wild.state === 'chase')
+
+export function pursuit(g: Game, z: Zone) {
+  const target = z.target!
+  if (!reachable(target) || !g.mobs.includes(target) || g.cleared >= 0) {
+    z.life = 0
+    return
+  }
+  z.x = target.x
+  z.z = target.z
+  if (z.life > 0) return
+  g.fx('bolt', target, z.hue, 1.17, { art: 2, weight: 0.75 })
+  g.hurt(target, z.power, z.hue, 0, z, { art: 2, echo: true, weight: 0.77 })
+  g.notice('peal', 'sound')
+}
+
+// Follow the local group, never an idle pack beyond the cloud. A capped
+// velocity keeps the telegraph and all nine impacts on the same path.
+function drift(g: Game, z: Zone, dt: number) {
+  let dx = 0,
+    dz = 0,
+    n = 0
+  for (const e of g.mobs)
+    if (reachable(e) && dist(e, z) < z.r + 3) {
+      dx += e.x - z.x
+      dz += e.z - z.z
+      n++
+    }
+  if (!n) return
+  const scale = Math.min((1 - Math.exp(-3.75 * dt)) / n, (dt * 5.4) / Math.max(0.001, Math.hypot(dx, dz)))
+  z.x += dx * scale
+  z.z += dz * scale
+}
+export function pulseThunder(g: Game, z: Zone, dt: number) {
   const t = ageOf(z),
     beat = z.beat!,
     art = z.art!,
     h = z.hue
+  if (z.tracking && beat <= 8) drift(g, z, dt)
   if (art === 16) return ring(g, z, t)
   if (art === 18 || art === 21) return sweep(g, z, t)
   if (art === 19 || art === 20) {
