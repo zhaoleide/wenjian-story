@@ -2,7 +2,11 @@ import { TAU, type Pos } from './common'
 
 export type Shape = 'fox' | 'wisp' | 'guard' | 'spider' | 'bat' | 'golem' | 'snake' | 'mage' | 'dragon'
 export type Tactic = 'pounce' | 'shoot' | 'cleave' | 'toxin' | 'swoop' | 'slam' | 'nova' | 'summon' | 'beam'
+export type Crest = 'antlers'|'blossom'|'wings'|'tusk'|'fan'|'fungus'|'ribbon'|'shard'|'hammer'|'blades'|'skull'|'wheel'|'horn'|'shell'|'eye'|'rider'|'bone'|'lotus'|'mirror'|'whale'|'pagoda'|'idol'|'veil'|'mantis'|'cage'
 export interface Species {
+  crest?: Crest
+  device?:'rod'|'ice'|'web'|'sluice'|'sword'|'egg'|'briar'|'lock'|'armor'|'seal'
+  second?: Tactic
   name: string
   shape: Shape
   tactic: Tactic

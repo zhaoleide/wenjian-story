@@ -250,6 +250,37 @@ export class StoryUI {
             ? 'interact'
             : 'guide'
     }
+    const v=g.voyage
+    if(v.active){
+      const wait=v.wait||v.finished
+      text('act',v.badge)
+      text('objective',v.details)
+      text('advance',v.rage?'魔气 · 增伤 '+Math.round(v.rage*1.2)+'%':v.airborne?v.windFactor>1?'御风 · 加速':'御剑 · 凌空战':v.realm===1&&v.zone===2&&Math.floor(g.time/17)%2===1?'灵潮 · 快速回灵':v.realm&& !v.run?v.domain.weather:v.run?'第 '+(v.roomKey+1)+' 层 · '+(v.legKey+1)+'/'+v.route.length:'奇遇')
+      const b=v.battle
+      line.hidden=!b&&!v.goNext
+      if(b){
+        line.classList.remove('risk')
+        text('threat-line',b.bossRoom?'首领 · 第 '+(b.phase+1)+' 阶段':b.direction.startsWith('第 ')?b.m.level+' 级　余敌 '+g.mobs.length:b.wave+'/'+b.waves+' 波 · 余敌 '+g.mobs.length)
+      }
+      if(v.goNext)text('threat-line','魔潮已结算 · Y → 修行可加码')
+      if(!active){
+        if(wait){
+          interact.hidden=false
+          text('interact-action',v.finished?'返回入口':v.needsChoice?'选择岔路':'前往'+v.nextRoom)
+          way.hidden=true
+          guide.hidden=true
+        }else{
+          const high=near?.action==='御剑取宝'
+          interact.hidden=!near||w.flying&&!high
+          way.hidden=!v.target||dist(p,target)<5||j.guiding||visible.has(target.id)
+          guide.hidden=false
+          text('lead-label',j.guiding?'停止引路':near&&near.id===target.id?'与目标互动':'续篇引路')
+          guide.dataset.do=j.guiding?'stop-guide':near&&near.id===target.id?'interact':'guide'
+        }
+      }
+      $('hint').hidden=true
+      return
+    }
     const tip = $('hint')
     const first = !g.index && j.active && s.step < 4
     const show =

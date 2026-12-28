@@ -1,3 +1,5 @@
+import { type Pilgrimage, validJourney } from './pilgrimage'
+import { relics, validRelic } from './treasures'
 import { expedition, habitats, validExpedition, type Expedition } from './habitats'
 import { validPact, type Pact } from './mounts'
 import { letters } from './letters'
@@ -13,9 +15,13 @@ export interface Gear {
   roll: number
   affix: number
   lock: boolean
+  relic?: number
+  depth?: number
+  rune?: number
 }
 export interface HeroSave {
   v: 5
+  sky?: Pilgrimage
   mount?: Pact
   wild: Expedition
   survey: number[]
@@ -80,7 +86,7 @@ export function parseProgress(raw: string | null): HeroSave | null {
   const arr = (a: unknown[], count: number) => Array.isArray(a) && a.length === count
   const valid = (g: Gear, i: number) =>
     g &&
-    Object.keys(g).length === 9 &&
+    validRelic(g, v) &&
     int(g.slot, 0, 3) &&
     int(g.set, 0, legacy ? 3 : sets.length - 1) &&
     int(g.level, 1, 99) &&
@@ -93,7 +99,8 @@ export function parseProgress(raw: string | null): HeroSave | null {
     (g.slot === i || i < 0)
   if (
     (!previous && !oldPacks && v.v !== 5) ||
-    Object.keys(v).length !== Object.keys(newSave()).length + Number(hasMount) - (legacy ? 5 : previous ? 1 : 0) ||
+    Object.keys(v).length !== Object.keys(newSave()).length + Number(hasMount) + Number('sky' in v) - (legacy ? 5 : previous ? 1 : 0) ||
+    ('sky' in v && !validJourney(v)) ||
     (hasMount && (v.v !== 5 || !validPact(v.mount!, v.level))) ||
     (previous ? 'wild' in v : !validExpedition(v.wild, oldPacks)) ||
     (!legacy &&
@@ -189,9 +196,9 @@ export function parseProgress(raw: string | null): HeroSave | null {
 }
 export const frontier = (s: HeroSave) => s.clears.filter(n => n > 0).length
 export const wishesDone = (s: HeroSave) => s.wishes.filter(n => n === 2).length
-export const gearName = (g: Gear) => sets[g.set].name + '·' + sets[g.set].gear[g.slot] + (g.plus ? ' +' + g.plus : '')
+export const gearName = (g: Gear) => sets[g.set].name + '·' + (g.relic===undefined?sets[g.set].gear[g.slot]:relics[g.relic].name) + (g.plus ? ' +' + g.plus : '')
 export const value = (g: Gear) =>
-  Math.round((7 + g.level * 2.05) * (1 + g.quality * 0.25 + g.roll * 0.01) * (1 + g.plus * 0.105))
+  Math.round((7 + g.level * 2.05) * (1 + g.quality * 0.25 + g.roll * 0.01) * (1 + g.plus * 0.105) * (1+(g.depth??0)*0.065))
 export const price = (g: Gear) => Math.round((1 + g.level * 0.16) * (g.quality + 1) * 10 + g.plus * 12)
 export const cost = (g: Gear) => (g.plus + 1) * (15 + g.quality * 4)
 export const points = (save: HeroSave) => save.level - 1 - save.talents.reduce((s, v) => s + v, 0)

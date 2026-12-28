@@ -5,6 +5,7 @@ import { placeName } from './route'
 import { rank, skills, threshold, castKeys, rarityColor, spellIds, isThunder } from './data'
 import { borrowedPower, crowd, crowdSize } from './surge'
 import { Compass } from './relief'
+import {radar} from './realmRadar'
 import { lands, places, waystone } from './land'
 import { points, gearName } from './gear'
 import type { Game, Visual } from './sim'
@@ -79,6 +80,7 @@ export class Hud {
     </button>
     <nav class="sky-tools">
       <button data-do="world">${icon('map', 17)}大地图<kbd>G</kbd></button>
+      <button data-do="realm" id="realm-btn">${icon('beacon',17)}五界图<kbd>Y</kbd></button>
       <button data-do="ride" id="fly-btn">${icon('blade', 17)}<span id="fly-label">御剑</span><kbd>Shift</kbd></button>
       <button data-do="stable" id="stable-btn" title="坐骑谱 C · 上下骑 X · 换乘 Z"><i id="steed-icon"></i><span id="steed-label">坐骑</span><kbd>C</kbd></button>
     </nav>
@@ -233,7 +235,7 @@ export class Hud {
     const w = g.wild,
       point = w.position
     const near = places.find(s => dist(s, point) < (s.kind === 'town' ? 11 : 9))
-    write('where', near?.name ?? (w.home ? placeName(g.journey.route, p) : lands[w.region].name))
+    write('where',g.voyage.active?g.voyage.place:near?.name ?? (w.home ? placeName(g.journey.route, p) : lands[w.region].name))
     const steed = g.stable.active,
       badge = $('steed-icon')
     const kind = steed?.kind ?? 'none'
@@ -301,7 +303,7 @@ export class Hud {
       b.classList.toggle('drained', p.mp < skills[id].cost || (id === 7 && !p.bottles))
     })
     write('potion-n', String(p.bottles))
-    $('journal-ping').hidden = !g.journey.sideOpen || !!g.journey.encounter
+    $('journal-ping').hidden = g.voyage.active||!g.journey.sideOpen || !!g.journey.encounter
     const offer = $('gear-offer')
     // A pickup and a salvage during combat can leave the same number of items.
     if (g.inCombat || g.drops.length) this.checkedStash = -1
@@ -344,13 +346,15 @@ export class Hud {
     const w = g.wild,
       at = w.position,
       lord = w.lord
-    const r = w.flying ? 45 : 31,
+    const r = g.voyage.run?21:g.voyage.battle?24:w.flying ? 45 : 31,
       half = (r * 50) / 43
-    this.compass.draw($<HTMLCanvasElement>('terrain-chart'), at, half)
+    const canvas=$<HTMLCanvasElement>('terrain-chart')
+    if(g.voyage.external)radar(canvas,g,half)
+    else this.compass.draw(canvas,at,half)
     const dot = (x: number, z: number, k: string, rotate = 0) =>
       `<i class="${k}" style="left:${50 + ((x - hero.x) * 43) / r}%;top:${50 + ((z - hero.z) * 43) / r}%;transform:translate(-50%,-50%) rotate(${rotate}rad)"></i>`
-    let map = g.chest.open ? '' : dot(g.chest.x, g.chest.z, 'treasure', Math.PI / 4)
-    if (g.mode === 'ready')
+    let map = g.voyage.active||g.chest.open ? '' : dot(g.chest.x, g.chest.z, 'treasure', Math.PI / 4)
+    if (g.mode === 'ready'&&!g.voyage.active)
       for (const s of places) {
         if (dist(s, at) > half) continue
         const l = w.local(s)
@@ -370,11 +374,11 @@ export class Hud {
       map += dot(
         e.x,
         e.z,
-        e.boss || e.wild?.lord ? 'giant' : e.elite ? 'champion' : e.wild?.state === 'chase' ? 'aggro' : ''
+        e.boss || e.wild?.lord ? 'giant' : e.elite ? 'champion' : e.wild?.state === 'chase'||e.away?.active ? 'aggro' : ''
       )
       if (e.boss) continue
       let el = this.chips.get(e.uid)
-      if (e.wild?.swarm && e.hp === e.max && g.focus !== e.uid) {
+      if ((e.wild?.swarm|| (e.away&&!e.elite&&!e.guardian)) && e.hp === e.max && g.focus !== e.uid) {
         if (el) el.hidden = true
         continue
       }
@@ -383,7 +387,7 @@ export class Hud {
         el.className = 'hp-chip' + (e.elite ? ' elite' : '')
         el.innerHTML =
           '<span>' +
-          (e.wild ? e.wild.level + '级 · ' : '') +
+          (e.wild ? e.wild.level + '级 · ' : e.away&&!e.pillar?e.away.level+'级 · ':'') +
           (e.guardian ? '护阵 · ' : e.wild?.lord ? '妖王 · ' : e.elite ? '精英 · ' : '') +
           e.species.name +
           '</span><i></i>'
@@ -402,7 +406,7 @@ export class Hud {
             dist(hero, e) > 31))
       el.style.transform = 'translate(' + Math.floor(x) + 'px,' + Math.floor(y) + 'px) translate(-50%,-50%)'
       const badge = el.querySelector('span')!
-      badge.hidden = !e.elite && g.focus !== e.uid
+      badge.hidden = !e.guardian&&!e.elite && g.focus !== e.uid
       el.querySelector('i')!.style.width = (100 * e.hp) / e.max + '%'
     }
     $('dots').innerHTML = map + dot(hero.x, hero.z, 'you', -hero.a)

@@ -1,3 +1,4 @@
+import { earthly } from './bestiary'
 import { along, angle, clamp, dist, fmt, turn, TAU, type Pos } from './common'
 import {
   globalPoint,
@@ -12,6 +13,7 @@ import {
   district,
   villages,
   sanctuary,
+  gatherings,
   type Place,
 } from './land'
 import { around, habitats, firstDeepPack, respawnTime, type Habitat, type Expedition } from './habitats'
@@ -33,11 +35,7 @@ export type Roamer = {
   state: 'patrol' | 'chase' | 'return'
   phase: number
 }
-const thunder: Species[] = [
-  { ...mobs[6], name: '掣电苍狼', tactic: 'pounce', color: 0x6750ae, rune: 0x75faff },
-  { ...mobs[7], name: '唤雷妖师', tactic: 'beam', color: 0x7342aa, rune: 0x598bff },
-  { ...mobs[21], name: '霹雳天兵', tactic: 'nova', color: 0x335add, rune: 0xe094ff },
-]
+const thunder=earthly[8]
 // Each province has its own fast, lightly armoured vanguard. Keep shared models and
 // the full-size casters / bruisers behind it so silhouettes read in a crowd.
 const hunters = [mobs[0], mobs[3], mobs[6], mobs[9], mobs[12], mobs[15], mobs[19], mobs[22], thunder[0]]
@@ -101,22 +99,23 @@ export class Wild {
     return this.save.visits
   }
   get position() {
-    return globalPoint(this.g.index, this.g.player)
+    return this.g.voyage?.external?this.g.player:globalPoint(this.g.index, this.g.player)
   }
   get region() {
     const p = this.position
     return biome(p.x, p.z)
   }
   get home() {
-    return trackOffset(this.g.player, this.g.index) < 12
+    return !this.g.voyage?.active&&trackOffset(this.g.player, this.g.index) < 12
   }
   get regionName() {
-    return lands[this.region].name
+    return this.g.voyage?.active?this.g.voyage.place:lands[this.region].name
   }
   get nearestTown() {
     return villages[this.region]
   }
   get canRide() {
+    if(this.g.voyage?.active)return this.g.voyage.canRide
     const j = this.g.journey
     return j.ready && !this.combat && !j.escort && !j.newArt && this.g.player.dash <= 0
   }
@@ -141,10 +140,11 @@ export class Wild {
     if (count) return { count, level, packs: packs.size, rating: rating + 100 * (packs.size - 1) }
   }
   get shelter() {
-    return this.flying || !!this.g.journey.escort || sanctuary(this.position)
+    if(this.g.voyage?.active)return this.g.voyage.shelter
+    return this.flying || !!this.g.journey.escort || sanctuary(this.position) || (this.g.save.level>=3&&dist(this.position,gatherings[this.region])<3)
   }
   local(p: Pos) {
-    return fromGlobal(this.g.index, p)
+    return this.g.voyage?.external?{x:p.x,z:p.z}:fromGlobal(this.g.index, p)
   }
   cleared(h: Habitat) {
     const mask = this.timer.get(h.id)?.mask ?? 0
@@ -211,7 +211,8 @@ export class Wild {
     this.flying = false
     this.travel = false
     const g = this.g
-    confineToLand(g.player, g.index)
+    if(g.voyage.active)g.voyage.clamp(g.player,.45)
+    else confineToLand(g.player, g.index)
     g.fx('pulse', g.player, 0x71efe4, 1.68)
     this.nextCheck = 0
     g.dirty = true
@@ -364,9 +365,7 @@ export class Wild {
         ? outriders[h.zone][k % 4 === 0 ? 1 : 0]
         : lord
           ? chiefs[h.zone]
-          : h.zone === 8
-            ? thunder[type]
-            : mobs[h.zone * 3 + type]
+          : earthly[h.zone][(h.id>=firstDeepPack||h.site?.kind==='den')&&i>0&&i<=2?2+i:type]
       const e = g.spawn(0, this.patrol(meta), false, elite, true, species, meta)
       e.a = phase + 1.57
     }
@@ -517,7 +516,7 @@ export class Wild {
     return false
   }
   get hasPursuers() {
-    return this.g.mobs.some(e => e.hp > 0 && e.wild?.state === 'chase')
+    return this.g.mobs.some(e => e.hp > 0 && (e.wild?.state === 'chase'||e.away?.active))
   }
   settle() {
     if (!this.combat || this.hasPursuers) return

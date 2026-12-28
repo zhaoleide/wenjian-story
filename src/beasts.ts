@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { anatomy } from './creatures'
 import type { Species } from './data'
 import { Model, gold, lit, unlit, dark, type V } from './geometry'
 import { clamp } from './common'
@@ -9,7 +10,8 @@ const defCache = new Map<string, { body: T.Mesh; parts: Piece[] }>()
 function design(spec: Species, boss: boolean) {
   // Ranks use the same geometry at different scales. Reuse the uploaded meshes.
   const threeTails = spec.name.startsWith('花影妖狐')
-  const key = [spec.shape, spec.color, spec.rune, boss, threeTails].join('/')
+  const device=spec.device
+  const key = [device,spec.shape, spec.color, spec.rune, spec.crest, boss, threeTails].join('/')
   const found = defCache.get(key)
   if (found) return found
   const { shape, color: c, rune: r } = spec
@@ -31,7 +33,72 @@ function design(spec: Species, boss: boolean) {
       glow.gem(0xfffceb, [s * span, y + 0.009, z + 0.054], [0.017, 0.028, 0.015])
     }
   }
-  if (shape === 'fox') {
+  if(device==='rod'){
+    const at=(y:number):V=>[0,y,0]
+    m.rod(0x774226,at(0),at(1.8),.33,.29,8)
+    for(const [y,w] of [[0,.59],[.16,.47],[.34,.39],[1.53,.36],[1.71,.53]]){
+      m.rod(gold,at(y),at(y+.11),w,w,8)
+      glow.rod(r,at(y+.11),at(y+.135),w*.94,w*.94,8)
+    }
+    for(let i=0;i<6;i++){
+      const x=.37*Math.sin(i*1.047),z=.37*Math.cos(i*1.047)
+      m.rod(gold,[x,1.77,z],[x*1.51,2.27,z*1.51],.112,0)
+      glow.rod(r,[x*.87,.47,z*.87],[x*.79,1.53,z*.79],.023)
+    }
+    glow.gem(r,at(2.07),[.23,.54,.23])
+    m.torus(gold,at(2.15),.35,.034,[0,0,0])
+  }else if(device){
+    const base=0x324456
+    m.rod(base,[0,-.06,0],[0,.16,0],.72,.62,8)
+    if(device==='ice'){
+      for(let i=0;i<6;i++)glow.gem(i%2?0x64ceff:0xbdeaff,[.39*Math.cos(i),.42,.38*Math.sin(i)],[.23,.69+.21*(i%3),.22],[.31,i,.13])
+    }else if(device==='web'){
+      for(const s of [-1,1])m.rod(0x66351f,[s*.84,0,0],[s*1.25,2.37,0],.082,.04)
+      const node=(i:number,j:number):V=>[Math.cos(i*.628)*j,1.22+Math.sin(i*.628)*j,.14*Math.sin(i*.628)]
+      for(let i=0;i<10;i++){
+        glow.rod(0x6af6ff,node(0,0),node(i,1.21),.024,.012,4)
+        for(let j=1;j<6;j++)glow.rod(0xd0fff2,node(i,j*.193),node(i+1,j*.193),.021,.021,4)
+      }
+    }else if(device==='sluice'){
+      for(const s of [-1,1])m.box(base,[s*.59,.83,0],[.2,1.88,.67])
+      for(let i=0;i<4;i++){
+        m.box(0xa9481a,[0,i*.39+.32,0],[1.15,.32,.49])
+        glow.box(0xff680a,[0,i*.39+.47,.14],[1.03,.065,.16])
+      }
+      m.torus(gold,[0,1.62,.37],.44,.057)
+      glow.gem(0xff942a,[0,1.66,.47],[.18,.33,.14])
+    }else if(device==='sword'){
+      m.gem(0x91bfff,[0,1.07,0],[.21,1.3,.1])
+      m.rod(gold,[-.64,1.94,0],[.64,1.94,0],.067)
+      m.rod(0x62244d,[0,1.95,0],[0,2.64,0],.11)
+      glow.gem(r,[0,1.94,.12],[.19,.31,.12])
+      glow.rod(r,[0,.16,.087],[0,1.81,.081],.042)
+    }else if(device==='egg'){
+      m.oval(0x35678e,[0,.94,0],[.67,.92,.67])
+      for(let i=0;i<4;i++)glow.torus(r,[0,.51+i*.22,0],.65,.031,[Math.PI/2,.13*i,.14*i])
+      glow.gem(0xc1f5ff,[0,1.15,.65],[.19,.32,.14])
+    }else if(device==='briar'){
+      for(let i=0;i<7;i++){
+        const a=Math.sin(i*2.4),z=Math.cos(i*2.4)
+        m.path(0x45683a,[[a*1.63,.03,z*1.63],[a*.42,.38,z*.42],[0,1.17,0],[a*.69,2.14,z*.79]],[.031,.26,.15,.008])
+        m.gem(0x48d179,[a*.56,1.32,z*.46],[.23,.61,.22],[z*.76,i,-a*.76])
+      }
+      glow.oval(r,[0,1.48,0],[.41,.62,.43])
+    }else if(device==='lock'||device==='armor'){
+      m.box(gold,[0,1.01,0],[1.35,1.37,.53],[0,0,device==='lock'?0:.78])
+      m.box(0x3f3151,[0,1.01,.07],[1.16,1.17,.52],[0,0,device==='lock'?0:.78])
+      if(device==='lock')m.torus(gold,[0,1.63,0],.47,.116)
+      else for(const s of [-1,1])m.rod(gold,[s*.64,1,0],[s*1.17,1.89,0],.22,0)
+      glow.gem(r,[0,1.04,.4],[.27,.47,.16])
+    }else{
+      m.rod(base,[0,.14,0],[0,.64,0],.64,.34,8)
+      for(let i=0;i<4;i++)m.gem(gold,[.42*Math.cos(i*1.57),.92,.42*Math.sin(i*1.57)],[.13,.65,.13])
+      glow.gem(r,[0,1.35,0],[.45,.91,.45])
+      glow.torus(0xffefa2,[0,1.21,0],.76,.034,[1.3,0,.2])
+    }
+  }else if(spec.crest==='whale'){
+    // The whale replaces the small flying rig completely.
+  } else if (shape === 'fox') {
     m.oval(c, [0, 0.67, -0.086], [0.32, 0.355, 0.716])
       .oval(c, [0, 0.788, 0.334], [0.383, 0.423, 0.417])
       .oval(bone, [0, 0.76, 0.44], [0.294, 0.36, 0.359])
@@ -323,6 +390,7 @@ function design(spec: Species, boss: boolean) {
       )
     }
   }
+  if(!device)anatomy(spec,m,glow,part)
   if (boss) {
     const h = shape === 'fox' ? 1.21 : shape === 'spider' ? 0.82 : shape === 'dragon' ? 1.99 : 1.59
     m.torus(gold, [0, h, -0.34], 0.741, 0.036, [0.073, 0, 0], 32)
@@ -343,7 +411,7 @@ function design(spec: Species, boss: boolean) {
   return result
 }
 export const height = (s: Species) =>
-  ({
+  s.device?(s.device==='ice'?1.97:s.device==='sword'||s.device==='rod'?2.99:2.59):({
     fox: 1.46,
     wisp: 1.72,
     guard: 2.04,
@@ -380,6 +448,7 @@ export class Beast {
     const stride = moving ? 1 : 0
     const w = t * (this.spec.speed * 3.5 + (this.boss ? 0 : 2)),
       step = Math.sin(w) * stride
+    if(this.spec.device)return
     const fly = this.spec.shape === 'bat' || this.spec.shape === 'wisp'
     this.body.position.y = fly ? 0.107 * Math.sin(4 * t) : Math.abs(step) * 0.046 + 0.012 * Math.sin(t * 3)
     this.body.rotation.x = (-0.23 * wind + 0.37 * attack - 0.06 * hit) * (this.spec.shape === 'dragon' ? 0.17 : 1)
@@ -390,7 +459,12 @@ export class Beast {
       .multiplyScalar(frozen ? 0.36 + 0.27 * hit : hit * 0.51)
     for (const p of this.parts) {
       const { kind, mesh, point, phase } = p
-      if (kind === 'wing') mesh.rotation.z = phase * (0.56 * Math.sin(t * 11) + wind * 0.51)
+      if(kind==='fin')mesh.rotation.z=phase*(.11+.21*Math.sin(t*(this.spec.crest==='whale'?2.4:4.6))+wind*.38)
+      else if(kind==='dial')mesh.rotation.z=t*.61+wind
+      else if(kind==='flower')mesh.rotation.y=t*.82
+      else if(kind==='maul')mesh.rotation.x=1.21+attack*1.67-wind*1.42
+      else if(kind==='scythe')mesh.rotation.x=phase*step*.45-wind*.6+attack*.94
+      else if (kind === 'wing') mesh.rotation.z = phase * (0.56 * Math.sin(t * 11) + wind * 0.51)
       else if (kind === 'tail')
         mesh.rotation.set(0.17 * Math.sin(3 * t + phase) - 0.146, phase + 0.173 * Math.cos(t * 4), phase * 0.51)
       else if (kind === 'leg') mesh.rotation.x = phase * step * 0.49

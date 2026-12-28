@@ -57,7 +57,7 @@ const ink = 0x1c3141,
   rock = 0x546170,
   wood = 0x83271b
 const seasons = [0xe73912, 0x36a85e, 0xa8d6ef, 0xcd471d, 0x599a91, 0xfba2ba, 0xb96dd6, 0xe9b74c]
-function pagoda(m: Model, x: number, y: number, z: number, w: number, h: number, n: number, color = ink) {
+export function pagoda(m: Model, x: number, y: number, z: number, w: number, h: number, n: number, color = ink) {
   // Tiered eaves with concave roof ridges, raised corners and brass finials.
   const e = (s: number, side: number, a: number, level: number): V => [
     x + Math.sin(a) * s + Math.cos(a) * side,
@@ -97,7 +97,7 @@ function pagoda(m: Model, x: number, y: number, z: number, w: number, h: number,
     pagoda(m, x, y + h + 0.42 * w, z, w * 0.78, h * 0.84, n - 1)
   }
 }
-function gate(m: Model, b: Model, z: number, tint: number) {
+export function gate(m: Model, b: Model, z: number, tint: number) {
   for (const s of [-1, 1]) {
     const x = 2.04 * s
     m.box(rock, [x, 0.21, z], [0.94, 0.42, 1.03]).box(ink, [x, 0.52, z], [0.76, 0.2, 0.85])
@@ -552,7 +552,7 @@ export class World {
   surface: T.Mesh
   zone = 0
   prop = new T.Object3D()
-  twilight?: (p: Pos, t: number) => void
+  twilight?: (p: Pos, t: number, festival:boolean) => void
   constructor(public id: number) {
     const m = regions[id],
       root = this.root
@@ -608,19 +608,21 @@ export class World {
       ambient = new T.Color(),
       pool = new T.Color(),
       sky = new T.Color()
-    this.twilight = (p, t) => {
+    this.twilight = (p, t,festival) => {
       const area = regions[this.zone] ?? regions[6]
-      const dusk = 1 - smooth(13, 35, Math.hypot(p.x - lane.x, p.z - lane.z))
+      const weather=festival?1:.5-.5*Math.cos(t*.061+this.zone*2.14)
+      const dusk = Math.max(1 - smooth(13, 35, Math.hypot(p.x - lane.x, p.z - lane.z)),this.zone===0||this.zone===4?weather*.93:weather*.33)
+      const lightning=this.zone===8?Math.max(0,Math.cos(t*1.91))**64:0
       const marsh = this.zone === 4 || this.zone === 6 || this.zone === 8
       ambient.setHex(this.zone === 8 ? 0x8ebefa : area.sky).lerp(nightSky, dusk)
-      hemi.color.lerp(ambient, 0.08)
+      hemi.color.lerp(ambient,festival?.28:.08)
       hemi.groundColor.lerp(blue.setHex(area.ground), 0.08)
-      hemi.intensity = 1.64 - dusk * 0.41
+      hemi.intensity = 1.64 - dusk * 0.41+lightning*.73
       sun.color.lerp(air.setHex(area.sun).lerp(sunset, dusk), 0.08)
-      sun.intensity += ((marsh ? 1.93 : 2.62) - dusk * 1.52 - sun.intensity) * 0.1
+      sun.intensity += ((marsh ? 1.93 : 2.62) - dusk * 1.52 + lightning*1.33 - sun.intensity) * (festival?.29:.1)
       fill.intensity = 0.57 - dusk * 0.23
       this.water.uniforms.c.value.lerp(pool.setHex(this.zone === 8 ? 0x197ec2 : area.pool).lerp(river, dusk), 0.08)
-      this.fog.color.lerp(sky.setHex(this.zone === 8 ? 0x4f79a6 : area.fog).lerp(river, dusk), 0.08)
+      this.fog.color.lerp(sky.setHex(this.zone === 8 ? 0x394582 : area.fog).lerp(river, dusk), 0.08)
       goldLights.forEach((light, n) => (light.intensity = (28 + 2.1 * Math.sin(t * 3 + n)) * dusk))
     }
     const flake = new Model()
@@ -660,12 +662,12 @@ export class World {
       if (town.ready) this.occluders = town.occluders.map(o => ({ ...o, x: o.x + x, z: o.z + z }))
     }
   }
-  update(dt: number, p: Pos, camera: T.Vector3, focus: T.Vector3, dialogue: number) {
+  update(dt: number, p: Pos, camera: T.Vector3, focus: T.Vector3, dialogue: number, festival=false) {
     this.clock += dt
     const t = reduced ? 0 : this.clock
     this.flora.update(p, t)
     this.water.uniforms.t.value = t
-    this.twilight?.(p, t)
+    this.twilight?.(p, t,festival)
     const dummy = this.prop
     const y0 = this.ground.height(p.x, p.z)
     ;(this.motes.material as T.MeshBasicMaterial).color.setHex(lands[this.zone].air)

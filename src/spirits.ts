@@ -264,9 +264,12 @@ export class Summons {
   thunder: ThunderSpirits
   bird = phoenix()
   dragon = flyingDragon()
+  sky = flyingDragon()
   constructor(scene: T.Scene) {
     this.thunder = new ThunderSpirits(scene)
-    scene.add(this.bird.root, this.dragon.root)
+    scene.add(this.bird.root, this.dragon.root, this.sky.root)
+    const m=this.sky.body[0].material as T.MeshStandardMaterial
+    m.emissive.setHex(0x294cde)
   }
   pose(g: Game, floor: (x: number, z: number) => number) {
     this.thunder.pose(g, floor)
@@ -284,6 +287,18 @@ export class Summons {
       bird.tails.forEach((s, i) =>
         s.rotation.set(0.21 * Math.sin(age * 18 + i * 1.15), 0.29 * (i - 2) + 0.14 * Math.cos(age * 9), 0)
       )
+    }
+    const wave=g.zones.find(v=>v.kind==='drake')
+    this.sky.root.visible=!!wave
+    if(wave){
+      const a=wave.heading!,start=wave.from!
+      this.sky.body.forEach((part,i)=>{
+        const u=1-wave.life/wave.duration-i*.024,
+          bend=1.7*Math.sin(TAU*u),x=start.x+15*Math.sin(a)*u+Math.cos(a)*bend,z=start.z+15*Math.cos(a)*u-Math.sin(a)*bend
+        part.position.set(x,1.42+Math.sin(u*TAU*2)*.55+floor(x,z),z)
+        part.rotation.set(-.22*Math.cos(u*TAU*2),a+.64*Math.cos(u*TAU),.18*Math.sin(u*TAU),'YXZ')
+        part.scale.setScalar(clamp(u*10)*clamp(wave.life*5)*(i===0?1.52:1.25-i*.041))
+      })
     }
     const z = g.zones.find(v => v.kind === 'dragon')
     dragon.root.visible = !!z

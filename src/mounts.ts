@@ -98,7 +98,7 @@ export class Stable {
   }
   get speed() {
     const m = this.riding ? this.active : undefined
-    if (this.g.wild.flying) return m?.fly ?? 21
+    if (this.g.wild.flying) return (this.g.voyage.airborne&&this.g.inCombat?9.6:(m?.fly ?? 21))*this.g.voyage.windFactor
     return this.g.player.slow > 0 ? 3.5 : (m?.run ?? 6.33)
   }
   select(id: number | null, riding = true) {

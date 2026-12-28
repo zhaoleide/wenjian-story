@@ -1,10 +1,12 @@
 import sharp from 'sharp'
-// The three original sheets have flush edges. Ignore a three-pixel strip at each seam.
+// The original sheets have flush edges. Ignore a three-pixel strip at each seam.
 for (const [name, cols, rows, base, prefix] of [
   ['scrollA', 2, 2, 0, 'ink'],
   ['scrollB', 2, 2, 4, 'ink'],
   ['epilogues', 1, 3, 1, 'end'],
+  ['five-realms',2,2,1,'beyond'],
 ]) {
+  if(process.argv.includes('--realms') && prefix!=='beyond') continue
   const source = sharp('art/' + name + '.png')
   const { width, height } = await source.metadata()
   const w = Math.floor(width / cols),
@@ -21,3 +23,4 @@ for (const [name, cols, rows, base, prefix] of [
     console.log(out, meta.width, meta.height)
   }
 }
+await sharp('art/realm-grounds.png').webp({quality:94,effort:6}).toFile('assets/realm-grounds.webp')

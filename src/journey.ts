@@ -190,6 +190,7 @@ export class Journey {
   }
   markers(): Marker[] {
     if (!this.safe || !['ready', 'clear'].includes(this.g.mode)) return []
+    if(this.g.voyage?.active)return this.g.voyage.points
     const q = this.q,
       list: Marker[] = []
     if (q?.type === 'bells' && this.s.seals) {
@@ -220,10 +221,12 @@ export class Journey {
         priority: 'echo',
       })
     }
+    if(this.g.voyage&&(this.g.save.level>=3||this.g.wild.region!==0))list.push(...this.g.voyage.points)
     return list
   }
   get target(): Marker {
     if (this.course) return this.course
+    if(this.g.voyage?.active)return this.g.voyage.target??{x:0,z:0,id:'beyond',priority:'main',action:'继续探索',prop:'none',label:this.g.voyage.place}
     if (this.escort)
       return {
         ...at(this.i, 2, 0, 4),
@@ -252,6 +255,7 @@ export class Journey {
       .sort((a, b) => dist(a, p) - dist(b, p))[0]
   }
   get instruction() {
+    if(this.g.voyage?.active)return this.g.voyage.details
     const e = this.encounter,
       q = this.q
     if (e) {
@@ -379,6 +383,12 @@ export class Journey {
       return
     }
     if (!this.ready) return
+    if(g.voyage.active){
+      if(g.voyage.run)g.voyage.proceed()
+      else if(g.wild.flying){this.stop();g.wild.land()}
+      else if(g.voyage.target)this.guide()
+      return
+    }
     if (g.wild.flying) {
       this.stop()
       g.wild.land()
@@ -391,6 +401,8 @@ export class Journey {
       return
     }
     g.wild.pin = undefined
+    if(m.id.startsWith('festival')){g.voyage.festival(+m.id.slice(8));return}
+    if(m.id.startsWith('gate'))return
     if (m.id === 'main' && q?.auto) {
       this.targetWish = false
       this.startBattle('hunt', m, q.total!, q.at[0])

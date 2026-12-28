@@ -9,6 +9,8 @@ import { RelicLight } from './relicLight'
 import { MountRack } from './mountModels'
 import { Players } from './players'
 import { World } from './world'
+import { RealmScene } from './realmScene'
+import { EarthScene } from './earthScene'
 import { clamp, type Pos } from './common'
 export class Stage {
   scene = new T.Scene()
@@ -20,6 +22,19 @@ export class Stage {
   camera = new T.PerspectiveCamera(38, 1, 0.1, 110)
   lens = new T.PerspectiveCamera()
   world: World
+  above=new RealmScene()
+  landmarks=new EarthScene(this.scene)
+  private subject?: Pos
+  private localFlight=0
+  private floor=(x:number,z:number)=>this.above.root.visible?this.above.floor(x,z):this.world.ground.height(x,z)+this.localFlight
+  switchTo(g:Game){
+    if(this.subject===g.player)return false
+    const change=!!this.subject
+    this.subject=g.player
+    if(change)this.reset(g.index)
+    this.pan.set(g.player.x,0,g.player.z)
+    return change
+  }
   people = new Players(this.scene)
   talking = 0
   profile = 0
@@ -42,7 +57,7 @@ export class Stage {
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFSoftShadowMap
     this.world = new World(id)
-    this.scene.add(this.world.root, this.hero.root)
+    this.scene.add(this.world.root, this.hero.root,this.above.root)
     this.scene.background = this.world.fog.color
     this.scene.fog = this.world.fog
     this.resize()
@@ -62,7 +77,7 @@ export class Stage {
   }
   face(p: Pos, dt: number, instant = false) {
     this.pan.lerp(
-      new T.Vector3(p.x, this.world.ground.height(p.x, p.z) + this.altitude * 0.57, p.z),
+      new T.Vector3(p.x, this.floor(p.x,p.z) + this.altitude * 0.57, p.z),
       instant ? 1 : 1 - Math.exp(-dt * 9)
     )
     const zm =
@@ -70,8 +85,9 @@ export class Stage {
       this.bossZoom *
       clamp(1.45 / this.camera.aspect, 1, 1.26)
     const extra = Math.max(0, zm - 1) * 18
-    this.world.fog.near = 23 + extra
-    this.world.fog.far = 49 + extra * 1.43
+    const fog=this.scene.fog as T.Fog
+    fog.near = 23 + extra
+    fog.far = 49 + extra * 1.43
     const yaw = this.profile * this.talking
     const radius = (11.9 - this.talking * 4.4) * zm
     this.camera.position
@@ -87,12 +103,12 @@ export class Stage {
     this.plane.constant = -this.pan.y
     for (let i = 0; i < 4; i++) {
       if (!this.ray.ray.intersectPlane(this.plane, spot)) return null
-      this.plane.constant = -this.world.ground.height(spot.x, spot.z)
+      this.plane.constant = -this.floor(spot.x,spot.z)
     }
     return spot
   }
   project(p: Pos, h: number) {
-    const v = new T.Vector3(p.x, h + this.world.ground.height(p.x, p.z), p.z).project(this.lens)
+    const v = new T.Vector3(p.x, h + this.floor(p.x,p.z), p.z).project(this.lens)
     return { x: ((v.x + 1) * innerWidth) / 2, y: ((1 - v.y) * innerHeight) / 2 }
   }
   reset(id: number) {
@@ -125,7 +141,7 @@ export class Stage {
         vz = Math.cos(yaw)
       const sideways = Math.abs(dx * vz - dz * vx) / Math.max(0.01, Math.hypot(dx, dz))
       let score = Math.abs(yaw - preferred) * 0.45 + Math.abs(yaw) * 0.04 + Math.max(0, 0.72 - sideways) * 20
-      for (const o of this.world.occluders) {
+      if(!this.above.root.visible)for (const o of this.world.occluders) {
         const u = o.x - x,
           v = o.z - z,
           a = vx * u + vz * v
@@ -141,11 +157,17 @@ export class Stage {
     this.clock += dt
     const p = g.player,
       fx = this.effects
-    this.world.prepare(p, g.wild.visits)
-    const floor = this.world.ground.height
+    const v=g.voyage
+    this.world.root.visible=!v.external
+    if(!v.external)this.world.prepare(p,g.wild.visits)
+    if(v.external||this.above.root.visible)this.above.update(g,this.clock,dt)
+    this.scene.fog=v.external?this.above.fog:this.world.fog
+    this.scene.background=this.scene.fog.color
+    this.localFlight=!v.external&&v.airborne?3.93:0
+    const floor = v.external?this.above.floor:this.localFlight?this.floor:this.world.ground.height
     fx.base.floor = fx.light.floor = fx.danger.floor = floor
     const inAir = g.wild.flying
-    const flyingY = inAir ? 4.38 + Math.sin(this.clock * 3.18) * 0.085 : 0
+    const flyingY = inAir ? (v.airborne?.45:4.38) + Math.sin(this.clock * 3.18) * 0.085 : 0
     this.altitude += (flyingY - this.altitude) * clamp(dt * (inAir ? 5.4 : 12.8))
     if (!inAir && this.altitude < 0.035) this.altitude = 0
     fx.altitude = this.altitude
@@ -165,15 +187,17 @@ export class Stage {
     this.conversation = speaker
     this.talking += ((speaker ? 1 : 0) - this.talking) * clamp(dt * 5.9)
     const m = speaker ? { x: p.x + (speaker.x - p.x) * 0.5, z: p.z + (speaker.z - p.z) * 0.5 } : p
-    this.people.draw(g, this.clock, dt)
+    this.landmarks.update(g,this.world.ground.height,this.clock)
+    this.people.draw(g, this.clock, dt,floor)
     this.face(framing ?? m, dt, (dt === 0 && this.clock === 0) || Math.hypot(p.x - this.pan.x, p.z - this.pan.z) > 20)
-    this.world.update(dt, p, this.camera.position, this.pan, this.talking)
-    this.chest.visible = !g.chest.open
-    this.chest.position.set(g.chest.x, 0, g.chest.z)
+    if(!v.external)this.world.update(dt, p, this.camera.position, this.pan, this.talking,!!v.battle?.home)
+    this.chest.visible = v.active?v.finished:!g.chest.open
+    if(v.finished)this.chest.position.set(0,0,-2.7)
+    else this.chest.position.set(g.chest.x, 0, g.chest.z)
     this.hero.relics.wear(g.save.items)
     const halo = !this.hero.relics.wings.length && !g.save.items[2]
     this.hero.halo.forEach((blade, k) => (blade.visible = halo && g.save.level >= [2, 7, 14][k]))
-    this.hero.hand.visible = !speaker && !inAir
+    this.hero.hand.visible = !speaker && (!inAir||v.airborne)
     this.skySword.visible = this.altitude > 0.06
     this.hero.root.position.set(p.x, floor(p.x, p.z) + this.altitude, p.z)
     this.hero.root.rotation.y = p.a

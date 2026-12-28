@@ -1,3 +1,4 @@
+import { placesAbove } from './otherworld'
 import { startCover } from './cover'
 import { $, clamp, dist, reduced, type Pos } from './common'
 import { icon, button } from './icons'
@@ -7,6 +8,7 @@ import { stages } from './regalia'
 import { mounts } from './mounts'
 import { Stage } from './scene'
 import { loadFloors } from './world'
+import {loadSurfaces} from './realmSurfaces'
 import { AudioScene } from './audio'
 import { castIds, Hud } from './hud'
 import { Panels } from './panels'
@@ -36,7 +38,7 @@ async function boot() {
     g = new Game(store.load()),
     hud = new Hud(g),
     sound = new AudioScene()
-  const floors = loadFloors(cover.renderer)
+  const floors = Promise.all([loadFloors(cover.renderer),loadSurfaces(cover.renderer)])
   let gallery: MountGallery | undefined
   let drill: Drill | undefined
   let stage: Stage | undefined,
@@ -145,7 +147,7 @@ async function boot() {
     $('hud').hidden = false
     system()
     mouse = null
-    if (g.journey.active && g.save.step === 0 && !g.save.wild.pos) {
+    if (!g.voyage.active&&g.journey.active && g.save.step === 0 && !g.save.wild.pos) {
       const words = books[i].intro
       g.journey.show(
         i === 0
@@ -292,7 +294,18 @@ async function boot() {
       }
       if (['interact', 'guide', 'stop-guide', 'fly-pin'].includes(k) || k.startsWith('point-')) {
         release()
-        if (k === 'interact') j.interact()
+        const v=g.voyage
+        const near=k==='interact'?j.near:k.startsWith('point-')?j.markers().find(m=>m.id===k.slice(6)):undefined
+        if(k==='interact'&&v.run)v.proceed()
+        else if(near?.id.startsWith('gate')&&j.near?.id===near.id)panels.realmUI.open(2,+near.id.slice(4))
+        else if(near?.id.startsWith('festival')&&j.near?.id===near.id)v.festival(+near.id.slice(8))
+        else if(v.realm&&near&&j.near?.id===near.id){
+          if(near.id==='travel')panels.realmUI.open(0)
+          else v.interact(near.id==='fate'?placesAbove[165]:placesAbove[+near.id.slice(4)])
+        }
+        else if(k==='interact'&&v.realm&&g.wild.flying)g.wild.land()
+        else if(k==='interact'&&v.realm&&v.target)v.guide(v.target,v.target.label)
+        else if (k === 'interact') j.interact()
         else if (k === 'stop-guide') j.stop()
         else if (k === 'fly-pin') {
           const marker = g.wild.pin
@@ -304,6 +317,7 @@ async function boot() {
           const m = j.markers().find(mark => mark.id === k.slice(6))
           if (m) {
             if (j.near?.id === m.id) j.interact()
+            else if(v.realm||m.id.startsWith('gate')||m.id.startsWith('festival'))v.guide(m,m.label)
             else j.guide(m.id === 'wish', m.id === 'escort' ? undefined : m)
           }
         }
@@ -393,6 +407,7 @@ async function boot() {
   })
   document.addEventListener('contextmenu', e => e.preventDefault())
   const modes: Record<string, string> = {
+    KeyY: 'realm',
     KeyC: 'stable',
     KeyL: 'journal',
     KeyB: 'bag',
@@ -618,6 +633,7 @@ async function boot() {
   )
   function processEvents() {
     if (!stage) return
+    if(stage.switchTo(g)){hud.reset();release();mouse=null}
     sound.strike(g.events, g.player)
     for (const v of g.events) {
       stage.effects.add(v)
@@ -707,6 +723,7 @@ async function boot() {
           : { mode: 'title', canResume: store.active || temporary, level: g.save.level, rank: rank(g.save.level) }),
         panel: drill ? 'preview' : panels.menu,
         trial: drill?.state(),
+        realms:panels.menu==='realm'?panels.realmUI.describe():undefined,
         stable: panels.menu === 'stable' ? panels.stable.state() : undefined,
         mirror: panels.menu === 'mirror' ? panels.mirror.state() : undefined,
         slot: store.slot,

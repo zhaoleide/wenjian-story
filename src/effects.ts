@@ -7,6 +7,8 @@ import { linked } from './raids'
 import { MountTrail, mountGift } from './mountFx'
 import { Impact } from './impact'
 import { places } from './land'
+import {weather} from './weather'
+import {realmFx,earthlyFx} from './realmFx'
 import { rarityColor } from './data'
 import type { Flash } from './fxShape'
 import { ThunderArts } from './thunderArts'
@@ -368,6 +370,23 @@ export class Effects {
       t = this.t
     const fade = Math.min(1, k * 6)
     switch (z.kind) {
+      case 'echo':{
+        f.band(z,r,.045,h,.61,0,TAU*u,.09)
+        f.glow(vec(z,.12),r*1.7,h,.19,true)
+        if(z.art===2){
+          f.seal(z,1.03,h,.89,t*2,.15,false)
+          f.sword(vec(z,.07),vec(z,2.81),.34,0x8a62ff,.89)
+          f.ray(vec(z,.2),vec(z,4.6),.094,0x54fcff,1,.03)
+          for(let k=0;k<7;k++)f.glow(polar(z,k*2.4+t*9,.24,.28+k*.34),.28,0x72ffff,.95)
+        }else if(z.art===3||z.art===6||z.art===17)f.sword(vec(z,.4+k*2),vec(z,3.7+k*2),.27,h,.92)
+        else f.glow(vec(z,1.22+k),.81,h,.92)
+        return
+      }
+      case 'drake':{
+        f.glow(vec(z,1.31),3.45,0x5baaff,.81)
+        for(const d of [-1,1]) f.ray(vec(z,1.35),polar(z,z.heading!+Math.PI+d*.36,3.7,.59),.13,0x92eeff,.81,0)
+        return
+      }
       case 'shield':
         return this.elements.guard(z, clamp(g.player.hit * 4))
       case 'wind':
@@ -531,7 +550,10 @@ export class Effects {
         }
     }
     if (moveTarget) f.band(moveTarget, 0.35 + 0.11 * Math.sin(time * 7), 0.055, cream, 1)
-    if (g.mode === 'ready') {
+    weather(g,f,this.base,time)
+    if(!g.voyage.external)earthlyFx(g,f,time)
+    if(g.voyage.active)realmFx(g,f,this.base,time)
+    if (!g.voyage.active&&g.mode === 'ready') {
       const at = g.wild.position
       if (g.wild.pin && dist(g.wild.pin, at) < 28 && !g.wild.combat) {
         const spot = g.wild.local(g.wild.pin)
@@ -584,13 +606,13 @@ export class Effects {
         }
       }
     }
-    if (!g.chest.open && dist(p, g.chest) < 31) {
+    if (!g.voyage.active&&!g.chest.open && dist(p, g.chest) < 31) {
       shadow(g.chest, 1.1)
       f.glow(vec(g.chest, 0.69), 2.1, cream, 0.54)
       f.seal(g.chest, 0.97, cream, 0.61, 0.38 * time, 0.063, false)
     }
     const town = journey.route.sites[0]
-    if (dist(town, p) < 26) {
+    if (!g.voyage.active&&dist(town, p) < 26) {
       const warm = g.index === 4 || g.index === 6 ? g.region.glow : 0xff923b
       for (const h of [-6.75, 7.8])
         for (const c of [-4, -2, 2, 4]) {
@@ -608,7 +630,7 @@ export class Effects {
         }
       }
     }
-    for (const o of g.journey.route.solids) {
+    if(!g.voyage.active)for (const o of g.journey.route.solids) {
       if (dist(o, p) > 35) continue
       shadow(o, o.r * 1.5)
       if (o.kind === 'lamp') {

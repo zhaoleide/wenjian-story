@@ -39,7 +39,9 @@ export class Drill {
   ) {
     if (!spellIds.includes(id) || skills[id].lv > source.save.level) throw Error('尚未领悟此招')
     // A checkpoint can include ground loot. The drill only needs a private character copy.
-    const g = (this.game = new Game(structuredClone(source.save), 2026))
+    const save=structuredClone(source.save)
+    if(save.sky){save.sky.run=null;save.sky.realm=0}
+    const g = (this.game = new Game(save, 2026))
     g.wild.flying = false
     g.mode = 'fight'
     g.armourTime = Infinity

@@ -20,6 +20,14 @@ const result = await build({
       'hunt',
       'mounts',
       'chart',
+      'realms',
+      'bestiary',
+      'otherworld',
+      'treasures',
+      'rewards',
+      'pilgrimage',
+      'arena',
+      'chronicle',
     ]
       .map(name => "export * from './src/" + name + "'")
       .join('\n'),
@@ -34,6 +42,10 @@ const mod = { exports: {} }
 new Function('module', result.outputFiles[0].text)(mod)
 export const {
   Game,
+  realms,domains,difficulty,shapeAt,towerRule,earthSite,earthEvents,dungeonGate,rating,challengeLevel,zoneId,realmOf,
+  trials,creatures,earthly,celestial,sovereign,worldPoints,markersByDomain,placesAbove,nearbyNests,otherHeight,nestById,
+  transcribe,relics,sealOf,originOf,attune,redeem,progressXp,journal,gateOpen,canChallenge,newJourney,validJourney,canRead,
+  radiusAt,posts,endingChoice,chapterTitle,
   stages,
   stageOf,
   finish,

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { type Pos } from './common'
 import { biome, cell, cellSize, edge, origins, landHeight, radius, river, smooth } from './land'
 import { lane } from './range'
+import {surfaces} from './realmSurfaces'
 
 // World-aligned UVs, a second scale of moss, and a broken gravel margin keep a
 // single road continuous when a new terrain block enters the camera frustum.
@@ -14,6 +15,10 @@ const groundFragment = `
   vec3 tile=mix(c,texture2D(snow,st*.73).rgb,mixType.x);
   tile=mix(tile,texture2D(cinders,st*.82).rgb,mixType.y);
   tile=mix(tile,texture2D(slate,st*.74).rgb,mixType.z);
+  if(veins.x>0.){vec3 rock=texture2D(fissure,st*.87+grit.rr*.12).rgb;tile=mix(tile,rock*vec3(.91,1.02,1.29),veins.x*.86);}
+  if(veins.y>0.)tile=mix(tile,texture2D(lava,st*.8).rgb*vec3(1.,.71,.57),veins.y*.73);
+  if(veins.z>0.)tile=mix(tile,texture2D(jade,st*.9).rgb,veins.z*.5);
+  if(veins.w>0.)tile=mix(tile,texture2D(iron,st*.75).rgb,veins.w*.68);
   float path=1.-smoothstep(.02,.76,mixType.w-1.85*a+.06*sin(st.x*22.));
   vec3 dust=vec3(.51,.325,.174)*(a*2.4+.5+dot(moss,vec3(.42)));
   tile=mix(tile,dust,.72*path);
@@ -63,21 +68,25 @@ export class Relief {
     this.root.position.set(-this.origin.x, 0, -this.origin.z)
     this.material = new T.MeshLambertMaterial({ map: tiles[0], vertexColors: true })
     this.material.onBeforeCompile = shader => {
+      shader.uniforms.fissure={value:surfaces[10].map}
+      shader.uniforms.lava={value:surfaces[6].map}
+      shader.uniforms.jade={value:surfaces[8].map}
+      shader.uniforms.iron={value:surfaces[9].map}
       shader.uniforms.snow = { value: tiles[1] }
       shader.uniforms.cinders = { value: tiles[2] }
       shader.uniforms.slate = { value: tiles[3] }
       shader.vertexShader =
-        'attribute vec4 cover;varying vec4 mixType;\n' +
-        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n mixType=cover;')
+        'attribute vec4 cover,vein;varying vec4 mixType,veins;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n mixType=cover;veins=vein;')
       shader.fragmentShader =
-        'uniform sampler2D snow,cinders,slate;varying vec4 mixType;\n' +
+        'uniform sampler2D snow,cinders,slate,fissure,lava,jade,iron;varying vec4 mixType,veins;\n' +
         shader.fragmentShader.replace('#include <map_fragment>', groundFragment)
     }
   }
   private make(x: number, z: number) {
     const geo = new T.BufferGeometry()
     const xyz = [],
-      cover = [],
+      cover = [],vein=[],
       colors = [],
       uv = []
     const heights = new Float32Array(span * span)
@@ -91,6 +100,8 @@ export class Relief {
         xyz.push(a, y - 0.035, b)
         heights[v * span + u] = Math.max(-0.105, y)
         uv.push(a * 0.088, b * 0.088)
+        const special=.7+.28*Math.sin(a*.078+b*.044)*Math.cos(b*.1)
+        vein.push(id===8?special:0,id===3?special:0,id===7?special:0,id===6?special:0)
         const frost = id === 2 ? 1 : id === 7 ? 0.29 : 0
         const lava = id === 3 ? 0.93 : id === 8 ? 0.24 : 0
         const rock = id === 4 ? 0.42 : id === 6 ? 0.67 : id === 7 ? 0.9 : id === 8 ? 0.31 : 0
@@ -106,6 +117,7 @@ export class Relief {
       }
     geo.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    geo.setAttribute('vein',new T.Float32BufferAttribute(vein,4))
     geo.setAttribute('cover', new T.Float32BufferAttribute(cover, 4))
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     geo.setIndex(indices)
@@ -157,6 +169,13 @@ void main(){
  float coast=pow(r.x+r.y,.125);
  float surf=1.-smoothstep(.0002,.0024,abs(coast-.998-a*.0015));
  vec3 water=mix(c,vec3(.032,.13,.2),smoothstep(1.,1.047,coast));
- gl_FragColor=vec4(water*(a*.71+.49)+vec3(.56,.82,.85)*(ripples+surf*.42),1.);
+ vec3 color=water*(a*.71+.49)+vec3(.56,.82,.85)*(ripples+surf*.42);
+ if(flatPoint.x>250. && flatPoint.y>250.){
+   float crust=n(flatPoint*.57+vec2(t*.11,-t*.19)+a*.7);
+   color=mix(color,mix(vec3(2.7,.78,.035),vec3(.19,.019,.009),smoothstep(.18,.72,crust)) + ripples*vec3(1.,.45,.06),1.-smoothstep(.94,1.,coast));
+ }
+ if(flatPoint.x>250.&&flatPoint.y< -250.)color=mix(color,vec3(.25,.62,.81)+.15*a, .72);
+ if(flatPoint.x< -250.&&flatPoint.y>250.)color=mix(color,vec3(.022,.018,.1)+vec3(.08,.63,1.)*ripples,.84);
+ gl_FragColor=vec4(color,1.);
  #include <colorspace_fragment>
 }`

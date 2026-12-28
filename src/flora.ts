@@ -146,6 +146,38 @@ function bamboo() {
   return m.geometry()
 }
 
+function pine(){
+  const m=new Model()
+  m.rod(0x614549,[0,-.1,0],[0,4.86,0],.23,.06)
+  for(let i=0;i<5;i++){
+    const y=1+i*.75,r=1.64-i*.23
+    m.rod(0x224857,[0,y,0],[0,y+1.83,0],r,.043,8)
+    m.rod(i%2?0xb6e9ff:0xedffff,[0,y+.23,0],[0,y+1.97,0],r*.92,.001,8)
+  }
+  return m.geometry()
+}
+function monument(){
+  const m=new Model()
+  m.rock(0x514768,[0,0,0],[1.21,.84,.97])
+  m.gem(0x8aeaff,[.14,1.87,0],[.34,2.37,.156],[0,0,-.23])
+  m.rod(0xffce75,[-.63,3.72,0],[1.74,3.14,0],.097)
+  m.rod(0x2d2445,[.55,3.43,0],[.9,4.79,0],.128)
+  for(let i=0;i<4;i++){
+    const x=.58+.093*i,y=3.5+.37*i
+    m.gem(0xe7b451,[x,y,0],[.18,.15,.17])
+  }
+  return m.geometry()
+}
+function ash(){
+  const m=new Model()
+  m.path(0x312835,[[0,-.05,0],[.14,1.36,0],[-.22,2.72,.1],[.24,4,.09]],[.28,.19,.127,.036])
+  for(let i=0;i<5;i++){
+    const x=Math.cos(i*2.4),z=Math.sin(i*2.4),y=1+i*.47
+    m.path(0x342837,[[-.1,y,0],[x,y+.47,z],[1.43*x,y+1.45,1.43*z]],[.14,.081,.008])
+    m.rod(0x453245,[x,y+.47,z],[1.94*x,y+.85,1.92*z],.062,0)
+  }
+  return m.geometry()
+}
 function basalt(mineral = false) {
   const m = new Model(),
     r = rnd(131)
@@ -259,6 +291,7 @@ export class Flora {
       grow(basalt(true)),
       grow(grass(), 0.21, 1320, false),
       grow(grass(true), 0.185, 650, false),
+      grow(pine(),.015),grow(monument()),grow(ash()),
     ]
   }
   update(pos: Pos, t: number) {
@@ -285,6 +318,9 @@ export class Flora {
             r = tree.rot
           const type = tree.type
           if (type === 'grove' && i === 1) set[2].add(x, y, z, s, r)
+          else if (type==='grove'&&i===2)set[7].add(x,y,z,s,r)
+          else if (type==='grove'&&i===6&&r<4.6)set[8].add(x,y,z,s,r)
+          else if (type==='grove'&&((i===3&&r>=2.6)||(i===8&&r<=3.84)||(i===4&&r<2.97)))set[9].add(x,y,z,s,r)
           else if (type === 'obelisk' || (i === 3 && type === 'grove' && r < 2.6)) {
             set[4].add(x, y, z, s * 1.39, r, lands[i].air)
             set[3].add(x, y, z, s * 0.94, r, stone[i])

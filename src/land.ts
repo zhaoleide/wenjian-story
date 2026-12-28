@@ -222,6 +222,9 @@ for (const [i, l] of lands.entries()) {
 export const waystone = (p: Place) => p.kind === 'beacon' || p.kind === 'town'
 export const placeGroup = lands.map((_, i) => places.slice(i * perLand, (i + 1) * perLand))
 export const villages = placeGroup.map(a => a[0])
+// Clearings lie near the villages and outside the old quest roads.
+const festivalOffsets=[[28,35],[-36,27],[36,37],[-20,29],[-18,35],[-18,33],[-36,25],[24,29],[-18,31]]
+export const gatherings=villages.map((p,i)=>({x:p.x+festivalOffsets[i][0],z:p.z+festivalOffsets[i][1]}))
 export const sanctuary = (p: Pos) => {
   const area = placeGroup[district(p.x, p.z)]
   return dist(area[0], p) < 12.8 || dist(area[1], p) < 4 || dist(area[2], p) < 4 || dist(area[3], p) < 4

@@ -5,7 +5,7 @@ import type { Enemy, Game } from './sim'
 export const crowdSize = 8
 export const borrowedPower = 0.46
 export function inReach(e: Enemy, p: Pos) {
-  return e.hp > 0 && e.wild?.state === 'chase' && e.wild.pack.site?.kind !== 'lord' && dist(e, p) <= 13
+  return e.hp>0 && ((e.wild?.state==='chase'&&e.wild.pack.site?.kind!=='lord')||(e.away?.active&&!e.boss&&!e.pillar)) && dist(e,p)<=13
 }
 export function crowd(g: Game) {
   if (!g.wild.combat || g.mode !== 'ready' || g.wild.shelter) return 0
@@ -67,7 +67,7 @@ export class Surge {
       return
     }
     this.pending = this.pending.filter(({ e, at }) => {
-      if (e.hp <= 0 || e.wild?.state !== 'chase') return false
+      if (e.hp <= 0 || (!e.away?.active&&e.wild?.state !== 'chase')) return false
       if (g.time < at) return true
       if (!inReach(e, g.player) || dist(e, this.origin) > 14) return false
       g.hurt(e, this.power, this.hue, 4.2, this.origin, { art: this.art, echo: true, weight: 1.01 })

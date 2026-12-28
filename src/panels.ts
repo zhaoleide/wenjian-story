@@ -1,3 +1,4 @@
+import { RealmUI, inscription } from './realmUI'
 import { $, fmt } from './common'
 import { button, icon, tile } from './icons'
 import { castKeys, regions, rank, skills, spellIds, slotNames, sets, rarity, rarityColor, bosses } from './data'
@@ -28,6 +29,7 @@ import { Hud } from './hud'
 import { backup, readBackup, LocalSave, volumes } from './storage'
 export type Menu =
   | 'stable'
+  | 'realm'
   | 'mirror'
   | 'world'
   | 'local'
@@ -59,6 +61,7 @@ export interface PanelRouter {
 }
 export class Panels {
   menu: Menu = ''
+  realmUI=new RealmUI(this)
   chart = new Chart()
   stable = new StableUI()
   mirror = new MirrorUI()
@@ -108,6 +111,8 @@ export class Panels {
     this.render()
   }
   close() {
+    if(this.menu==='realm'&&this.realmUI.ritual){this.realmUI.ritual='';this.render();return}
+    if(this.menu==='realm'&&this.realmUI.back){this.realmUI.back=false;this.menu='bag';this.render();return}
     if (this.menu === 'mirror') {
       this.menu = 'bag'
       this.render()
@@ -151,6 +156,7 @@ export class Panels {
     }
     const g = this.game,
       s = g.save
+    if(this.menu==='realm')this.realmUI.render()
     if (this.menu === 'stable') this.stable.render(g, this.router.redraw)
     if (this.menu === 'mirror') this.mirror.render(g, this.mirrorSubject(), this.router.redraw)
     if (this.menu === 'bag') this.bag()
@@ -216,7 +222,7 @@ export class Panels {
         '稍歇片刻 · 卷' + volumes[this.router.slot()],
         `
         <p class="story">${books[g.index].title}　·　${rank(s.level)} ${s.level} 级　·　斩妖 ${s.kills}</p>
-        <div class="action-list">${btn('close', '继续旅程', true)}${btn('help', '操作指南')}${btn('world', '九域舆图')}${btn('home', warning ? '返回山门' : '存档并返回山门')}</div>
+        <div class="action-list">${btn('close', '继续旅程', true)}${btn('help', '操作指南')}${btn('realm', '五界图 · 副本')}${btn('home', warning ? '返回山门' : '存档并返回山门')}</div>
         <div class="actions backups">${btn('export', '导出存档')}${btn('import', '导入存档')}</div>
         <p class="explain">${warning ? '自动存档不可用。' + warning : '角色、装备、灯愿与任务自动保存。未完成的战斗或对话从这一小段开头继续。'}</p>
         ${
@@ -264,6 +270,13 @@ export class Panels {
       win = g.mode === 'clear',
       all = g.index === 7 && win
     const warning = this.router.warning()
+    if(g.voyage.active){
+       const v=g.voyage
+       this.show('暂且休整',`<p class="story">${v.place} · ${v.badge}</p>
+         <p class="explain">${v.run?'已清房间和奖励保留。再次挑战从本层起点开始。':'已获装备和修为都已保留。'}　${v.details}</p>
+         <div class="actions">${btn('bag','整备')}${btn('arts','功法')}${btn('retry',v.run?'本层再战':'返回驿站',true)}${v.run?btn('abandon','离开副本'):''}</div>`, '',false,false)
+       return
+    }
     const story = win && g.journey.wasClear
     const title = story
       ? all
@@ -310,6 +323,7 @@ export class Panels {
       <div class="spoils">${best.map(t => `<button data-do="show-${t.uid}" style="color:${tint(t)}"><span>${glyph(t)}</span>${gearName(t)}</button>`).join('')}</div>
       <div class="actions">${btn('bag', '行囊')}${btn('arts', '功法')}${btn('journal', '行记')}${btn('map', '山海图')}</div>
       <div class="actions">${win && more ? btn('next', all ? '挑战下一重天' : story ? '下一章 · ' + books[g.index + 1].title + '　→' : '前往' + regions[g.index + 1].name, true) : btn('retry', win ? '重返此地' : g.journey.encounter ? '从任务点再战' : '回到' + places[g.wild.save.home].name, true)}
+      ${all?btn('new-scroll','五界续篇 · 江小弦的信',true):''}
       ${win || warning ? btn('home', warning ? '返回山门' : '存档返回') : ''}</div>
       ${warning ? '<p class="explain">自动存档不可用。进度仅留在当前页面，退出前请导出。</p><div class="actions">' + btn('export', '导出存档', true) + '</div>' : ''}
     `,
@@ -355,6 +369,7 @@ export class Panels {
         </div>
         <p class="impact ${change < 0 ? 'loss' : ''}">${worn(it) ? '已穿戴' : '战力 ' + plus(change)}　${it.quality > 0 ? '词缀 · ' + affixes[it.affix] : ''}</p>
         <p class="attributes">${describe(it)}</p>
+        ${inscription(it,g)}
         <div class="bonus"><b>${set.name}套装　${count} / 4</b><p class="${count >= 2 ? 'on' : ''}">二件 · ${set.two}</p><p class="${count >= 4 ? 'on' : ''}">四件 · ${set.four}</p></div>
         ${!worn(it) && compare ? `<div class="compare">当前　${label(compare)}<p>${describe(compare)}</p></div>` : ''}
         </div>
@@ -603,6 +618,25 @@ export class Panels {
       n = +parts[1]
     if (action === 'close' || action === 'cancel') {
       this.close()
+      return
+    }
+    if(this.menu==='realm'&&this.realmUI.handle(action))return
+    if(this.menu==='bag'&&parts[0]==='inscribe'&&sel){this.realmUI.open(3,undefined,sel);return}
+    if(action==='new-scroll'&&g.save.ending&&g.mode==='clear'){
+      this.router.reset(g.index,s.cycle)
+      g.voyage.travel(1)
+      return
+    }
+    if(this.menu==='result'&&g.voyage.active&&['retry','abandon'].includes(action)){
+      if(action==='retry')g.voyage.retry()
+      else g.voyage.exit()
+      this.open('')
+      return
+    }
+    if(action==='realm'||(g.voyage.active&&['world','map','local','journal'].includes(action))){
+      if(this.confirm)return
+      if(this.menu==='realm'&&action==='realm')this.close()
+      else this.realmUI.open(action==='world'?1:action==='journal'?4:undefined)
       return
     }
     if (this.confirm && action !== 'agree' && action !== 'export') return

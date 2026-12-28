@@ -77,6 +77,33 @@ export class RelicLight {
       }
       this.sparkle(b, 0.104 + 0.016 * d, s.edge, o)
     }
+    if(s.seal===2){
+      const head=(t*.68)%1, power=s.plus>=5?2:1
+      for(let side=0;side<power;side++){
+        const path=(v:number):V=>{
+          const [x,y,z]=mix(a,b,v)
+          const th=v*9-t*6+side*Math.PI, radius=(.17+.15*Math.sin(v*Math.PI))*(s.plus===10?1.19:1)
+          return [x+Math.cos(th)*radius,y+Math.sin(th)*radius,z+.09*Math.cos(th)]
+        }
+        for(let i=0;i<22;i++){
+          const q=i/22, p=path(q)
+          f.ray(p,path(q+1/22),.046,side ? 0xb76cff:0x72feff,.74*o)
+        }
+        if(s.plus===10){
+          for(let i=0;i<16;i++){
+            const q=head-.023*i
+            if(q<0)break
+            const pt=path(q),w=(1-i/17)*.16
+            f.glow(pt,w*3,0x799aff,.63)
+            f.ray(pt,path(q+.031),w,0x76eeff,.94)
+            if(i===0)for(const sign of [-1,1]){
+              f.line(pt,[pt[0]+sign*.12,pt[1]+.18,pt[2]-.12],.05,0xffd867,1,.31,.004)
+              this.sparkle([pt[0]+sign*.053,pt[1],pt[2]],.06,0xcfffff,.92)
+            }
+          }
+        }
+      }
+    }
     if (s.set === 4 && (d >= 1.4 || s.quality >= 2)) {
       let v = a
       for (let i = 1; i <= 14; i++) {

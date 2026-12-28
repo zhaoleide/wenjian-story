@@ -8,6 +8,7 @@ import {
   fromGlobal,
   globalPoint,
   hash,
+  gatherings,
   origins,
   placeGroup,
   structures,
@@ -76,6 +77,8 @@ export function woodland(i: number, k: number) {
     if (f(3) > 0.59 + forest || radius(x, z) > edge - 2 || nearGround(x, z, -0.08) || lane(x, z) < 3.5 || ford(x, z))
       continue
     const land = district(x, z)
+    const field=gatherings[land]
+    if((x-field.x)**2+(z-field.z)**2<14.9**2)continue
     if (
       placeGroup[land].some(
         s =>

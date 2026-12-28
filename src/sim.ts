@@ -17,6 +17,9 @@ import {
   type Species,
   type Tactic,
 } from './data'
+import { Voyage } from './voyage'
+import type { Foe } from './foe'
+import { DivineArts } from './divineArts'
 import { Gearbox, gearName, points, newSave, type Gear, type HeroSave } from './gear'
 import { wall, separate, fieldLimit } from './bounds'
 import { Journey, chapterXp } from './journey'
@@ -36,6 +39,7 @@ export type Tell = { pattern: Pattern; from: Pos; to: Pos; r: number; t: number;
 export interface Enemy extends Pos {
   uid: number
   wild?: Roamer
+  away?: Foe
   species: Species
   boss: boolean
   guardian: boolean
@@ -97,6 +101,8 @@ export interface Zone extends Pos {
     | 'hazard'
     | 'shield'
     | 'storm'
+    | 'echo'
+    | 'drake'
   art?: number
   struck?: Set<number>
   returned?: Set<number>
@@ -222,8 +228,10 @@ export class Game {
   cleared = -1
   uid = 1
   stable = new Stable(this)
+  divine=new DivineArts(this)
   journey = new Journey(this)
   wild!: Wild
+  voyage!: Voyage
   nextHazard = 0
   armourTime = 6
   private releaseAttack = false
@@ -253,6 +261,7 @@ export class Game {
   // Scripted fights and drills retain their local set. Walking, roaming combat and
   // their projectiles share the uninterrupted terrain, without a per-room barrier.
   bound(p: Pos, r = 0.45) {
+    if(this.voyage?.active)return this.voyage.clamp(p,r)
     if (this.journey.encounter || this.mode === 'fight') wall(p, this.region, r)
     else confineToLand(p, this.index, r, p === this.player && this.wild.flying)
   }
@@ -260,6 +269,7 @@ export class Game {
     return this.mode === 'fight' || (this.mode === 'ready' && this.wild.combat)
   }
   get level() {
+    if(this.voyage?.active)return this.voyage.level
     const b = this.journey.encounter,
       n = this.region.level + this.save.cycle * eraLevels
     return b?.run?.level ?? (b?.pack ? Math.max(n, this.save.level - 2) : n)
@@ -302,11 +312,13 @@ export class Game {
     this.cds.fill(0)
     this.time = 0
     this.stable.nextBolt = 0
+    this.divine=new DivineArts(this)
     this.kills = 0
     this.boss = false
     this.cleared = -1
     this.journey = new Journey(this)
     this.wild = new Wild(this)
+    this.voyage=new Voyage(this)
     this.nextHazard = 10
     this.armourTime = 6
     this.releaseAttack = false
@@ -318,23 +330,38 @@ export class Game {
     Object.assign(this.player, this.journey.spawn(), { a: Math.PI })
     wall(this.player, this.region)
     this.journey.discover(true)
-    if (resume || retry) this.wild.resume()
+    if ((resume || retry)&&!this.voyage.active) this.wild.resume()
     this.chest = { ...at(i, 2, i % 2 ? 6.4 : -6.4, 1.8), open: this.save.opened[i] || cycle > 0 }
     wall(this.chest, this.region, 0.85)
+    if(this.voyage.external)this.voyage.restore()
     this.dirty = true
     return true
+  }
+  clearHero(p:Pos) {
+    this.mode='ready'
+    this.cleared=-1
+    this.cds.fill(0)
+    this.releaseAttack=false
+    this.boss=false
+    this.focus=0
+    this.events=[]
+    this.notices=[]
+    this.player={...free(),...loc(p),a:Math.PI,life:this.stat.life,mp:this.stat.mp}
+    this.dirty=true
   }
   // Stored progress includes any gear still travelling to the player, once per uid.
   snapshot(): HeroSave {
     const stage = this.mode === 'clear' && this.journey.wasClear && this.index < 7 ? this.index + 1 : this.index
     return {
       ...this.save,
-      wild: this.wild.snapshot(),
+      ...(this.save.sky?{sky:this.voyage.snapshot()}:{}),
+      wild: this.voyage.active?this.save.wild:this.wild.snapshot(),
       stage,
       stash: [...this.drops.map(d => d.item), ...this.save.stash],
     }
   }
   get shielded() {
+    if(this.voyage.battle)return this.voyage.battle.shield
     return this.boss && this.mobs.some(m => m.guardian && m.hp > 0)
   }
   get bossAlive() {
@@ -396,7 +423,7 @@ export class Game {
     return true
   }
   spawn(id: number, at: Pos, boss = false, elite = false, ready = false, variant?: Species, wild?: Roamer) {
-    const s = boss ? this.bossData : (variant ?? mobs[id]),
+    const s = variant ?? (boss ? this.bossData : mobs[id]),
       n = (wild?.level ?? this.level) - 1
     const max = Math.round(
       wild?.lord
@@ -532,15 +559,18 @@ export class Game {
       (e.wild?.swarm ? 1 : e.boss || e.wild?.lord ? 72 : e.elite ? 21 : 3 + this.random() * 4) *
         (1 + (e.wild?.level ?? this.level) * 0.077)
     )
-    s.stones += stones
-    this.earnedStones += stones
+    if(!this.voyage.run&&e.away?.slot!==-1){
+      s.stones += stones
+      this.earnedStones += stones
+    }
     const first = s.next === 1
     const run = this.journey.encounter?.run
     if (run?.blessing === 3 && this.kills % 5 === 0) {
       this.player.life = Math.min(this.stat.life, this.player.life + Math.ceil(this.stat.life * 0.16))
       this.fx('heal', this.player, 0x65efd2, 1.3)
     }
-    if (e.wild) this.wild.slay(e, e.wild, first)
+    if(e.away)this.voyage.slay(e)
+    else if (e.wild) this.wild.slay(e, e.wild, first)
     else if (e.boss) {
       if (run) this.journey.tempest.grant(run)
       else {
@@ -557,7 +587,7 @@ export class Game {
     } else if (first || e.elite || this.random() < 0.169)
       this.spawnItem(e, first || e.elite ? 2 : 0, undefined, undefined, this.level, e.elite ? 3 : 2)
     const rate = run || this.journey.encounter?.pack ? 0.56 : this.journey.encounter?.trial === 'raid' ? 0.22 : 1
-    if (!e.wild)
+    if (!e.wild&&!e.away)
       this.gain(
         Math.max(
           1,
@@ -581,15 +611,20 @@ export class Game {
     const crit = this.random() < this.stat.crit * 0.01
     if (this.journey.encounter?.run?.blessing === 2 && strike?.art === 0) power *= 2
     if (linked(this, e)) power *= 0.44
+    if(this.save.sky){
+      if(this.divine.has(8)&&this.player.life>this.stat.life*.5)power*=1+.2*this.divine.factor(8)
+      if(this.divine.has(23)&&e.hp<e.max*.3)power*=1+.5*this.divine.factor(23)
+    }
     const beast = this.stable.active
     if (beast?.kind === 'horse' && strike?.art === 0) power *= 1.25
     if (beast?.kind === 'tiger' && strike?.art && isThunder(strike.art)) power *= 1.18
     if (this.save.oaths[e.wild?.pack.zone ?? this.index] === 1 && strike?.art && isThunder(strike.art)) power *= 1.15
     // Armour is tied to the target. A better sword, ring or refinement offsets it;
     // even a weak attack still connects. Practice dummies have no armour.
-    const level = e.wild?.level ?? this.level
+    power*=this.voyage.combatBonus
+    const level = e.away?.level??e.wild?.level ?? this.level
     const armor =
-      e.wild || this.journey.encounter ? 3 + (level - 1) * 2.95 + (e.boss || e.wild?.lord ? 14 : e.elite ? 8 : 0) : 0
+      e.away|| e.wild || this.journey.encounter ? 3 + (level - 1) * 2.95 + (e.boss || e.wild?.lord ? 14 : e.elite ? 8 : 0) : 0
     const attack = Math.max(this.stat.atk * 0.28, this.stat.atk - armor)
     const damage = Math.max(
       1,
@@ -598,13 +633,13 @@ export class Game {
       )
     )
     // A large volley may trigger the second phase, never erase it without a tell.
-    const actual = Math.min(
+    const actual = e.away?Math.min(e.hp,this.voyage.harm(e,damage,strike)):Math.min(
       e.hp - ((e.boss || e.wild?.lord) && !e.phase ? Math.floor(e.max * 0.45) : 0),
       e.boss && this.shielded ? Math.ceil(damage * 0.14) : damage
     )
     if (actual <= 0) return
     const thunder = strike?.art && isThunder(strike.art) ? strike.art : 0
-    if (e.wild && thunder && !strike?.echo) this.wild.conduct(e, thunder)
+    if ((e.wild||e.away) && thunder && !strike?.echo) this.wild.conduct(e, thunder)
     e.hp = Math.max(0, e.hp - actual)
     e.hit = 0.135
     this.fx('hit', e, hue, e.r, {
@@ -624,10 +659,12 @@ export class Game {
     }
     // Resolve a direct kill once. A discharge can also kill a surviving target via area().
     if (e.hp === 0) {
-      if (e.wild && thunder) this.wild.surge?.slain(this, e, thunder)
+      if ((e.wild||e.away) && thunder) this.wild.surge?.slain(this, e, thunder)
+      this.divine.kill(e,!!strike?.echo)
       this.slay(e)
     }
     if (this.cleared < 0 && thunder && !strike?.echo) {
+      this.divine.hit(e)
       charge(this, e)
       this.stable.dragonBolt(e, thunder)
     }
@@ -646,6 +683,7 @@ export class Game {
     const tier = this.journey.encounter?.run?.tier ?? 1
     power *= 1 + Math.max(0, tier - 2) * 0.18
     if (this.stable.active?.kind === 'deer') power *= 0.82
+    power*=this.voyage.reduction
     const raw = Math.max(1, Math.round((power * hurtScale(this.level) * 100) / (100 + s.def * 1.66)))
     const absorbed = Math.min(raw, p.shield)
     p.shield -= absorbed
@@ -659,6 +697,8 @@ export class Game {
       val: absorbed === raw ? '抵御' : '−' + (raw - absorbed),
     })
     this.notice(absorbed === raw ? 'block' : 'hurt', 'sound')
+    if(p.life===0&&this.divine.saveLife())return
+    if(p.life>0)this.divine.defend()
     if (p.life === 0) {
       this.mode = 'fallen'
       this.collect()
@@ -740,7 +780,7 @@ export class Game {
   cooldown(id: number) {
     const speed = id === 0 || id === 7 ? 1 : this.stat.cd
     const quick = id === 6 && this.stable.active?.kind === 'bird' ? 0.6 : 1
-    return skills[id].cd * speed * quick * (this.journey.encounter?.run?.blessing === 1 && isThunder(id) ? 0.7 : 1)
+    return skills[id].cd * speed * quick * (isThunder(id)?1-(this.save.sky?.aspects[2]??0)*.035:1) * (this.journey.encounter?.run?.blessing === 1 && isThunder(id) ? 0.7 : 1)
   }
   freeze(enemy: Enemy, duration: number, chill = duration) {
     const chief = enemy.boss || enemy.wild?.lord
@@ -784,11 +824,11 @@ export class Game {
         return false
       }
     }
-    if (this.wild.flying && id !== 7) {
+    if (this.wild.flying && id !== 7&&!this.voyage.airborne) {
       this.journey.stop()
       this.wild.land()
     }
-    if (this.mode === 'ready' && !this.wild.combat && ![6, 7, 9].includes(id)) {
+    if (!this.voyage.active&&this.mode === 'ready' && !this.wild.combat && ![6, 7, 9].includes(id)) {
       const patrol = this.journey.roaming.find(m => dist(m, p) <= 10.5)
       if (patrol) this.journey.engage(patrol)
     }
@@ -974,6 +1014,7 @@ export class Game {
         if (id < 16 || id > 22) return false
         invokeThunder(this, id, to, a, mult)
     }
+    this.divine.cast(id,to,a)
     return true
   }
   moveShots(dt: number) {
@@ -1030,6 +1071,14 @@ export class Game {
       z.tick -= dt
       const type = z.kind,
         h = z.hue
+      if(type==='echo'){
+        if(z.life<=0)this.divine.detonate(z)
+        continue
+      }
+      if(type==='drake'){
+        this.divine.moveDragon(z)
+        continue
+      }
       if (type === 'storm') {
         if (this.cleared < 0 && !z.fading) pulseThunder(this, z)
         continue
@@ -1235,7 +1284,7 @@ export class Game {
     // Lock the entire tell at cast time. Backing out or dashing through the
     // line avoids it. No tracking through an evade, no unavoidable chip damage.
     const captain = e.elite && e.wild?.pack.site?.kind === 'den'
-    if ((captain || (b && !this.journey.encounter?.run)) && e.seq % 2 === 1) {
+    if (!e.away&&(captain || (b && !this.journey.encounter?.run)) && e.seq % 2 === 1) {
       const reach = b && e.phase ? 2 : 1
       for (let i = -reach; i <= reach; i++) {
         const pt = along(p, a + Math.PI / 2, 3.4 * i)
@@ -1253,6 +1302,7 @@ export class Game {
   }
   // Scale once at emission. A shot keeps its original damage even across a province line.
   multiplier(e: Enemy) {
+    if(e.away)return e.away.power*(1+e.away.tier*.28)*(hurtScale(e.away.level)/hurtScale(this.level))
     return e.wild ? (hurtScale(e.wild.level) / hurtScale(this.level)) * (e.wild.pack.site ? 1.26 : 1.1) : 1
   }
   strike(e: Enemy, tell: Tell) {
@@ -1291,7 +1341,9 @@ export class Game {
     } else if (pattern === 'summon') {
       for (let i = 0; i < (b ? 4 : 2) && this.mobs.length < 18; i++) {
         const id = this.index * 3 + (this.index === 4 || this.index === 6 ? 0 : this.index === 1 ? 1 : 2)
-        this.spawn(id, along(e, i * 1.61 + e.a, 2.21))
+        const site=along(e,i*1.61+e.a,2.21)
+        if(e.away)this.voyage.summon(e,site)
+        else this.spawn(id,site)
       }
       e.cd += b ? 0.3 : 4.4
       this.fx('spawn', e, h, 2.54)
@@ -1332,8 +1384,9 @@ export class Game {
     e.moving = false
     if (e.hp <= 0 || e.born > 0 || this.cleared >= 0) return
     if (e.wild && !this.wild.chase(e, e.wild, dt)) return
+    if(e.away&&!this.voyage.move(e,dt))return
     const chief = e.boss || e.wild?.lord
-    if (chief && !e.phase && e.hp < e.max * 0.46) {
+    if (!e.away&&chief && !e.phase && e.hp < e.max * 0.46) {
       e.phase = true
       this.fx('pulse', e, 0xff3535, 4.35)
       this.notice(e.species.name + ' · 狂怒', 'banner')
@@ -1390,8 +1443,8 @@ export class Game {
         ? ['beam', 'barrage', 'swoop', 'deluge', 'nova']
         : patterns[e.wild?.pack.zone ?? this.index]
     const signature = this.journey.encounter?.run && e.seq % 3 === 0
-    const skill = chief && !signature ? list[e.seq % list.length] : e.species.tactic
-    const action = e.wild && skill === 'summon' ? 'barrage' : skill
+    const skill = e.away&&chief&&this.voyage.battle?this.voyage.battle.pattern(e):chief && !signature ? list[e.seq % list.length] : (e.species.second&&e.seq%2===1?e.species.second:e.species.tactic)
+    const action = (e.wild||e.away) && skill === 'summon' ? 'barrage' : skill
     let reach = 8.22
     if (action === 'cleave' || action === 'slam') reach = chief ? 3 : 1.73
     if (action === 'pounce' || action === 'swoop') reach = chief ? 8 : 5.79
@@ -1482,7 +1535,7 @@ export class Game {
     this.bound(p)
     if (j.encounter) fieldLimit(p, j.route.sites[j.encounter.site], 0.44)
     if (dashing) this.fx('streak', p, 0x62efeb, 0.59, { art: 6, angle: p.dashA })
-    if (!this.wild.flying && !this.chest.open && dist(p, this.chest) < 1.65) {
+    if (!this.voyage.active&&!this.wild.flying && !this.chest.open && dist(p, this.chest) < 1.65) {
       this.chest.open = true
       this.save.opened[this.index] = true
       this.spawnItem(this.chest, 2)
@@ -1505,8 +1558,9 @@ export class Game {
       this.nextHazard = this.time + (this.boss ? 5 : 8) + this.random() * 4
       this.terrainCast()
     }
-    if (this.mode === 'ready') this.wild.update()
+    if (this.mode === 'ready'&&!this.voyage.active) this.wild.update()
     const before = this.mode
+    this.divine.tick()
     this.field(dt)
     if (this.mode !== before || this.cleared >= 0) return
     if (this.mode === 'ready') this.wild.surge?.step(this)
@@ -1515,7 +1569,7 @@ export class Game {
       const e = this.mobs[i]
       if (e.hp <= 0) continue
       if (this.mode !== before || this.cleared >= 0) break
-      if (this.mode === 'ready' && !e.wild) continue
+      if (this.mode === 'ready' && !e.wild&&!e.away) continue
       this.updateEnemy(e, dt)
       if (e.pillar) continue
       if (!e.cast) {
@@ -1545,6 +1599,11 @@ export class Game {
     }
     if (this.mode === 'ready') {
       const fought = this.wild.combat
+      if(this.voyage.active){
+        this.voyage.step(dt)
+        if(fought&&!this.wild.combat)this.releaseAttack=input.attack
+        return
+      }
       this.wild.settle()
       // Holding J through the final kill shouldn't auto-pull a new pack while looting.
       if (fought && !this.wild.combat) this.releaseAttack = input.attack
@@ -1558,14 +1617,15 @@ export class Game {
     return {
       mode: this.mode,
       story: this.journey.state(),
-      world: this.wild.state(),
+      world: this.voyage.active?this.voyage.state():this.wild.state(),
+      voyage:this.save.sky?{realm:this.voyage.realm,wins:s.sky!.wins,tokens:s.sky!.tokens,archive:s.sky!.archive,chapters:s.sky!.chapters,ending:s.sky!.ending}:undefined,
       mount: this.stable.state(),
       sites: this.journey.route.sites,
       coords:
         '世界坐标见 world。角色、敌人、障碍和剧情点相对 world.localOrigin。x 向右、z 向下，朝向弧度从 +z 转向 +x',
       stage: this.index,
       cycle: s.cycle,
-      region: this.region.name,
+      region: this.voyage.active?this.voyage.place:this.region.name,
       bounds: [this.region.rx, this.region.rz, this.region.power],
       solids: this.journey.route.solids.map(e => ({ ...pos(e), r: e.r })),
       chest: this.chest,
@@ -1614,6 +1674,7 @@ export class Game {
           hp: e.hp,
           max: e.max,
           boss: e.boss,
+          away:e.away&&{role:e.away.role,level:e.away.level,chasing:e.away.active,phase:e.away.phase,air:e.away.air},
           roaming: e.wild
             ? {
                 id: e.wild.pack.id,

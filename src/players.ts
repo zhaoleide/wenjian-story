@@ -343,10 +343,10 @@ export class Players {
     this.crowd = []
   }
   constructor(public stage: T.Scene) {}
-  draw(g: Game, t: number, dt: number) {
+  draw(g: Game, t: number, dt: number,floor:(x:number,z:number)=>number) {
     const j = g.journey,
       town = j.route.sites[0]
-    if (!this.crowd.length && g.index !== 7) {
+    if (!g.voyage.external&&!this.crowd.length && g.index !== 7) {
       for (const [k, [x, z]] of [
         [-4.82, -1.88],
         [-6.37, 4.3],
@@ -377,7 +377,7 @@ export class Players {
     }
     this.crowd.forEach((actor, k) => {
       const v = actor.root.position
-      actor.root.visible = dist(g.player, v) < 24
+      actor.root.visible = !g.voyage.external&&dist(g.player, v) < 24
       if (!actor.root.visible) return
       if (k === 1 || k === 2) {
         v.z = actor.point.z + Math.sin(t * 0.49 + k * 2.6) * 2.29
@@ -416,7 +416,7 @@ export class Players {
           ? 0
           : angle(pt, g.player)
       }
-      a.root.position.set(pt.x, 0, pt.z)
+      a.root.position.set(pt.x, floor(pt.x,pt.z), pt.z)
       a.pose(pt.prop === 'beast' ? g.time : t, g.player, dt)
       if (pt.id === 'guide' || pt.id === 'escort') {
         a.root.rotation.y = pt.id === 'guide' ? angle(g.player, next) : angle(pt, j.target)

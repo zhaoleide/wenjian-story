@@ -1,4 +1,5 @@
 import type { Gear } from './gear'
+import { relics } from './treasures'
 import { weaponHue } from './data'
 
 // Level sets the silhouette. The secondary colour belongs to the actual set.
@@ -22,9 +23,9 @@ export function stageOf(level: number) {
   return index
 }
 
-export type Ornament = Pick<Gear, 'set' | 'slot' | 'level' | 'quality' | 'plus'>
+export type Ornament = Pick<Gear, 'set' | 'slot' | 'level' | 'quality' | 'plus' | 'relic' | 'rune' | 'depth'>
 export const designKey = (item?: Ornament | null) =>
-  item ? ((item.set * 100 + item.level) * 5 + item.quality) * 11 + item.plus : -1
+  item ? ((item.set * 100 + item.level) * 5 + item.quality) * 11 + item.plus + 30000*((item.relic??-1)+1+33*((item.rune??-1)+1)+33*33*(item.depth??0)) : -1
 
 export function finish(g: Ornament) {
   const tier = stageOf(g.level)
@@ -35,11 +36,13 @@ export function finish(g: Ornament) {
   // Keep increasing between milestones. Reduce the growth in size in later journeys.
   const rank = tier + progress
   const scale = Math.min(rank, 5) + Math.max(0, rank - 5) * 0.32
-  const depth = scale + 1.34 * craft + 1.08 * temper
-  const gem = weaponHue(g.set)
+  const n=g.rune??g.relic
+  const depth = scale + 1.34 * craft + 1.08 * temper + (g.relic===undefined?0:.68+.28*(g.depth??0))
+  const gem=n===2?0x30ceff:n===undefined ? weaponHue(g.set) : relics[n].hue
   const trim = [0x93afc0, 0xbbdef3, 0xe7b56c, 0xffcd6a, 0xffe297][g.quality]
   const shine = 0.22 + scale * 0.076 + craft * 0.28 + temper * 0.25
-  return { ...style, ...g, tier, rank, depth, scale, trim, gem, shine }
+  return { ...style, ...g, tier, rank, depth, scale, trim, gem, shine, seal:n,
+    ...(n===2?{ink:0x172396,glow:0x604dff,edge:0xacffff}:n!==undefined?{glow:gem}:{}) }
 }
 export type Finish = ReturnType<typeof finish>
 export function displayGear(items: (Ornament | null)[]) {
