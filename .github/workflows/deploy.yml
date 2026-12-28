@@ -16,6 +16,8 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      homepage_sha: ${{ steps.homepage.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -32,9 +34,11 @@ jobs:
           npm test
           node --test tools/realms.test.mjs
       - name: Prepare the standalone game as the site homepage
+        id: homepage
         run: |
           mkdir _site
           cp "dist/问剑山海-归灯.html" _site/index.html
+          echo "sha=$(sha256sum _site/index.html | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: _site
@@ -52,3 +56,18 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+      - name: Verify the public homepage matches this build
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+          EXPECTED_SHA: ${{ needs.build.outputs.homepage_sha }}
+        run: |
+          # Allow for propagation through the Pages CDN.
+          for attempt in {1..6}; do
+            if curl -fsSL --max-time 45 "${SITE_URL}?v=${GITHUB_SHA}" -o index.html &&
+               echo "$EXPECTED_SHA  index.html" | sha256sum --check; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The public homepage did not match the deployed game."
+          exit 1
