@@ -1,5 +1,5 @@
 import { saveDestination } from './pilgrimage'
-import { placesAbove } from './otherworld'
+import { finalCamp, placesAbove } from './otherworld'
 import { startCover } from './cover'
 import { $, clamp, dist, reduced, type Pos } from './common'
 import { icon, button } from './icons'
@@ -305,7 +305,7 @@ async function boot() {
         else if(near?.id.startsWith('festival')&&j.near?.id===near.id)v.festival(+near.id.slice(8))
         else if(v.realm&&near&&j.near?.id===near.id){
           if(near.id==='travel'||near.atlas)panels.realmUI.open(0)
-          else v.interact(near.id==='fate'?placesAbove[165]:placesAbove[+near.id.slice(4)])
+          else v.interact(near.id==='fate'?finalCamp:placesAbove[+near.id.slice(4)])
         }
         else if(k==='interact'&&v.realm&&g.wild.flying)g.wild.land()
         else if(k==='interact'&&v.realm&&v.target)v.guide(v.target,v.target.label)

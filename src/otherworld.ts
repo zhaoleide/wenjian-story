@@ -43,6 +43,7 @@ export const markersByDomain=domains.map((d,id)=>{
   mark('cache',d.town+'旧藏',199,-72)
   return list
 })
+export const finalCamp = markersByDomain[zoneId(4, 2)][0]
 export const worldPoints=(realm:number)=>markersByDomain.slice(zoneId(realm,0),zoneId(realm,0)+3).flat()
 export const placesAbove=markersByDomain.flat()
 const nests = new Map<number,Nest>()

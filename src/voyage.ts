@@ -1,7 +1,7 @@
 import {clamp,dist,fmt,type Pos} from './common'
 import {gateOpen,canChallenge,canRead,journal,type Pilgrimage} from './pilgrimage'
 import {challengeLevel,domains,titles,flareOf,domainAt,dungeonGate,earthEvents,earthSite,heightLimit,realmOf,realms,trials,widthLimit,zoneId,type Arena} from './realms'
-import {currentAt,spiritTide,markersByDomain,placesAbove,worldPoints,type Point} from './otherworld'
+import {currentAt,spiritTide,finalCamp,markersByDomain,placesAbove,worldPoints,type Point} from './otherworld'
 import {Encounter,type Mission} from './encounter'
 import {CelestialHunt} from './celestialHunt'
 import { keepInside,posts,radiusAt } from './arena'
@@ -317,7 +317,7 @@ export class Voyage{
     if(zone===base+3){
       if(this.realm===4){
         if(!a.wins[68])return make(dungeonGate(17),'gate17','混沌之门','通关普通混沌之门')
-        return make(markersByDomain[11][0],'fate','无相门',a.ending?'重写五界结局':'决定五界的命运','person','main')
+        return make(finalCamp,'fate',finalCamp.name,a.ending?'重写五界结局':'决定五界的命运','person','main')
       }
       const advance=this.realm===1?3:this.realm===3?4:0
       if(advance&&!gateOpen(this.g.save,advance)){
@@ -420,7 +420,7 @@ export class Voyage{
         g.notice('先完成上一域的故事，再来续灯')
         return false
       }
-      if(site.kind==='camp'&&n===11&&step===5)return endingChoice(g)
+      if(site.id===finalCamp.id&&step===5)return endingChoice(g)
       return realmStory(g,site)
     }
     if(['shrine','cache'].includes(site.kind)){
