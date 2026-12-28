@@ -1075,6 +1075,14 @@ export class Game {
       const type = z.kind,
         h = z.hue
       if(type==='echo'){
+        if(z.target&&z.target.hp>0){
+          z.x=z.target.x
+          z.z=z.target.z
+        }else if(z.art===28&&z.tracking){
+          z.x=p.x
+          z.z=p.z
+          z.tracking=p.dash>0
+        }
         if(z.life<=0)this.divine.detonate(z)
         continue
       }

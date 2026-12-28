@@ -28,9 +28,9 @@ export class DivineArts {
     p.shield=Math.min(Math.max(p.shield,Math.floor(g.stat.life*.42)),p.shield+Math.ceil(g.stat.life*n))
     g.fx('pulse',p,0xbbefff,1.24)
   }
-  echo(n:number,at:Pos,delay:number,r:number,power:number){
+  echo(n:number,at:Pos,delay:number,r:number,power:number,target?:Enemy){
     const g=this.g
-    g.zone('echo',at,r,delay,power*this.factor(n),relics[n].hue,{art:n})
+    return g.zone('echo',at,r,delay,power*this.factor(n),relics[n].hue,{art:n,target})
   }
   hit(e:Enemy){
     if(this.ready(13,1))this.echo(13,e,.59,2.95,2.15)
@@ -97,20 +97,28 @@ export class DivineArts {
     if(id===6){
       if(this.has(10))g.zone('void',p,4.7,2,.65*this.factor(10),relics[10].hue)
       if(this.has(22))this.echo(22,p,.26,5,2.5)
-      if(this.has(28))this.echo(28,along(p,p.dashA,4.1),.25,4.8,3.2)
+      // The solver may shorten a dash at a post, a wall or a map edge.
+      if(this.has(28))this.echo(28,p,.25,4.8,3.2).tracking=true
       return
     }
     if(id===0){
       if(p.combo!==2)return
       if(this.has(0)||this.has(3)||this.has(26)){
-        const n=this.has(26)?26:this.has(3)?3:0
         const targets=g.mobs.filter(e=>e.hp>0&&dist(e,p)<10).sort((u,v)=>dist(u,to)-dist(v,to))
-        for(const m of [0,3,26]){
-          if(m!==n&&!this.has(m))continue
-          const count=m===0?3:m===3?4:5
-          for(let k=0;k<count;k++){
-            const t=targets[k%targets.length]??along(to,k*2.4,1.6)
-            this.echo(m,t,.2+k*.137,m===26?1.8:1.44,m===26?1.51:1.05)
+        for(const n of [0,3]){
+          if(!this.has(n))continue
+          for(let k=0;k<(n===0?3:4);k++){
+            const target=targets[k%targets.length]
+            const echo=this.echo(n,target??along(to,k*2.4,1.6),.2+k*.137,1.44,1.05,target)
+            if(n===0)echo.from={x:p.x,z:p.z}
+          }
+        }
+        if(this.has(26)){
+          let from:Pos=p
+          for(const [i,target] of targets.slice(0,5).entries()){
+            const echo=this.echo(26,target,.2+i*.137,1.8,1.51,target)
+            echo.from={x:from.x,z:from.z}
+            from=target
           }
         }
       }
@@ -123,8 +131,8 @@ export class DivineArts {
     if(this.has(15)||this.has(17)){
       const n=this.has(17)?17:15, targets=g.mobs.filter(t=>t.hp>0&&dist(t,p)<12)
       for(let i=0;i<(n===15?3:5);i++){
-        const t=targets[(i+this.swing)%targets.length]??along(to,i*2.4,i?2.33:0)
-        this.echo(n,t,.43+i*.22,3,n===15?2.78:3.13)
+        const t=targets[(i+this.swing)%targets.length]
+        this.echo(n,t??along(to,i*2.4,i?2.33:0),.43+i*.22,3,n===15?2.78:3.13,t)
       }
       this.swing++
     }
@@ -149,6 +157,14 @@ export class DivineArts {
   }
   detonate(z:Game['zones'][number]){
     const g=this.g,n=z.art!,ice=[4,18,29].includes(n),bolt=[2,13,26,27,28].includes(n)
+    if(n===26&&z.from&&z.target){
+      const e=z.target
+      if(e.hp<=0)return
+      g.fx('spark',z.from,z.hue,.82,{art:19,to:{x:e.x,z:e.z},height:.95})
+      g.hurt(e,z.power,z.hue,0,z,{echo:true,weight:.96})
+      g.notice('peal','sound')
+      return
+    }
     g.fx(ice?'ice':bolt?'bolt':'burst',z,z.hue,bolt?1.5:z.r)
     if(bolt)g.fx('spark',z,z.hue,z.r,{art:17,beat:4,weight:1})
     if(n===3||n===6)g.fx('cleave',z,z.hue,z.r,{angle:angle(g.player,z)})

@@ -1,5 +1,5 @@
 import type { Gear, HeroSave } from './gear'
-import { trials } from './realms'
+import { challengeLevel, trials } from './realms'
 function relic(name:string,slot:number,set:number,art:string,desc:string,hue:number){
   return {name,slot,set,art,desc,hue}
 }
@@ -62,5 +62,6 @@ export function validRelic(g:Gear,s:HeroSave) {
   return Object.keys(g).length===9+Number('rune' in g)+2*Number(special) &&
     (!('rune' in g)|| (matches(g.rune)&&g.rune!==g.relic)) &&
     ('depth' in g)===special &&
-    (!special || (matches(g.relic)&&g.set===relics[g.relic!].set&&g.quality===4&& Number.isInteger(g.depth)&&g.depth!>=0&&g.depth!<s.sky!.archive[g.relic!]))
+    (!special || (matches(g.relic)&&g.set===relics[g.relic!].set&&g.quality===4&& Number.isInteger(g.depth)&&g.depth!>=0&&g.depth!<s.sky!.archive[g.relic!]&&
+      g.level<=challengeLevel(originOf[g.relic!],g.depth!)))
 }

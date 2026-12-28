@@ -384,6 +384,14 @@ export class Effects {
           f.sword(vec(z,.07),vec(z,2.81),.34,0x8a62ff,.89)
           f.ray(vec(z,.2),vec(z,4.6),.094,0x54fcff,1,.03)
           for(let k=0;k<7;k++)f.glow(polar(z,k*2.4+t*9,.24,.28+k*.34),.28,0x72ffff,.95)
+        }else if(z.art===0&&z.from){
+          const path=(v:number):V=>[z.from!.x+(z.x-z.from!.x)*v,.81+Math.sin(v*Math.PI)*1.44,z.from!.z+(z.z-z.from!.z)*v]
+          f.glow(path(u),.87,h,1)
+          f.ray(path(u),path(Math.max(0,u-.21)),.24,0xffcb70,1,.08)
+        }else if(z.art===15){
+          const head=vec(z,.61+5.8*k)
+          f.glow(head,1.24,h,.88)
+          f.ray(head,vec(z,3.46+5.8*k),.33,0xa8eaff,.89,0)
         }else if(z.art===3||z.art===6||z.art===17)f.sword(vec(z,.4+k*2),vec(z,3.7+k*2),.27,h,.92)
         else f.glow(vec(z,1.22+k),.81,h,.92)
         return
