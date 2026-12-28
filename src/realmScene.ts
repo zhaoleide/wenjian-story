@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Game } from './sim'
 import { flareOf } from './realms'
 import { clearGeometry,vault } from './realmArt'
-import {surfaces,fieldTile} from './realmSurfaces'
+import { RealmGround } from './realmGround'
 import { otherHeight } from './otherworld'
 import { clamp } from './common'
 
@@ -11,6 +11,7 @@ export class RealmScene{
   readonly root=new T.Group()
   readonly fog=new T.Fog(0x294e76,23,49)
   readonly terrain=new T.Group()
+  private readonly ground = new RealmGround()
   private key=''
   private sun=new T.DirectionalLight(0xffefdf,2.1)
   private sky=new T.HemisphereLight(0xabc7ff,0x685697,1.38)
@@ -41,27 +42,14 @@ export class RealmScene{
     const reset=key!==this.key
     this.root.visible=v.external
     if(reset){
+      this.ground.clear()
       clearGeometry(this.terrain)
       this.key=key
       if(r)vault(this.terrain,v.physical,r.id,v.roomKey,v.zone,v.realm,v.roomKey+1===v.d!.rooms.length,v.legKey)
     }
     if(!v.external)return
     const tone=flareOf(v.realm,v.zone,r?.id??0)
-    if(!r&&reset){
-      const ground=new T.PlaneGeometry(1590,680,512,254)
-      ground.rotateX(-Math.PI/2)
-      const attribute=ground.getAttribute('position')
-      const uv=ground.getAttribute('uv')
-      for(let i=0;i<attribute.count;i++){
-        const x=attribute.getX(i),z=attribute.getZ(i)
-        attribute.setY(i,otherHeight(x,z))
-        uv.setXY(i,x/13,z/13)
-      }
-      ground.computeVertexNormals()
-      const m=new T.Mesh(ground,surfaces[fieldTile[v.zone]])
-      m.receiveShadow=true
-      this.terrain.add(m)
-    }
+    if (!r) this.ground.update(this.terrain, p, v.realm)
     this.surface=r?zero:otherHeight
     this.lift=v.airborne?3.93:0
     this.floor=this.lift?this.high:this.surface

@@ -28,6 +28,8 @@ export interface Marker extends Pos {
   action: string
   prop: Prop
   face?: number
+  high?: boolean
+  atlas?: boolean
   priority: 'main' | 'wish' | 'echo' | 'bell' | 'trial' | 'wild'
 }
 type Scene = {
@@ -806,6 +808,7 @@ export class Journey {
     }
     const m = override ?? this.target
     if (dist(this.g.player, m) < 1.7 && !this.escort) {
+      if (m.high && !this.g.wild.flying && this.g.wild.canRide) this.g.wild.lift()
       this.g.notice(m.prop === 'none' ? '已抵达' : '已抵达 · 按 E 或点交互按钮')
       this.stop()
       return
@@ -828,7 +831,7 @@ export class Journey {
     if (this.returning && this.escort && dist(p, this.escort) < 4.7) this.guide()
     while (this.path.length && dist(this.path[0], p) < (this.path.length === 1 ? 1.48 : 0.39)) this.path.shift()
     if (!this.path.length) {
-      if (this.g.wild.travel) this.g.wild.land()
+      if (this.g.wild.travel && !this.course?.high) this.g.wild.land()
       if (!this.escort) this.stop()
       return
     }

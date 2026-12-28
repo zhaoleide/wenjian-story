@@ -121,7 +121,10 @@ async function boot() {
   }
   function home() {
     g.collect()
-    g.save.wild = g.snapshot().wild
+    // In-page continuation rebuilds the Game from memory, even when storage is locked.
+    const saved = g.snapshot()
+    g.save.wild = saved.wild
+    if (saved.sky) g.save.sky = saved.sky
     store.save(g)
     // A failed write leaves the live character available on this tab until explicitly discarded.
     temporary = store.locked
@@ -300,7 +303,7 @@ async function boot() {
         else if(near?.id.startsWith('gate')&&j.near?.id===near.id)panels.realmUI.open(2,+near.id.slice(4))
         else if(near?.id.startsWith('festival')&&j.near?.id===near.id)v.festival(+near.id.slice(8))
         else if(v.realm&&near&&j.near?.id===near.id){
-          if(near.id==='travel')panels.realmUI.open(0)
+          if(near.id==='travel'||near.atlas)panels.realmUI.open(0)
           else v.interact(near.id==='fate'?placesAbove[165]:placesAbove[+near.id.slice(4)])
         }
         else if(k==='interact'&&v.realm&&g.wild.flying)g.wild.land()

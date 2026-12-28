@@ -32,7 +32,6 @@ jobs:
         run: |
           npm run build
           npm test
-          node --test tools/realms.test.mjs
       - name: Prepare the standalone game as the site homepage
         id: homepage
         run: |

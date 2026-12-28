@@ -270,7 +270,7 @@ export class StoryUI {
           way.hidden=true
           guide.hidden=true
         }else{
-          const high=near?.action==='御剑取宝'
+          const high=near?.high
           interact.hidden=!near||w.flying&&!high
           way.hidden=!v.target||dist(p,target)<5||j.guiding||visible.has(target.id)
           guide.hidden=false

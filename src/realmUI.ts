@@ -218,7 +218,11 @@ export class RealmUI{
     if(this.ritual)return true
     if(k==='rb'){
       if(n===1&&!v.realm&&!v.active){p.open('world');return true}
-      if(n===1)this.r=v.realm
+      if(n===1 || n===2&&v.run){
+        this.r=v.realm
+        this.col=v.realm?v.zone%3:v.zone
+        this.focus=-1
+      }
       if(n===2){
         if(v.run){this.r=v.realm;this.trial=v.run.id;this.tier=v.run.tier}
         else if(trials[this.trial].realm!==this.r)this.trial=trials.findIndex(x=>x.realm===this.r)

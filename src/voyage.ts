@@ -14,6 +14,8 @@ import { huntLevel } from './hunt'
 import { packMovement,spawnFoe } from './foe'
 import {routeFor,section,tale} from './passages'
 
+// Leave room for the courier and for the rider's mount at a waystation.
+const arrival=(p:Pos)=>({x:p.x-1.85,z:p.z+1.24})
 const copy=(p:Pos)=>({x:p.x,z:p.z})
 const make=(p:Pos,id:string,label:string,action:string,prop:Marker['prop']='gate',priority:Marker['priority']='trial'):Marker=>({...copy(p),id,label,action,prop,priority})
 export class Voyage{
@@ -151,9 +153,14 @@ export class Voyage{
       }else this.startRoom()
     }else{
       const pos=this.sky!.stops[this.realm-1]
-      this.reset(pos?{x:pos[0],z:pos[1]}:markersByDomain[zoneId(this.realm,0)][0],!!pos?.[2])
+      const start=markersByDomain[zoneId(this.realm,0)][0]
+      this.reset(pos?{x:pos[0],z:pos[1]}:arrival(start),!!pos?.[2])
       this.loaded=this.zone
-      this.sky!.marks[this.zone*15]=1
+      const camp=markersByDomain[this.zone][0]
+      if(this.safePoint(camp)){
+        if(dist(camp,g.player)<1.1)Object.assign(g.player,arrival(camp))
+        this.sky!.marks[camp.id]=1
+      }
       g.notice(this.place+' · '+this.domain.weather,'banner')
     }
     g.dirty=true
@@ -283,6 +290,13 @@ export class Voyage{
         if(!a.wins[68])return make(dungeonGate(17),'gate17','混沌之门','通关普通混沌之门')
         return make(markersByDomain[11][0],'fate','无相门','决定五界的命运','person','main')
       }
+      const advance=this.realm===1?3:this.realm===3?4:0
+      if(advance&&!gateOpen(this.g.save,advance)){
+        const id=advance===3?7:14
+        const gap=(advance===3?48:73)-this.g.save.level
+        return make(dungeonGate(id),'gate'+id,trials[id].name,
+          '飞升'+realms[advance].name+'还差 '+gap+' 级 · '+trials[id].name+'或同级野外')
+      }
       return make(markersByDomain[this.zone][0],'travel','五界图',this.realm===1?'开启仙界之旅':this.realm===3?'前往神界':'自由探索','person','main')
     }
     const point=markersByDomain[zone][[0,1,2,3,0][a.chapters[zone]]]
@@ -313,17 +327,21 @@ export class Voyage{
       if(id===target?.id||m.kind==='camp'&&target&&dist(m,target)<1||dist(g.player,m)>25||m.kind==='den')continue
       if(this.sky!.marks[m.id]&&['cache','canopy'].includes(m.kind))continue
       const act={camp:'打开五界图',shrine:'点亮灵碑',cache:'开启宝匣',canopy:'御剑取宝',ward:'入阵',memory:'阅读旧事',lord:'挑战妖王',rift:this.realm===2?'开启百魔潮':'开启试道',den:''}[m.kind]
-      all.push(make(m,id,m.name,act,m.kind==='memory'?'tablet':m.kind==='lord'||m.kind==='rift'?'gate':'lamp',m.kind==='cache'||m.kind==='canopy'?'wish':'echo'))
+      const marker=make(m,id,m.name,act,m.kind==='memory'?'tablet':m.kind==='lord'||m.kind==='rift'?'gate':'lamp',m.kind==='cache'||m.kind==='canopy'?'wish':'echo')
+      if(m.kind==='canopy')marker.high=true
+      if(m.kind==='camp')marker.atlas=true
+      all.push(marker)
     }
     return all
   }
   get nearby(){
     return this.points.filter(p=>dist(p,this.g.player)<=2.55).sort((a,b)=>dist(a,this.g.player)-dist(b,this.g.player))[0]
   }
-  guide(p:Pos,name:string){
+  guide(p:Pos & {high?:boolean},name:string){
     const g=this.g
     if(!this.canLeave)return false
     const m=make(p,'field',name,'御剑前往','none','echo')
+    if(p.high)m.high=true
     g.journey.guide(false,m)
     if(g.journey.guiding)g.journey.course=m
     return true
@@ -333,11 +351,11 @@ export class Voyage{
     const p=placesAbove[id]
     if(!p||realmOf(p.zone)!==this.realm)return false
     if(['shrine','camp'].includes(p.kind)&&this.sky!.marks[p.id]){
-      this.reset(p)
+      this.reset(arrival(p))
       this.g.notice('抵达 · '+p.name,'banner')
       return true
     }
-    return this.guide(p,p.name)
+    return this.guide(p.kind==='canopy'?{...p,high:true}:p,p.name)
   }
   festival(i:number){
     const g=this.g
@@ -361,6 +379,7 @@ export class Voyage{
         a.marks[site.id]=1
         g.spawnItem(g.player,3,d.set,2,d.start+2)
         progressXp(g,.44,d.end)
+        g.dirty=true
         g.notice('云顶秘匣 · '+site.name,'banner')
       }
       return true

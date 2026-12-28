@@ -5,9 +5,9 @@
 ## 云端先检查是否拿到了进度
 
 - 云端从 [zhaoleide/wenjian-story 的 main 分支](https://github.com/zhaoleide/wenjian-story/tree/main) 接手。扩展前的基线为 `4d4ecbb0645b696a94dd0a1d4354d95ca25164fe`。本地仍使用 `master` 分支，原 Codeup 远端保留。
-- [ ] 确认云端检出包含本待办的版本。查看 `src/realmScene.ts`、`src/voyage.ts`、`tools/pilgrim.mjs`、`tools/realms.test.mjs` 是否存在，并确认 `src/sim.ts` 已接入 `Voyage`。
-- [ ] 核对 `art/five-realms.*`、`art/realm-grounds.*`、`assets/beyond-1.webp` 至 `beyond-4.webp` 和 `assets/realm-grounds.webp`。这些资源用于剧情画卷和场景地表。
-- [ ] 以源码重新构建。暂停时 `dist/` 里的 HTML 是开发中间版，工程 ZIP 仍是扩展前版本。`progress.md`、`output/`、`dist/`、`preview/` 都被 Git 忽略，云端测试不要依赖它们。
+- [x] 确认云端检出包含本待办的版本。查看 `src/realmScene.ts`、`src/voyage.ts`、`tools/pilgrim.mjs`、`tools/realms.test.mjs` 是否存在，并确认 `src/sim.ts` 已接入 `Voyage`。
+- [x] 核对 `art/five-realms.*`、`art/realm-grounds.*`、`assets/beyond-1.webp` 至 `beyond-4.webp` 和 `assets/realm-grounds.webp`。这些资源用于剧情画卷和场景地表。
+- [x] 以源码重新构建。暂停时 `dist/` 里的 HTML 是开发中间版，工程 ZIP 仍是扩展前版本。`progress.md`、`output/`、`dist/`、`preview/` 都被 Git 忽略，云端测试不要依赖它们。
 
 ## 要保留的玩法
 
@@ -34,7 +34,7 @@
 1. [ ] **先修跨域地表。** [realmScene.ts](src/realmScene.ts) 的 `RealmScene.update` 在进入一界时按当时所在区域铺一整张地表，步行或御剑跨区时仍沿用原材质。按 [otherworld.ts](src/otherworld.ts) 的地形高度和 [realmSurfaces.ts](src/realmSurfaces.ts) 的地表图分区加载。每界 1536 × 640 丈，三域各 512 × 640 丈。沿东西方向飞过两条边界并折返，检查地面衔接、镜头遮挡、技能预警、帧率和资源释放。
 2. [ ] **补灵界实景。** 古森做巨树、藤桥、树屋和生命泉，灵湖做月瀑、荷花、倒影与水下宫殿，洞天做荧光菌林、晶簇、暗河与灵潮。驿站、主阵、妖王、妖寨、空中宝匣和入口需要远处可辨、近处可交互。
 3. [ ] **补灵兽跟随。** 衔枝鹿治疗、镜月灵狐冰封、流萤晶蝶爆发已有结契与切换逻辑。接入三套模型、跟随动作和施法反馈，检查切换、收回、读档、骑乘与御剑。核对人间野外协战和独立副本中的生效范围。
-4. [ ] **修导航和读档。** 在 [voyage.ts](src/voyage.ts)、[journey.ts](src/journey.ts)、[main.ts](src/main.ts) 核对首次抵达与江小弦重叠、野外读档误点亮营地、非任务营地打开五界图、引路到高空宝匣后自动落地等场景。逐项补测试。
+4. [x] **修导航和读档。** 在 [voyage.ts](src/voyage.ts)、[journey.ts](src/journey.ts)、[main.ts](src/main.ts) 核对首次抵达与江小弦重叠、野外读档误点亮营地、非任务营地打开五界图、引路到高空宝匣后自动落地等场景。逐项补测试。
    - 在灵界移动或御剑后，选「存档并返回山门」并在同一页面续玩。当前会回到旧停留点，飞行状态和怪群冷却也可能回退。核对 `home()` 对 `sky` 快照的同步，对比同页续玩和刷新后读档。
    - 在其他地界打开五界图，选「人间 → 惊雷荒野」，再点「地图 → 五界」。可能显示错区，身处仙界、神界时可能报错，关闭重开菜单可恢复。检查 [realmUI.ts](src/realmUI.ts) 切回当前地界时是否同步重置区域编号。
 5. [ ] **补飞升引导。** [chronicle.ts](src/chronicle.ts) 中三种人间结局均有来信。两次逻辑模拟从 26、27 级出发，只做灵界三章分别到 46、47 级，仙界需 48 级。保留刷装空间，提示还差几级，指向灵魂禁谷或同级野外。用实际获得的装备继续过门，验证三本首通、返回人间和再次进入。
