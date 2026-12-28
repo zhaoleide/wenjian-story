@@ -422,7 +422,10 @@ export class Encounter {
       }
       case 'bone':case 'tomb':{
         const tombs=this.objects.filter(o=>!o.used&&o.kind==='tomb')
-        if((tombs.length||k==='bone'&&turn%2===1)&&turn<=4&&g.mobs.length<28)this.group(k==='bone'?9:4,0,true)
+        // The tide shares the spike pattern, but supplies its own waves of 24.
+        const reinforce = tombs.length || (k === 'bone' && turn % 2 === 1)
+        if (this.m.kind !== 'tide' && reinforce && turn <= 4 && g.mobs.length < 28)
+          this.group(k === 'bone' ? 9 : 4, 0, true)
         // A sealed coffin leaves a wider, longer opening between the spikes.
         const sealed=k==='tomb'&&!tombs.length
         for(let i=0;i<6;i++)this.hazard(along(c,(turn%2)*1.57,(i-2.5)*3.4),sealed?1.17:1.58,(sealed?1.86:1.34)+.08*i,'sword',sealed?.81:1.38)

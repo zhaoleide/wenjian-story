@@ -84,6 +84,15 @@ test('魔界连斩每七层仅亮一次，35 层封顶，断连后回到一层',
   g.voyage.feast(g.player)
   assert.equal(g.voyage.rage, 1)
 })
+test('百魔潮三地均保持每波 24 只，万骸深渊地刺不能追加召唤', () => {
+  for (const n of [3, 4, 5]) {
+    const g = tide(n)
+    for (let i = 0; i < 150; i++) g.step(1 / 60, idle())
+    assert.equal(g.mobs.length, 24, 'zone ' + n + ' after the first attack')
+    if (n === 4) assert(g.zones.some(z => z.kind === 'hazard'))
+    assert.equal(play(g).kills, 5 * 24, 'zone ' + n + ' full round')
+  }
+})
 test('百魔潮三地开阵首波各 24 只，六阵共 30 波，奖励逐阵领取一次', () => {
   for (const n of [3, 4, 5]) {
     const g = tide(n)
