@@ -188,6 +188,47 @@ try {
       realm === 1
     )
   }
+  if (!process.env.SCENARIOS || process.env.SCENARIOS.split(',').includes('redeem-tier')) {
+    const tree = setup(5, 213, 1, 99, 10, 4)
+    let rest
+    play(tree, 1200, 0, 'auto', undefined, g => {
+      if (rest || !g.voyage.needsChoice) return
+      for (const i of [20, 21]) g.save.sky.wins[i] = g.save.sky.tokens[i] = 6
+      rest = snapshot(g)
+    })
+    assert(rest)
+    await run('redeem-tier', rest, async ({ page, key, click, raw, step, shot }) => {
+      await key('y')
+      for (const k of ['rb-0', 'rr-0', 'rb-1']) await click(k)
+      const panel = page.locator('#screen')
+      assert.match(await panel.innerText(), /困难凭证 6 枚/)
+      await click('rex-5')
+      await shot('tier-after-exchange')
+      await click('close')
+      await step(150)
+      const saved = await raw()
+      assert.deepEqual(saved.sky.tokens.slice(20, 22), [6, 0])
+      assert.equal(saved.stash.find(it => it.relic === 5).depth, 1)
+      assert.equal(saved.sky.run.tier, 1)
+      assert.equal(saved.sky.run.room, 2)
+    })
+  }
+  const patrol = advanced()
+  patrol.sky.realm = 3
+  const array = markersByDomain[8][1]
+  patrol.sky.stops[2] = [array.x, array.z, false]
+  await run('air-pickup', patrol, async ({ key, step, shot }) => {
+    await key('e')
+    const start = await step(180)
+    assert(start.world.combat && start.world.airCombat && start.world.flying)
+    for (const k of ['Enter', 'e', 'Shift']) {
+      await key(k)
+      const next = await step(180)
+      assert(next.world.combat && next.world.airCombat && next.world.flying, k + ' 中断了强制御剑')
+      assert.equal(next.mount.speed, start.mount.speed)
+    }
+    await shot('air-pickup')
+  })
   const book = advanced()
   book.sky.realm = 3
   book.sky.stops[2] = [0, 1, false]

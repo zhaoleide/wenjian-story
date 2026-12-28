@@ -296,6 +296,10 @@ async function boot() {
         step(0, true)
         return
       }
+      if (k === 'interact' && g.inCombat) {
+        g.collect()
+        return
+      }
       if (['interact', 'guide', 'stop-guide', 'fly-pin'].includes(k) || k.startsWith('point-')) {
         release()
         const v=g.voyage
@@ -525,8 +529,7 @@ async function boot() {
     keys.add(e.code)
     sound.start()
     if (e.code === 'KeyE') {
-      if (g.inCombat) g.collect()
-      else action('interact')
+      action('interact')
       return
     }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {

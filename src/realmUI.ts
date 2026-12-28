@@ -42,6 +42,8 @@ export class RealmUI{
   ritual=''
   back=false
   private get g(){return this.parent.game}
+  // The map also shows the active run, even after browsing another realm.
+  private get trialTier() { return this.g.voyage.run?.tier ?? this.tier }
   constructor(private parent:Panels){}
   reset(tab?:number,trial?:number,gear?:Gear){
     const g=this.g,v=g.voyage
@@ -58,7 +60,7 @@ export class RealmUI{
     this.back=!!gear
   }
   describe(){
-    return {tab:tabs[this.tab],realm:this.r,zone:this.col,instance:this.trial,tier:this.tier,slot:this.slot,uid:this.uid,focus:this.focus,confirm:this.ritual}
+    return {tab:tabs[this.tab],realm:this.r,zone:this.col,instance:this.g.voyage.run?.id??this.trial,tier:this.trialTier,slot:this.slot,uid:this.uid,focus:this.focus,confirm:this.ritual}
   }
   open(tab?:number,trial?:number,item?:Gear){
     this.reset(tab,trial,item)
@@ -131,7 +133,7 @@ export class RealmUI{
   private instances(){
     const g=this.g,v=g.voyage,a=g.save.sky,run=v.run
     const id=run?.id??this.trial,d=trials[id],r=d.realm
-    const tier=run?.tier??this.tier,k=id*4+tier,wins=a?.wins[k]??0,tokens=a?.tokens[k]??0
+    const tier=this.trialTier,k=id*4+tier,wins=a?.wins[k]??0,tokens=a?.tokens[k]??0
     const lv=challengeLevel(id,tier),ratingValue=rating(lv,tier)
     const active=run||v.battle
     const choices=trials.map((t,i)=>t.realm===r?row('rf-'+i,`<span>${t.name} ${a?.wins[i*4]?icon('check',14):''}</span><small>${zoneName(t.realm,t.zone)}　${t.lv} 级</small>`,selected(i===id),!!run):'').join('')
@@ -253,7 +255,7 @@ export class RealmUI{
     else if(k==='rleave'){if(v.finished){v.exit();return close()}this.ritual='leave'}
     else if(k==='radd'){if(v.more())return close()}
     else if(k==='rex'){
-      const item=redeem(g,n,this.tier)
+      const item=redeem(g,n,this.trialTier)
       if(item)p.hud.toast('已兑换 · '+gearName(item))
     }else if(k==='rbag'){
       if(this.back){p.menu='bag';p.render()}else p.open('bag')
