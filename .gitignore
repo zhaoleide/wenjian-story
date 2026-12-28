@@ -1,0 +1,9 @@
+node_modules
+output
+dist
+/preview/
+/progress.md
+.DS_Store
+
+art/*.dat
+art/*.wav

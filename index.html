@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#101e24">
+<title>问剑山海 · 归灯</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2314363b'/%3E%3Cpath d='M32 3L38 15V42H26V15Z M15 39L32 44L49 39L45 46H34V60H30V46H19Z' fill='%23f4d89d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="app">
+<canvas id="game" aria-label="问剑山海三维游戏画面"></canvas>
+<div id="cover" hidden>
+  <section id="brand">
+    <h1><img id="logo" alt="问剑山海"><i>归<br>灯</i></h1>
+    <div class="motto"><b></b>一灯照归路<span>◆</span>谁记故人名<b></b></div>
+    <button id="start-btn" class="primary hero-btn" data-do="play">初入灯市</button>
+    <button id="resume-info" data-do="volumes" hidden></button>
+    <button id="manual" data-do="help">操作指南</button>
+  </section>
+</div>
+<div id="hud" hidden></div>
+<div id="system"></div>
+<div id="script" hidden></div>
+<div id="screen" hidden></div>
+<div id="drill" role="dialog" aria-label="试招" aria-modal="true" hidden></div>
+<div id="tip" hidden></div>
+<div id="message" role="status"></div>
+<div id="loading"><span>问 剑 山 海</span>正在凝聚灵气…</div>
+</main>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

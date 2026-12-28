@@ -1,0 +1,43 @@
+{
+  "name": "wenjian-story",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5327",
+    "build": "tsc --noEmit && node tools/build.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test tools/test.mjs tools/journey.test.mjs tools/skills.test.mjs tools/storm.test.mjs tools/land.test.mjs tools/swarm.test.mjs tools/mounts.test.mjs tools/regalia.test.mjs",
+    "balance": "node tools/balance.mjs",
+    "test:browser": "node tools/verify.mjs",
+    "test:campaign": "node tools/campaign.mjs",
+    "test:roam": "node tools/roam.mjs",
+    "test:perf": "node tools/perf.mjs",
+    "test:regalia": "node tools/regalia.mjs",
+    "test:mounts": "node tools/mounts.mjs",
+    "test:swarm": "node tools/swarm.mjs",
+    "test:swarm-perf": "node tools/swarm-perf.mjs",
+    "test:flight": "node tools/field-perf.mjs",
+    "verify": "npm run build && npm test && npm run test:browser && npm run test:roam && npm run test:swarm && npm run test:mounts && npm run test:regalia && npm run test:campaign",
+    "format": "prettier --write \"src/*.ts\" \"tools/*.mjs\" style.css package.json tsconfig.json",
+    "illustrations": "node tools/illustrations.mjs",
+    "reel": "node tools/reel.mjs",
+    "reel:regalia": "node tools/world-reel.mjs --regalia",
+    "reel:mounts": "node tools/world-reel.mjs --mounts",
+    "reel:growth": "node tools/world-reel.mjs --growth",
+    "reel:swarm": "node tools/world-reel.mjs --swarm",
+    "reel:world": "node tools/world-reel.mjs",
+    "reel:skills": "node tools/skills-reel.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.180.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
+    "prettier": "3.6.2",
+    "sharp": "0.35.6",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

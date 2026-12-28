@@ -1,0 +1,88 @@
+<!doctype html>
+<link rel="icon" href="data:,">
+<meta charset="utf-8">
+<link rel="stylesheet" href="../style.css">
+<canvas id="game"></canvas><div hidden><div id="cover"></div><div id="loading"></div><img id="logo"><button id="start-btn"></button></div>
+<script type="module">
+import {startCover} from '../src/cover'
+import {Stage} from '../src/scene'
+import {loadFloors} from '../src/world'
+import {learned,spellIds} from '../src/data'
+import {newSave} from '../src/gear'
+import {Game,idle} from '../src/sim'
+const opt=new URLSearchParams(location.search)
+const {renderer,resize}=startCover()
+await loadFloors()
+const stage=new Stage(renderer,Number(opt.get('id'))||0)
+const data=newSave()
+data.clears.fill(1)
+data.level=23
+data.ending=1
+data.choices[0]=data.choices[3]=data.choices[6]=1
+data.spellbook=learned(data.level).slice(0,5)
+if(opt.has('gear')) {
+  const arg=(key,f)=>opt.has(key)?Number(opt.get(key)):f
+  data.items=data.items.map((_,slot)=>opt.has('part') && slot!==arg('part',0)?null:({
+    uid:data.next++,slot,level:arg('gear',1),set:arg('set',4),quality:arg('grade',2),plus:arg('plus',0),roll:9,affix:0,lock:false
+  }))
+}
+const g=new Game(data,491)
+g.enter(stage.world.id)
+g.mode='fight'
+Object.assign(g.player,{x:0,z:2.5,a:opt.has('face')?Number(opt.get('face')):Math.PI})
+g.chest.open=true
+if(opt.has('boss')){
+  g.boss=true
+  g.spawn(0,{x:0,z:-2},true,false,true)
+}else for(const n of [0,1,2])g.spawn(g.index*3+n,{x:(n-1)*2.6,z:-2},false,false,true)
+stage.zoom=+opt.get('z')||stage.zoom
+const keys=new Set(),input=idle()
+if(opt.has('skill')){
+  const id=Number(opt.get('skill'))
+  if(spellIds.includes(id))g.bind(id,0)
+  for(const e of g.mobs){e.hp=e.max=opt.has('lethal')?1:100000;e.stun=90;if(opt.has('close'))e.z+=2.33}
+  if(opt.has('bearing')){
+    const a=Number(opt.get('bearing')),d=opt.has('close')?2.12:4.4
+    for(const [i,e] of g.mobs.entries()){
+      e.x=g.player.x+d*Math.sin(a+(i-1)*.63)
+      e.z=g.player.z+d*Math.cos(a+(i-1)*.63)
+      e.a=a+Math.PI
+    }
+  }
+  if(opt.has('danger')){
+    const origin={x:0,z:-3.3}
+    const target={x:0,z:2.5}
+    g.mobs[0].cast={pattern:'beam',from:origin,to:target,r:.91,t:1.3,dur:1.7}
+    g.zone('hazard',{x:3,z:2.18},1.74,3,.1,0xf0682f,{element:'lava'})
+  }
+  const jump=()=>{for(let j=0;j<Math.min(358,Number(opt.get('skip'))||0);j++)g.step(1/60,input)}
+  addEventListener('keydown',e=>{if(e.code==='KeyB'){g.cast(id,input);jump()}if(e.code==='KeyA')g.cast(0,input)})
+}
+if(opt.has('field')){
+  g.mode='ready'
+  g.mobs=[]; g.boss=false
+  g.wild.flying=opt.has('sky')
+  const p=g.wild.local({x:Number(opt.get('x')),z:Number(opt.get('y'))})
+  Object.assign(g.player,p)
+  stage.pan.set(p.x,0,p.z)
+  if (opt.has('mount')) g.stable.select(Number(opt.get('mount')))
+}
+let last=performance.now(),count=0,start=last,manual=opt.has('step')
+addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Space')g.cast(6,input);if(+e.key>0&&+e.key<=5)g.cast(data.spellbook[+e.key-1],input);if(e.code==='KeyR')g.cast(data.spellbook[4],input)})
+addEventListener('keyup',e=>keys.delete(e.code))
+addEventListener('pointerdown',e=>{input.aim=stage.aim(e.clientX,e.clientY);g.cast(0,input);input.attack=true})
+addEventListener('pointerup',()=>input.attack=false)
+addEventListener('resize',()=>{resize();stage.resize()})
+addEventListener('wheel',e=>stage.zoom=Math.max(.41,Math.min(1.6,stage.zoom+e.deltaY*.001)))
+function step(dt){
+ input.dx=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));input.dz=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'))
+ g.step(dt,input);for(const v of g.events)stage.effects.add(v)
+ g.events=[];g.notices=[];stage.draw(g,dt,null)
+}
+window.advanceTime=ms=>{for(let j=0;j<Math.round(ms/1000*60);j++)step(1/60)}
+window.render_game_to_text=()=>JSON.stringify({fps:Math.round(count*1000/(performance.now()-start)),draws:renderer.info.render.calls,tris:renderer.info.render.triangles,models:stage.actors.size,effects:[stage.effects.base.g.drawRange.count,stage.effects.light.g.drawRange.count,stage.effects.danger.g.drawRange.count],...g.state()})
+window.cast=id=>{if(spellIds.includes(id))g.bind(id,0);return g.cast(id,input)}
+function tick(now){count++;if(!manual)step(Math.min((now-last)*.001,.05));last=now;requestAnimationFrame(tick)}
+step(.0001)
+requestAnimationFrame(tick)
+</script>
