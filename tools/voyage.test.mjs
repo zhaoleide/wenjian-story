@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Game, idle, markersByDomain, gateOpen, journal, dungeonGate, nearbyNests } from './logic.mjs'
+import {
+  Game,
+  newSave,
+  saveDestination,
+  idle,
+  markersByDomain,
+  gateOpen,
+  journal,
+  dungeonGate,
+  nearbyNests,
+} from './logic.mjs'
 import { advanced, equipped, pause, snapshot } from './pilgrim.mjs'
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -127,4 +137,25 @@ test('续篇引路 · 三域续灯后按实际等级引导练级，达标后再�
     assert(g.voyage.travel(next))
     snapshot(g)
   }
+})
+
+test('山门、切卷和暂停按实际落脚点展示异界，未飞升角色仍沿用章节名', () => {
+  assert.equal(saveDestination(newSave()), undefined)
+  const s = advanced()
+  s.sky.realm = 3
+  assert.equal(saveDestination(s), '仙界 · 太虚仙宫')
+  s.sky.stops[2] = [0, 133, true]
+  assert.equal(saveDestination(s), '仙界 · 万剑天域')
+  const g = new Game(s, 34)
+  assert(g.voyage.enter(13, 0))
+  assert.equal(saveDestination(snapshot(g)), '九霄雷狱 1/3')
+  g.voyage.exit()
+  assert.equal(saveDestination(snapshot(g)), '仙界 · 风雷天海')
+  assert(g.voyage.travel(0))
+  assert.equal(saveDestination(snapshot(g)), undefined)
+  assert(g.voyage.enter(2, 0))
+  assert.equal(saveDestination(snapshot(g)), '沉雷地宫 1/3')
+  const won = snapshot(g)
+  won.sky.run.room = 3
+  assert.equal(saveDestination(won), '沉雷地宫 已通关')
 })

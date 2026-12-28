@@ -44,7 +44,7 @@ export const {
   Game,
   realms,domains,difficulty,shapeAt,towerRule,earthSite,earthEvents,dungeonGate,rating,challengeLevel,zoneId,realmOf,
   trials,creatures,earthly,celestial,sovereign,worldPoints,markersByDomain,placesAbove,nearbyNests,otherHeight,nestById,
-  transcribe,relics,sealOf,originOf,attune,redeem,progressXp,journal,gateOpen,canChallenge,newJourney,validJourney,canRead,
+  transcribe,relics,sealOf,originOf,attune,redeem,progressXp,journal,gateOpen,canChallenge,newJourney,validJourney,canRead,saveDestination,
   radiusAt,posts,endingChoice,chapterTitle,
   stages,
   stageOf,

@@ -1,3 +1,4 @@
+import { saveDestination } from './pilgrimage'
 import { RealmUI, inscription } from './realmUI'
 import { $, fmt } from './common'
 import { button, icon, tile } from './icons'
@@ -180,7 +181,7 @@ export class Panels {
         this.show(
           '本次进度尚未保存',
           `
-        <p class="story">卷${volumes[this.router.slot()]} · ${books[g.snapshot().stage].title} · ${s.level} 级</p>
+        <p class="story">卷${volumes[this.router.slot()]} · ${saveDestination(g.snapshot()) ?? books[g.snapshot().stage].title} · ${s.level} 级</p>
         <p class="explain">进度仅留在当前页面。切换到卷${target}会丢失未保存的进度，请先导出备份。</p>
         <div class="action-list">${btn('export', '导出存档', true)}${btn('cancel', '取消')}${btn('drop-progress', '放弃本次进度并切换')}</div>`
         )
@@ -193,7 +194,7 @@ export class Panels {
             ? '无法读取'
             : !active
               ? '新的旅程'
-              : books[ch].title + ' · ' + rank(v.level) + ' ' + v.level + ' 级'
+              : (saveDestination(v) ?? books[ch].title) + ' · ' + rank(v.level) + ' ' + v.level + ' 级'
           const hint = locked
             ? '此存档不会被覆盖'
             : !active
@@ -221,14 +222,14 @@ export class Panels {
       this.show(
         '稍歇片刻 · 卷' + volumes[this.router.slot()],
         `
-        <p class="story">${books[g.index].title}　·　${rank(s.level)} ${s.level} 级　·　斩妖 ${s.kills}</p>
+        <p class="story">${saveDestination(g.snapshot()) ?? books[g.index].title}　·　${rank(s.level)} ${s.level} 级　·　斩妖 ${s.kills}</p>
         <div class="action-list">${btn('close', '继续旅程', true)}${btn('help', '操作指南')}${btn('realm', '五界图 · 副本')}${btn('home', warning ? '返回山门' : '存档并返回山门')}</div>
         <div class="actions backups">${btn('export', '导出存档')}${btn('import', '导入存档')}</div>
         <p class="explain">${warning ? '自动存档不可用。' + warning : '角色、装备、灯愿与任务自动保存。未完成的战斗或对话从这一小段开头继续。'}</p>
         ${
           data
             ? `<div class="ask"><section><h3>读入这份存档？</h3>
-          <p>${rank(data.level)} ${data.level} 级　·　第 ${data.cycle + 1} 重天　·　${regions[data.stage].name}</p>
+          <p>${rank(data.level)} ${data.level} 级　·　第 ${data.cycle + 1} 重天　·　${saveDestination(data) ?? regions[data.stage].name}</p>
           <p>装备 ${data.stash.length + data.items.filter(Boolean).length} 件　·　灵石 ${data.stones}</p>
           <p class="explain">${warning ? '仅替换本次游戏进度。自动存档仍不可用。' : '将替换当前角色进度和本地存档。若要保留，请先取消并导出当前存档。'}</p>
           <div class="actions">${btn('cancel', '取消')}${btn('agree', '确认读入', true)}</div>
@@ -246,7 +247,8 @@ export class Panels {
         ['E / 回车', '靠近后互动、继续对话。按 1–3 选择回应'],
         ['C', '坐骑谱 · 拖动旋转，按 1–5 预览，回车骑乘。战斗时下骑，保留出战天赋'],
         ['X / Z', '上骑或下骑 / 换下一只坐骑。空中也能换乘'],
-        ['Shift', '骑乘升空、御剑或落地。空中不惊动妖兽，出招时落地'],
+        ['Shift', '骑乘升空、御剑或落地。仙界可在空中作战，其余地界出招时落地'],
+        ['Y', '五界图 · 查地图、挑战副本、传承神通。完成人间八章后可拆信飞升'],
         ['G', '九域舆图 · 设路标自己走，或御剑前往。点亮驿镇和石碑后可传送'],
         ['V / L', '开启或停止引路 / 行记、灯愿与风雷试炼'],
         ['B K M', '行囊换装 / 修炼功法 / 山海图'],
@@ -259,7 +261,7 @@ export class Panels {
         '操作指南',
         `
         <div class="guide">${keys.map(([key, desc]) => `<div><kbd>${key}</kbd><span>${desc}</span></div>`).join('')}</div>
-        <p class="explain">在大地图选「推荐历练」，先清门外妖群，战后打开行囊换装。再攻妖寨夺地品装备，挑战妖王夺天品。怪群、妖寨、妖王分别在 36、75、150 秒后重聚。</p><p class="explain">八只以上群妖近身，1、2 级可按 2 或点「借雷破围」削弱群妖，长按普攻收尾。3 级领悟完整的紫霄神雷，可在功法中修炼。打不过可拉远脱战。</p>
+        <p class="explain">在人间大地图选「推荐历练」，先清门外妖群，战后打开行囊换装。再攻妖寨夺地品装备，挑战妖王夺天品。怪群、妖寨、妖王分别在 36、75、150 秒后重聚。</p><p class="explain">八只以上群妖近身，1、2 级可按 2 或点「借雷破围」削弱群妖，长按普攻收尾。3 级领悟完整的紫霄神雷，可在功法中修炼。打不过可拉远脱战。</p>
         <div class="actions">${btn('close', '知道了', true)}</div>`
       )
     }
@@ -300,7 +302,7 @@ export class Panels {
         (g.box.bestGain() > 0
           ? '行囊有更强的装备。'
           : danger.rating > g.stat.power || danger.level > s.level
-            ? '先在大地图选「推荐历练」。'
+            ? '先在人间大地图选「推荐历练」。'
             : '闪出红圈，气血低时服丹。')
       : ''
     const label = story

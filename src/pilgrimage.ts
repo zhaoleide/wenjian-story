@@ -1,5 +1,5 @@
 import type { HeroSave } from './gear'
-import {domains, heightLimit, realmOf, trials, widthLimit, zoneId} from './realms'
+import {domains, domainAt, realms, heightLimit, realmOf, trials, widthLimit, zoneId} from './realms'
 import { relics, originOf } from './treasures'
 import { lands } from './land'
 import {routeFor} from './passages'
@@ -37,6 +37,21 @@ export function newJourney():Pilgrimage {
 }
 export const journal=(s:HeroSave) => (s.sky??=newJourney())
 export const clearedRealm=(sky:Pilgrimage|undefined,r:number)=>!!sky&&[0,1,2].every(i=>sky.chapters[zoneId(r,i)]===5)
+// Use the persisted position, including the return point of a remote save
+// selected on the title screen. Older v5 saves have no journey extension.
+export function saveDestination(s: HeroSave) {
+  const a = s.sky
+  if (a?.run) {
+    const { id, room } = a.run
+    const d = trials[id]
+    return d.name + ' ' + (room === d.rooms.length ? '已通关' : (room + 1) + '/' + d.rooms.length)
+  }
+  if (!a?.realm) return
+  const stop = a.stops[a.realm - 1]
+  const column = stop ? domainAt({ x: stop[0], z: stop[1] }) : 0
+  return realms[a.realm].name + ' · ' + domains[zoneId(a.realm, column)].name
+}
+
 export function gateOpen(s:HeroSave,r:number){
   if(r===0)return true
   if(!s.ending)return false

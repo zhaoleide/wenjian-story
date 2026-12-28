@@ -1,3 +1,4 @@
+import { saveDestination } from './pilgrimage'
 import { placesAbove } from './otherworld'
 import { startCover } from './cover'
 import { $, clamp, dist, reduced, type Pos } from './common'
@@ -109,7 +110,7 @@ async function boot() {
       : store.locked
         ? '存档保护中'
         : store.active
-          ? books[s.stage].title + '　' + rank(s.level) + ' ' + s.level + ' 级'
+          ? (saveDestination(s) ?? books[s.stage].title) + '　' + rank(s.level) + ' ' + s.level + ' 级'
           : '空白存档'
     $('resume-info').innerHTML =
       '<span>卷' + volumes[store.slot] + ' · ' + next + '</span><b>切换存档</b>' + icon('right', 14)
