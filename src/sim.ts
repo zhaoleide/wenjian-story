@@ -1599,6 +1599,7 @@ export class Game {
     }
     if (this.mode === 'ready') {
       const fought = this.wild.combat
+      this.voyage.assist()
       if(this.voyage.active){
         this.voyage.step(dt)
         if(fought&&!this.wild.combat)this.releaseAttack=input.attack
@@ -1618,7 +1619,7 @@ export class Game {
       mode: this.mode,
       story: this.journey.state(),
       world: this.voyage.active?this.voyage.state():this.wild.state(),
-      voyage:this.save.sky?{realm:this.voyage.realm,wins:s.sky!.wins,tokens:s.sky!.tokens,archive:s.sky!.archive,chapters:s.sky!.chapters,ending:s.sky!.ending}:undefined,
+      voyage:this.save.sky?{realm:this.voyage.realm,pet:this.voyage.companion,petCast:this.voyage.petCast,wins:s.sky!.wins,tokens:s.sky!.tokens,archive:s.sky!.archive,chapters:s.sky!.chapters,ending:s.sky!.ending}:undefined,
       mount: this.stable.state(),
       sites: this.journey.route.sites,
       coords:

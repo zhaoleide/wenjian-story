@@ -30,6 +30,7 @@ export class Voyage{
   private combo=0
   private age=0
   private lastSave=0
+  petCast?:Pos & {pet:number;at:number}
   private petTime=0
   private drain=0
   private loaded=-1
@@ -127,6 +128,7 @@ export class Voyage{
     this.hunt.reset()
     this.wait=this.finished=false
     this.boost=this.wind=this.rage=this.combo=0
+    this.petCast=undefined
     this.safeUntil=g.time+3.1
     this.treasury=0
     this.loaded=-1
@@ -548,6 +550,41 @@ export class Voyage{
       if(this.realm===2)this.feast(e)
     }else if(e.away?.patrol&&e.away.slot>=0)this.hunt.slay(e)
   }
+  // Companions accompany open-world expeditions, including events. The
+  // original campaign, drills and independent dungeons use their own teams.
+  get companion(){
+    return this.g.mode==='ready'&&!this.run?(this.sky?.pet??-1):-1
+  }
+  assist(){
+    const g=this.g,p=g.player,pet=this.companion
+    if(this.petCast&&(this.petCast.pet!==pet||g.time-this.petCast.at>.7))this.petCast=undefined
+    if(pet<0||!g.wild.combat||g.wild.shelter||p.life<=0||this.petTime>g.time)return
+    let aim:Pos=p
+    if(pet===0){
+      if(p.life>=g.stat.life)return
+      p.life=Math.min(g.stat.life,p.life+Math.ceil(g.stat.life*.076))
+      g.fx('heal',p,0x73ffad,1.2)
+    }else{
+      // Avoid drawing unengaged patrols into a fight by targeting them or
+      // clipping them with the area attack. Use a fixed point even on a kill.
+      const hostile=(e:Enemy)=>e.hp>0&&(e.away?.active||e.wild?.state==='chase')
+      let nearest:Enemy|undefined,range=12
+      for(const e of g.mobs)if(hostile(e)&&dist(e,p)<=range){
+        nearest=e
+        range=dist(e,p)
+      }
+      if(!nearest)return
+      aim=copy(nearest)
+      const ice=pet===1,hue=ice?0x6ecbff:0xdd83ff
+      g.fx(ice?'ice':'burst',aim,hue,3.33)
+      for(const e of g.mobs)if(hostile(e)&&dist(e,aim)<=3.33+e.r){
+        if(ice&&!e.pillar)g.freeze(e,1.3)
+        g.hurt(e,ice?1.3:3.7,hue,1,aim,{echo:true})
+      }
+    }
+    this.petTime=g.time+5.4
+    this.petCast={pet,at:g.time,...copy(aim)}
+  }
   step(dt:number){
     const g=this.g,w=g.wild,p=g.player
     if(w.surge&&g.time-w.surge.started>2.4)w.surge=undefined
@@ -576,16 +613,7 @@ export class Voyage{
       if(this.treasury&&dist(p,markersByDomain[this.zone][8])>15)this.treasury=0
       if(g.time-this.lastSave>=2.5){g.dirty=true;this.lastSave=g.time}
     }
-    if(!this.run&&w.combat&&this.petTime<=g.time&&(this.sky?.pet??-1)>=0){
-      this.petTime=g.time+5.4
-      const pet=this.sky!.pet,t=g.target(null,12)
-      if(pet===0){p.life=Math.min(g.stat.life,p.life+Math.ceil(g.stat.life*.076));g.fx('heal',p,0x73ffad,1.2)}
-      else if(t){
-        g.fx(pet===1?'ice':'burst',t,pet===1?0x6ecbff:0xdd83ff,3.33)
-        g.area(t,3.33,pet===1?1.3:3.7,0xaaafff,1,e=>{if(pet===1)g.freeze(e,1.3)},{echo:true})
-      }
-    }
-    if(this.realm===1&&this.zone===2&&Math.floor(g.time/17)%2===1&&g.time>=this.drain){
+    if(!this.run&&this.realm===1&&this.zone===2&&Math.floor(g.time/17)%2===1&&g.time>=this.drain){
       this.drain=g.time+.65
       p.mp=Math.min(g.stat.mp,p.mp+7)
       g.fx('pulse',p,0xe392ff,1.72)

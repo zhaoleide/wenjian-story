@@ -189,7 +189,7 @@ export class RealmUI{
     return `<div class="cultivation"><div><h3>归灯行卷</h3>${goals}
     <p>${a?.ending?'五界结局 · '+destinies[a.ending-1]:'完成人间八章，从五界图进入灵界续写来信。'}</p>
     ${v.realm&&v.target?row('rtrack','前往 · '+v.target.label,'primary',!v.canLeave):''}</div>
-    <div><h3>灵兽随行</h3><p>灵界每域续灯后结契一只灵兽，可在大世界中协战。</p>
+    <div><h3>灵兽随行</h3><p>灵界每域续灯后结契一只灵兽。仅在五界野外与奇遇中协战，间隔 5.4 秒，独立副本中休息。</p>
     <div class="realm-line">${petNames.map((n,i)=>row('rpet-'+i,`${n}<small>${['治疗','冰封','爆发'][i]}</small>`,selected(a?.pet===i),a?.chapters[i]!==5||g.inCombat)).join('')}${row('rrest','收回','minor',(a?.pet??-1)<0||g.inCombat)}</div>
     <h3>仙术</h3><p>${clearedRealm(a,3)?'已悟九霄天罚 · 紫霄神雷追击落雷，九天雷劫随敌群移动。':'续通仙界三域后，紫霄神雷与九天雷劫自动进阶。'}</p>
     <h3>神格碎片　${a?.shards??0}</h3><p>挑战神界主阵、妖王与副本，3 枚可升一重。</p>

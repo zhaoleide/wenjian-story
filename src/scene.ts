@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Beast } from './beasts'
 import { Summons } from './spirits'
+import { Companions } from './companions'
 import { Effects } from './effects'
 import { Model, gold } from './geometry'
 import type { Game } from './sim'
@@ -16,6 +17,7 @@ export class Stage {
   scene = new T.Scene()
   effects = new Effects(this.scene)
   spirits = new Summons(this.scene)
+  companions = new Companions(this.scene)
   actors = new Map<number, Beast>()
   chest = new T.Group()
   clock = 0
@@ -254,6 +256,7 @@ export class Stage {
     }
     if (!speaker) fx.impact.frame(this.lens)
     this.spirits.pose(g, floor)
+    this.companions.pose(g, floor, this.clock, dt, this.altitude, fx.light)
     this.regalia.draw(
       this.hero,
       fx.light,

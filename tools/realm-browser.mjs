@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { parseProgress } from './logic.mjs'
+import { parseProgress, markersByDomain } from './logic.mjs'
 import { advanced, equipped } from './pilgrim.mjs'
 
 const url = pathToFileURL('dist/问剑山海-归灯.html').href
@@ -111,6 +111,50 @@ try {
       realm === 4
     )
   }
+  const pets = advanced()
+  pets.sky.realm = 1
+  await run('pets', pets, async ({ page, key, click, step, raw, start, shot }) => {
+    await page.mouse.wheel(0, -790)
+    for (const pet of [0, 1, 2, -1]) {
+      await key('y')
+      await click('rb-4')
+      await click(pet < 0 ? 'rrest' : 'rpet-' + pet)
+      await key('Escape')
+      assert.equal((await step(100)).voyage.pet, pet)
+      if (pet === 0) {
+        assert((await step(100)).mount.riding)
+        await key('x')
+        assert(!(await step(100)).mount.riding)
+      } else if (pet === 1) {
+        await key('Shift')
+        assert((await step(1300)).world.flying)
+      } else if (pet === 2) {
+        await key('z')
+        assert((await step(100)).mount.riding)
+        await key('Escape')
+        await click('home')
+        assert.equal((await raw()).sky.pet, 2)
+        await page.reload()
+        const saved = await start()
+        assert.equal(saved.voyage.pet, 2)
+        assert(saved.world.flying && saved.mount.riding)
+      }
+      await step(480)
+      await shot('pet-' + pet)
+    }
+  })
+  const den = advanced()
+  den.sky.realm = 1
+  den.sky.pet = 1
+  const point = markersByDomain[0][9]
+  den.sky.stops[0] = [point.x, point.z, false]
+  await run('pack', den, async ({ step, shot }) => {
+    await step(2900)
+    await shot('den')
+    const s = await step(350)
+    assert(s.world.combat && s.voyage.petCast.pet === 1)
+    await shot('ice')
+  })
   await run('camp', equipped(26), async ({ click, key, step, state, shot }) => {
     for (const button of ['realm', 'rr-1', 'travelrealm-1']) await click(button)
     const letter = await state()
