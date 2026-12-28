@@ -1,3 +1,4 @@
+import { crossRealm, denStorm, watchGL } from './realm-flight.mjs'
 import assert from 'node:assert/strict'
 import { trial } from './balance.mjs'
 import { expedition } from './realm-route.mjs'
@@ -52,6 +53,7 @@ async function run(name, data, fn, touch = false) {
   try {
     // Fix the simulation seed without altering the game clock or its input loop.
     if (name === 'natural' || name.startsWith('route-')) await page.clock.setFixedTime(new Date(1800000000523))
+    if (name.startsWith('flight-') || name === 'swarm-storm') await watchGL(page)
     const seed = await page.addInitScript(
       ([k, s]) => {
         if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(s))
@@ -172,6 +174,47 @@ try {
       })
     }
   }
+  for (const realm of [1, 2, 3, 4]) {
+    const flyer = advanced()
+    const point = markersByDomain[(realm - 1) * 3][4]
+    flyer.sky.realm = realm
+    flyer.sky.stops[realm - 1] = [point.x, point.z, true]
+    await run(
+      'flight-' + realm,
+      flyer,
+      async api => {
+        report['flight' + realm] = await crossRealm(api, realm)
+      },
+      realm === 1
+    )
+  }
+  const book = advanced()
+  book.sky.realm = 3
+  book.sky.stops[2] = [0, 1, false]
+  await run('save-info', book, async ({ page, key, click, step, shot, start }) => {
+    const inPanel = async text => assert.match(await page.locator('#screen').innerText(), text)
+    await key('h')
+    await inPanel(/五界图/)
+    await inPanel(/仙界/)
+    await key('Escape')
+    await key('Escape')
+    await inPanel(/仙界 · 万剑天域/)
+    await click('home')
+    assert.match(await page.locator('#resume-info').innerText(), /万剑天域/)
+    await click('volumes')
+    await inPanel(/万剑天域/)
+    await shot('realm-saves')
+    await click('volume-0')
+    await start()
+    await key('y')
+    for (const k of ['rb-2', 'rf-13', 'renter-13']) await click(k)
+    assert.equal((await step(100)).world.dungeon.id, 13)
+    await key('Escape')
+    await inPanel(/九霄雷狱 1\/3/)
+    await click('home')
+    assert.match(await page.locator('#resume-info').innerText(), /九霄雷狱 1\/3/)
+    assert.equal((await start()).world.dungeon.id, 13)
+  })
   const next = advanced()
   next.sky.realm = 1
   next.sky.stops[0] = [-321, 12, false]
@@ -264,6 +307,50 @@ try {
       await shot('pet-' + pet)
     }
   })
+  if (!process.env.SCENARIOS || process.env.SCENARIOS.split(',').includes('relic-touch')) {
+    const clear = setup(2, 533, 2, 99, 10, 4)
+    play(clear, 1200)
+    assert(clear.voyage.finished && clear.voyage.exit())
+    const save = snapshot(clear)
+    const original = save.items[0]
+    assert.equal(save.sky.archive[2], 3)
+    await run(
+      'relic-touch',
+      save,
+      async ({ page, click, raw, shot, start, step, state }) => {
+        const tap = async (...actions) => {
+          for (const k of actions) await click(k)
+        }
+        await tap('realm', 'rb-3')
+        assert.equal(
+          await page.locator('.r-prizes.archive').evaluate(el => el.scrollWidth <= el.clientWidth + 1),
+          true
+        )
+        await shot('relic-list')
+        await click('rcopy-2')
+        assert.equal((await state()).realms.confirm, '2')
+        await shot('relic-confirm')
+        await tap('rbno', 'close')
+        await step(250)
+        assert.deepEqual((await raw()).items[0], original)
+        await tap('realm', 'rb-3', 'rcopy-2', 'rbyes', 'close')
+        await step(250)
+        assert.deepEqual((await raw()).items[0], { ...original, rune: 2 })
+        await page.reload()
+        await start()
+        await tap('realm', 'rb-3')
+        assert(await page.locator('[data-do="rcopy-2"]').isDisabled())
+        await shot('relic-inscribed')
+        await tap('rremove', 'rbyes', 'close')
+        await step(250)
+        const reset = await raw()
+        assert.deepEqual(reset.items[0], original)
+        assert.deepEqual(reset.sky.archive, save.sky.archive)
+        assert.deepEqual(reset.sky.tokens, save.sky.tokens)
+      },
+      true
+    )
+  }
   const den = advanced()
   den.sky.realm = 1
   den.sky.pet = 1
@@ -275,6 +362,11 @@ try {
     const s = await step(350)
     assert(s.world.combat && s.voyage.petCast.pet === 1)
     await shot('ice')
+  })
+  const storm = structuredClone(den)
+  storm.sky.pet = -1
+  await run('swarm-storm', storm, async api => {
+    report.storm = await denStorm(api)
   })
   await run('camp', equipped(26), async ({ click, key, step, state, shot }) => {
     for (const button of ['realm', 'rr-1', 'travelrealm-1']) await click(button)
