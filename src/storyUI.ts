@@ -162,7 +162,7 @@ export class StoryUI {
       if (dist(m, p) > 16 || m.prop === 'none') continue
       const pt = stage.project(
         m,
-        m.prop === 'beast' ? 3.08 : m.prop === 'person' ? 2.57 : m.prop === 'gate' ? 3.02 : 2.32
+        m.high ? (g.voyage.airborne ? 2.66 : 6.59) : m.prop === 'beast' ? 3.08 : m.prop === 'person' ? 2.57 : m.prop === 'gate' ? 3.02 : 2.32
       )
       if (pt.x < 20 || pt.x > innerWidth - 20 || pt.y < 20 || pt.y > innerHeight - 18) continue
       visible.add(m.id)

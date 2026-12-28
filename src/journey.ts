@@ -28,6 +28,7 @@ export interface Marker extends Pos {
   action: string
   prop: Prop
   face?: number
+  treasure?: boolean
   high?: boolean
   atlas?: boolean
   priority: 'main' | 'wish' | 'echo' | 'bell' | 'trial' | 'wild'

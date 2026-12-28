@@ -1,3 +1,4 @@
+import {landmarkFx} from './landmarkFx'
 import {angle, clamp, dist, reduced, TAU} from './common'
 import type {Game} from './sim'
 import {polar,vec,type Brush} from './paint'
@@ -106,6 +107,7 @@ export function realmFx(g:Game,f:Brush,base:Brush,t:number){
       }
     }
   }
+  if(v.realm&&!r&&!b)landmarkFx(g,f,t)
   if(!b)return
   if(!r){
     f.band(b.center,14,.12,c,.78,0,TAU,.112)

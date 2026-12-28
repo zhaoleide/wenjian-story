@@ -1,7 +1,7 @@
 import {clamp,dist,fmt,type Pos} from './common'
 import {gateOpen,canChallenge,canRead,journal,type Pilgrimage} from './pilgrimage'
 import {challengeLevel,domains,domainAt,dungeonGate,earthEvents,earthSite,heightLimit,realmOf,realms,trials,widthLimit,zoneId,type Arena} from './realms'
-import {currentAt,markersByDomain,placesAbove,worldPoints,type Point} from './otherworld'
+import {currentAt,spiritTide,markersByDomain,placesAbove,worldPoints,type Point} from './otherworld'
 import {Encounter,type Mission} from './encounter'
 import {CelestialHunt} from './celestialHunt'
 import { keepInside,posts,radiusAt } from './arena'
@@ -330,6 +330,7 @@ export class Voyage{
       if(this.sky!.marks[m.id]&&['cache','canopy'].includes(m.kind))continue
       const act={camp:'打开五界图',shrine:'点亮灵碑',cache:'开启宝匣',canopy:'御剑取宝',ward:'入阵',memory:'阅读旧事',lord:'挑战妖王',rift:this.realm===2?'开启百魔潮':'开启试道',den:''}[m.kind]
       const marker=make(m,id,m.name,act,m.kind==='memory'?'tablet':m.kind==='lord'||m.kind==='rift'?'gate':'lamp',m.kind==='cache'||m.kind==='canopy'?'wish':'echo')
+      if(m.kind==='canopy'||m.kind==='cache')marker.treasure=true
       if(m.kind==='canopy')marker.high=true
       if(m.kind==='camp')marker.atlas=true
       all.push(marker)
@@ -613,7 +614,7 @@ export class Voyage{
       if(this.treasury&&dist(p,markersByDomain[this.zone][8])>15)this.treasury=0
       if(g.time-this.lastSave>=2.5){g.dirty=true;this.lastSave=g.time}
     }
-    if(!this.run&&this.realm===1&&this.zone===2&&Math.floor(g.time/17)%2===1&&g.time>=this.drain){
+    if(!this.run&&this.realm===1&&this.zone===2&&spiritTide(g.time)&&g.time>=this.drain){
       this.drain=g.time+.65
       p.mp=Math.min(g.stat.mp,p.mp+7)
       g.fx('pulse',p,0xe392ff,1.72)

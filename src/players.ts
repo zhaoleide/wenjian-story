@@ -404,7 +404,7 @@ export class Players {
       markers.push({ ...j.encounter.center, id: 'flame', prop: 'lamp', label: '', priority: 'main', action: '' })
     const visible = new Set<string>()
     for (const pt of markers) {
-      if (dist(pt, g.player) > 29 || pt.prop === 'none') continue
+      if (dist(pt, g.player) > 29 || pt.prop === 'none' || pt.treasure) continue
       const id = pt.id + '-' + pt.face + '-' + pt.prop
       visible.add(id)
       let a = this.cast.get(id)
@@ -421,7 +421,7 @@ export class Players {
       if (pt.id === 'guide' || pt.id === 'escort') {
         a.root.rotation.y = pt.id === 'guide' ? angle(g.player, next) : angle(pt, j.target)
         a.root.scale.setScalar(pt.id === 'guide' ? 0.69 : 1)
-        a.root.position.y = pt.id === 'guide' ? 0.37 : 0.02
+        a.root.position.y += pt.id === 'guide' ? (g.wild.flying && !g.voyage.airborne ? 4.75 : 0.37) : 0.02
         a.root.rotation.x = Math.sin(t * 6.5) * 0.08
         a.shine.scale.y = 1 + Math.sin(t * 7) * 0.024
       }

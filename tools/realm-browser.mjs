@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { parseProgress, markersByDomain } from './logic.mjs'
+import { parseProgress, markersByDomain, domains } from './logic.mjs'
 import { advanced, equipped } from './pilgrim.mjs'
 
 const url = pathToFileURL('dist/问剑山海-归灯.html').href
@@ -110,6 +110,24 @@ try {
       },
       realm === 4
     )
+  }
+  for (let zone = 0; zone < 3; zone++) {
+    const realm = 1 + Math.floor(zone / 3)
+    const arrival = advanced(equipped(Math.max(73, domains[zone].start), 2, 3))
+    arrival.sky.realm = realm
+    arrival.sky.pet = zone % 3
+    const camp = markersByDomain[zone][0]
+    arrival.sky.stops[realm - 1] = [camp.x - 2, camp.z + 1.64, false]
+    await run('vista-' + zone, arrival, async ({ step, shot, click, key }) => {
+      await key('x')
+      const still = await step(5000)
+      assert.equal(still.world.zone, zone)
+      assert(still.world.shelter)
+      await shot('vista-' + zone)
+      await click('realm')
+      await click('rb-1')
+      await shot('region-' + zone)
+    })
   }
   const pets = advanced()
   pets.sky.realm = 1

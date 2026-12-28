@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Game } from './sim'
 import { flareOf } from './realms'
 import { clearGeometry,vault } from './realmArt'
+import { RealmScenery } from './realmScenery'
 import { RealmGround } from './realmGround'
 import { otherHeight } from './otherworld'
 import { clamp } from './common'
@@ -11,6 +12,7 @@ export class RealmScene{
   readonly root=new T.Group()
   readonly fog=new T.Fog(0x294e76,23,49)
   readonly terrain=new T.Group()
+  private readonly scenery=new RealmScenery()
   private readonly ground = new RealmGround()
   private key=''
   private sun=new T.DirectionalLight(0xffefdf,2.1)
@@ -30,7 +32,7 @@ export class RealmScene{
     s.shadow.normalBias=.022
     s.shadow.camera.updateProjectionMatrix()
     this.bounce.position.set(2,6,9)
-    this.root.add(this.terrain,s,s.target,this.sky,this.bounce,this.source,this.rim)
+    this.root.add(this.terrain,this.scenery.root,s,s.target,this.sky,this.bounce,this.source,this.rim)
   }
   floor=zero as (x:number,z:number)=>number
   private surface=zero as (x:number,z:number)=>number
@@ -43,13 +45,17 @@ export class RealmScene{
     this.root.visible=v.external
     if(reset){
       this.ground.clear()
+      this.scenery.clear()
       clearGeometry(this.terrain)
       this.key=key
       if(r)vault(this.terrain,v.physical,r.id,v.roomKey,v.zone,v.realm,v.roomKey+1===v.d!.rooms.length,v.legKey)
     }
     if(!v.external)return
     const tone=flareOf(v.realm,v.zone,r?.id??0)
-    if (!r) this.ground.update(this.terrain, p, v.realm)
+    if(!r){
+      this.ground.update(this.terrain,p,v.realm)
+      this.scenery.update(g)
+    }
     this.surface=r?zero:otherHeight
     this.lift=v.airborne?3.93:0
     this.floor=this.lift?this.high:this.surface

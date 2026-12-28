@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Pos } from './common'
+import { lakeBed } from './spiritViews'
 import { otherHeight } from './otherworld'
 import { domainAt, zoneId } from './realms'
 import { fieldTile, surfaces } from './realmSurfaces'
@@ -61,7 +62,12 @@ function patch(cx: number, cz: number, realm: number) {
   const x0 = cx - size / 2,
     z0 = cz - size / 2
   for (let j = -1; j <= segments + 1; j++)
-    for (let i = -1; i <= segments + 1; i++) h[(j + 1) * stride + i + 1] = otherHeight(x0 + i * pitch, z0 + j * pitch)
+    for (let i = -1; i <= segments + 1; i++) {
+      const x = x0 + i * pitch,
+        z = z0 + j * pitch
+      h[(j + 1) * stride + i + 1] =
+        otherHeight(x, z) + (realm === 1 && Math.abs(x) < 11 && Math.abs(z) < 12 ? lakeBed(x, z) : 0)
+    }
   for (let j = 0; j <= segments; j++)
     for (let i = 0; i <= segments; i++) {
       const k = j * (segments + 1) + i,
