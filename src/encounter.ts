@@ -1,7 +1,7 @@
 import { along, angle, dist, TAU, type Pos } from './common'
 import { creatures, sovereign } from './bestiary'
 import { domains, earthEvents, realmOf, towerRule, trials, type TrialRule } from './realms'
-import { type Role, spawnFoe } from './foe'
+import { type Role, devour, spawnFoe } from './foe'
 import { mobs, type Species } from './data'
 import type { Game, Enemy, Tell, Strike, Zone } from './sim'
 import { lands } from './land'
@@ -163,6 +163,7 @@ export class Encounter {
     this.wave=1
     g.player.invul=1.43
     g.notice(this.tag,'banner')
+    if(this.d?.rule==='tower'&&this.task==='advance'&&!this.bossRoom)g.notice(this.stop!.hint)
     g.notice('gate','sound')
     if(this.sea)g.wild.flying=true
     if(this.task==='guard')this.spot('ferry',along(c,0,6.3),3.66,19)
@@ -217,7 +218,7 @@ export class Encounter {
       if(w===1||w===3)this.device('rod',this.run?2:1)
     }
     if(k==='root'&&!this.home&&w%2===1)this.device('vine',2)
-    if((k==='king'||k==='swords')&&!this.home&&w===1)this.device('ward',3,k==='king'?['魔锁 · 斗','魔锁 · 兵','魔锁 · 临']:['风阵眼','雷阵眼','剑阵眼'])
+    if((k==='king'||k==='swords')&&!this.home&&this.m.kind!=='tide'&&w===1)this.device('ward',3,k==='king'?['魔锁 · 斗','魔锁 · 兵','魔锁 · 临']:['风阵眼','雷阵眼','剑阵眼'])
     if(k==='wyrm'&&!this.home&&w===1)this.device('statue',3,['逆鳞龙卵','逆鳞龙卵','逆鳞龙卵'])
     if((k==='mirror'||k==='fox')&&!this.objects.some(o=>o.kind==='lamp')){
       const e=this.g.mobs.find(a=>a.away?.role==='captain'&&a.hp>0)
@@ -285,20 +286,7 @@ export class Encounter {
     if(role==='captain'||role==='king'){
       for(const f of g.mobs)if(f.away?.role==='decoy')f.hp=0
     }
-    if(this.rule==='bone'&&role!=='feeder'&&role!=='king'){
-      const feeder=g.mobs.find(t=>t.hp>0&&(t.away?.role==='feeder'||t.boss)&&dist(t,e)<7 && t.away!.ate<5)
-      if(feeder){
-        const a=feeder.away!
-        a.ate++
-        a.power*=1.14
-        feeder.hp=Math.min(feeder.max,feeder.hp+Math.floor(feeder.max*.043))
-        g.fx('bolt',e,0x73f7ad,.54,{to:copy(feeder)})
-        if(a.ate===3){
-          feeder.phase=true
-          g.notice('吞尸三具 · 狂化','pickup')
-        }
-      }
-    }
+    if(this.rule==='bone')devour(g,e)
     if(role==='king')this.won=true
   }
   private turn(b:Enemy){

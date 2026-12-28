@@ -75,6 +75,7 @@ export function nearbyNests(realm:number,p:Pos,r:number){
   return list
 }
 export const nestById=(id:number)=>nests.get(id)
+export const magmaZ = (x: number) => -3.4 + Math.sin(x * 0.52) * 0.69
 export const spiritTide=(time:number)=>Math.floor(time/17)%2===1
 export const weatherAt=(t:number,i:number)=>Math.floor((t+i*37)/54)%3
 export function currentAt(p:Pos){

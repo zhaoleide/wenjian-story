@@ -23,6 +23,27 @@ export function spawnFoe(g:Game,s:Species,pos:Pos,level:number,tier:number,role:
   if(chief)g.boss=true
   return e
 }
+// Consuming a corpse belongs to one nearby living scavenger. A roaming
+// scavenger cannot feed across pack boundaries, on summons or on devices.
+export function devour(g:Game,corpse:Enemy){
+  const source=corpse.away
+  if(!source||corpse.pillar||corpse.boss||source.role==='feeder'||source.role==='ghost')return
+  const feeder=g.mobs.find(e=>e.hp>0&&e.away?.active&&e.away.patrol===source.patrol&&
+    (e.away.role==='feeder'||e.boss)&&dist(e,corpse)<7&&e.away.ate<5)
+  if(!feeder)return
+  const a=feeder.away!
+  a.ate++
+  a.power*=1.14
+  feeder.hp=Math.min(feeder.max,feeder.hp+Math.floor(feeder.max*.043))
+  g.fx('bolt',corpse,0x73f7ad,.54,{to:{x:feeder.x,z:feeder.z}})
+  if(a.ate===3){
+    feeder.phase=true
+    feeder.r*=1.27
+    if(!feeder.boss)feeder.species={...feeder.species,name:'狂化 · '+feeder.species.name,second:'nova'}
+    g.notice('吞尸三具 · 狂化','pickup')
+    g.fx('pulse',feeder,0x6df5b8,2.71)
+  }
+}
 export function packMovement(g:Game,e:Enemy,dt:number){
   const w=e.away!,patrol=w.patrol,p=g.player,d=dist(e,p)
   if(e.pillar)return false

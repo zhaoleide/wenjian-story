@@ -1,7 +1,7 @@
 import { dist, reduced, TAU } from './common'
 import { type Brush, polar, vec } from './paint'
 import { anchorOf, domains, dungeonGate, trials } from './realms'
-import { markersByDomain, spiritTide } from './otherworld'
+import { magmaZ, markersByDomain, spiritTide } from './otherworld'
 import type { Game } from './sim'
 
 const warm = 0xffd66a,
@@ -96,6 +96,37 @@ export function landmarkFx(g: Game, f: Brush, t: number) {
         f.band(p, 1 + 13 * u, 0.62, orchid, 0.26 * (1 - u), 0, TAU, 0.07, 0.01)
       }
     }
+  }
+  if (id >= 3 && id < 6 && dist(p, center) < 23) {
+    const a = reduced ? 0 : t
+    if (id === 3) {
+      f.glow([center.x, 3.58, -6.31], 6.71, c, 0.68 + 0.137 * Math.sin(a * 0.74))
+      for (const k of [-1, 1]) {
+        const fire = { x: center.x + 3.95 * k, z: -2.21 }
+        f.glow(vec(fire, 1.32), 2.46, 0xff4937, 0.61)
+      }
+    } else if (id === 4) {
+      for (const k of [-1, 1]) {
+        f.glow([center.x + k * 0.94, 2.17, -3.11], 1.72, mint, 0.87)
+        for (let i = 0; i < 13; i++) {
+          const u = (a * 0.19 + i * 0.32) % 1
+          f.glow(
+            [center.x + k * (6.46 + 2 * Math.cos(u * 9 + i)), u * 8.1, -4.76 + 2 * Math.sin(u * 9 + i)],
+            0.26,
+            mint,
+            1 - u
+          )
+        }
+      }
+    } else
+      for (let i = 0; i < 57; i++) {
+        const u = (a * (0.33 + (i % 3) * 0.087) + i * 0.46) % 1,
+          x = i * 0.42 - 11.66,
+          z = magmaZ(x) + Math.cos(i) * 0.81
+        if (Math.abs(x) < 1.8) continue
+        f.glow([center.x + x, 0.18, z], 1.16, i % 2 ? 0xff8d26 : c, 0.65 - u * 0.32)
+        f.glow([center.x + x + 0.4 * u, u * u * 2.86, z], 0.126, 0xffc454, 1 - u)
+      }
   }
   for (let i = 5; i < trials.length; i++) {
     const d = trials[i]

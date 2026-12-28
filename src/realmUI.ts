@@ -1,3 +1,4 @@
+import { roomNames } from './passages'
 import { $, dist } from './common'
 import { icon,tile } from './icons'
 import {sets,slotNames} from './data'
@@ -144,9 +145,9 @@ export class RealmUI{
       ${run&&v.wait?row('rnext',v.needsChoice?'选择岔路':'前往'+v.nextRoom,'primary'):row('close',left?'继续战斗':'查看战利品',left?'primary':'minor')}
       ${row('rleave',left?'离开挑战':'返回入口',left?'minor':'primary')}${row('bag','行囊')}</div></div>`:''
     if(v.battle&&!run)return controls+`<p class="realm-note">${v.battle.direction}　·　离开当前挑战后可重新发起。</p>`
-    const rooms=d.rooms.map((label,j)=>`<i class="${run&&room===j?'now':''}">${j<room?'✓':j+1} ${label}</i>`).join('<span>›</span>')
+    const rooms=roomNames(id,run?.seed).map((label,j)=>`<i class="${run&&room===j?'now':''}">${j<room?'✓':j+1} ${label}</i>`).join('<span>›</span>')
     return `<div class="realm-instance"><aside>${choices}</aside><div>
-    <div class="realm-cover" style="--realm-pic:${picture(r)}"><h3>${d.name}</h3><p>${d.story}</p><strong>${icon('crown',15)} ${d.lord}　·　${d.hint}</strong></div>
+    <div class="realm-cover" style="--realm-pic:${picture(r)}"><h3>${d.name}</h3><p>${d.story}</p><strong>${icon('crown',15)} ${d.lord}　·　${run&&id===10?v.route[0].hint:d.hint}</strong></div>
     <div class="realm-line difficulties">${difficulty.map((n,i)=>row('rdiff-'+i,n+(a?.wins[id*4+i]?' ✓':''),selected(i===tier),!!run)).join('')}</div>
     <div class="realm-route">${rooms}</div>
     ${run&&!v.finished?'<div class="realm-route">'+v.route.map((a,i)=>'<i class="'+(i===v.legKey?'now':'')+'">'+(i<v.legKey?'✓ ':'')+a.name+'</i>').join('<span>›</span>')+'</div>':''}

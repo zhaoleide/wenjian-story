@@ -8,6 +8,9 @@ const locations = [
   ['treehouse', 'bridge', 'spring'],
   ['moonfall', 'lotus', 'submerged', 'reflection'],
   ['caps', 'crystals', 'river'],
+  ['blood-moon', 'dead-grove', 'barracks'],
+  ['titan', 'bone-tower', 'ribs'],
+  ['ramparts', 'molten', 'black-palace'],
 ]
 function at(zone) {
   const s = advanced()

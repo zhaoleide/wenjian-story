@@ -85,7 +85,7 @@ export function zoneName(realm:number, col:number) {
 }
 export const challengeLevel = (id:number,tier:number) => Math.min(99,trials[id].lv + [0,3,7,12][tier])
 export const rating = (lv:number,tier=0) => Math.round((332+103*lv+lv*lv*.24)*[1,1.43,1.72,1.96][tier])
-export const towerRule = (seed:number, room:number):TrialRule => (['blood','bone','swords','storm','mirror','root','orbit','duel'] as const)[Math.floor(hash(seed,room,79)*8)]
+export const towerRule = (seed:number, room:number) => (['blood','bone','swords','storm','mirror','root','orbit','duel'] as const)[Math.floor(hash(seed,room,79)*8)]
 export const arenas:Arena[] = ['bridge','court','ring','cross','hall','isle','spiral','aisle','octagon']
 export function shapeAt(id:number,room:number,seed:number) {
   const t=trials[id]

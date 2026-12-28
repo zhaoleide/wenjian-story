@@ -1,7 +1,7 @@
 import { along, dist, type Pos } from './common'
 import type { Game,Enemy } from './sim'
 import { celestial } from './bestiary'
-import { spawnFoe } from './foe'
+import { devour, spawnFoe } from './foe'
 import { domains } from './realms'
 import { threshold } from './data'
 import { nearbyNests, nestById, type Nest } from './otherworld'
@@ -47,7 +47,9 @@ export class CelestialHunt{
       if(bits&(1<<j))continue
       const type=(o.id+Math.floor(j*.37)+j%3)%pool.length
       const at=along(o,2.39*j,(j%5)+.86)
-      const e=spawnFoe(this.g,pool[type],at,o.level,0,j===0&&(o.id%4===0||o.den)?'captain':'mob',o,j)
+      const leader=j===0&&(o.id%4===0||o.den)
+      const role=leader?o.zone>=3&&o.zone<=5?'feeder':'captain':'mob'
+      const e=spawnFoe(this.g,pool[type],at,o.level,0,role,o,j)
       e.a=e.away!.side
     }
   }
@@ -65,6 +67,6 @@ export class CelestialHunt{
     const xp=threshold(o.level)*(.009+(e.elite?.075:0)+(full?.075:0))
     g.gain(Math.round(xp/(1+.45*Math.max(0,g.save.level-o.level-2))))
     if(g.kills%6===0)g.player.life=Math.min(g.stat.life,g.player.life+g.stat.life*.037)
-    if(o.zone>=3&&o.zone<=5)g.voyage.feast(e)
+    if(o.zone>=3&&o.zone<=5){devour(g,e);g.voyage.feast(e)}
   }
 }

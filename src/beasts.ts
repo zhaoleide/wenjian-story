@@ -422,6 +422,20 @@ export const height = (s: Species) =>
     mage: 2.21,
     dragon: 2.45,
   })[s.shape] * s.size
+let crown:T.BufferGeometry|undefined
+function boneCrown(){
+  if(!crown){
+    const m=new Model()
+    for(let j=0;j<9;j++){
+      const a=j*Math.PI*2/9
+      const tip=(r:number,y:number):V=>[r*Math.sin(a),y,r*Math.cos(a)]
+      m.rod(j%2?0xffdfa3:0x55f9b5,tip(.42,1.35),tip(.78,1.85+(j%3)*.155),.113,.004,5)
+      m.gem(0x77fede,tip(.69,1.66),[.068,.13,.068])
+    }
+    crown=m.torus(0x51d696,[0,1.49,0],.55,.033,[Math.PI/2,0,0],24).geometry()
+  }
+  return new T.Mesh(crown,unlit)
+}
 export class Beast {
   root = new T.Group()
   body: T.Mesh
@@ -429,6 +443,7 @@ export class Beast {
   stopped = false
   readonly size: number
   material = lit.clone()
+  private crown?: T.Mesh
   constructor(
     public spec: Species,
     public boss: boolean,
@@ -444,7 +459,17 @@ export class Beast {
     this.size = spec.size * (elite ? 1.22 : 1)
     this.root.scale.setScalar(this.size)
   }
-  pose(t: number, moving: boolean, wind: number, hit: number, attack: number, frozen: boolean) {
+  pose(t: number, moving: boolean, wind: number, hit: number, attack: number, frozen: boolean, devoured = 0) {
+    if(devoured>=3){
+      if(!this.crown){
+        this.crown=boneCrown()
+        this.crown.name='bone-crown'
+        this.root.add(this.crown)
+      }
+      this.crown.rotation.y=t*.84
+      this.crown.position.y=.07*Math.cos(t*3.6)
+      this.root.scale.setScalar(this.size*1.27)
+    }
     const stride = moving ? 1 : 0
     const w = t * (this.spec.speed * 3.5 + (this.boss ? 0 : 2)),
       step = Math.sin(w) * stride
@@ -455,8 +480,8 @@ export class Beast {
     this.body.rotation.z = step * 0.056
     this.body.scale.set(1 + 0.045 * hit, 1 - 0.112 * hit, 1 + 0.045 * hit)
     this.material.emissive
-      .setHex(frozen ? 0x50b5dc : 0xffd6ae)
-      .multiplyScalar(frozen ? 0.36 + 0.27 * hit : hit * 0.51)
+      .setHex(frozen ? 0x50b5dc : devoured>=3 ? 0x35e795 : 0xffd6ae)
+      .multiplyScalar(frozen ? 0.36 + 0.27 * hit : hit * 0.51 + devoured*.039)
     for (const p of this.parts) {
       const { kind, mesh, point, phase } = p
       if(kind==='fin')mesh.rotation.z=phase*(.11+.21*Math.sin(t*(this.spec.crest==='whale'?2.4:4.6))+wind*.38)

@@ -12,7 +12,7 @@ import { realmStory, readLetter, endingChoice, chapterTitle } from './chronicle'
 import type {Marker} from './journey'
 import { huntLevel } from './hunt'
 import { packMovement,spawnFoe } from './foe'
-import {routeFor,section,tale} from './passages'
+import {routeFor,roomNames,section,tale} from './passages'
 
 // Leave room for the courier and for the rider's mount at a waystation.
 const arrival=(p:Pos)=>({x:p.x-1.85,z:p.z+1.24})
@@ -42,7 +42,7 @@ export class Voyage{
   private part=0
   private passageTime=0
   private stopName=''
-  private treasury=0
+  private treasury?:{zone:number;stake:number}
   constructor(public g:Game){
     this.hunt=new CelestialHunt(g)
   }
@@ -99,7 +99,10 @@ export class Voyage{
     return this.run?(this.wait?this.stopName+' · 已过':this.place):this.realm?chapterTitle(this.zone):this.place
   }
   get needsChoice(){return this.run?.room===2&&!this.run.choice}
-  get goNext(){return this.treasury}
+  get goNext(){
+    const t=this.treasury
+    return t&&this.realm===2&&t.zone===this.zone&&dist(this.g.player,markersByDomain[t.zone][8])<=15?t.stake:0
+  }
   get combatBonus(){return (1+this.rage*.012)*(1+(this.sky?.aspects[0]??0)*.054)}
   get reduction(){return 1-(this.sky?.aspects[1]??0)*.042}
   snapshot():Pilgrimage|undefined{
@@ -130,7 +133,7 @@ export class Voyage{
     this.boost=this.wind=this.rage=this.combo=0
     this.petCast=undefined
     this.safeUntil=g.time+3.1
-    this.treasury=0
+    this.treasury=undefined
     this.loaded=-1
     this.passage=-1
     this.part=0
@@ -425,9 +428,9 @@ export class Voyage{
     g.dirty=true
   }
   more(){
-    if(!this.treasury||!this.canLeave||this.realm!==2)return false
-    const stake=this.treasury+1,n=this.zone,c=markersByDomain[n][8]
-    this.treasury=0
+    if(!this.goNext||!this.canLeave)return false
+    const stake=this.goNext+1,n=this.zone,c=markersByDomain[n][8]
+    this.treasury=undefined
     this.begin({kind:'tide',zone:n,level:Math.min(99,this.domain.start+4+stake),tier:Math.floor(stake/3),origin:copy(c),stake})
     return true
   }
@@ -464,7 +467,7 @@ export class Voyage{
       awardRoom(g,this.run,at)
       this.finished=this.run.room===d.rooms.length
       this.wait=!this.finished
-      if(this.wait)g.notice(d.rooms[this.run.room-1]+' · 已结算','banner')
+      if(this.wait)g.notice(roomNames(r.id,r.seed)[r.room-1]+' · 已结算','banner')
       return
     }
     const sky=journal(g.save)
@@ -485,7 +488,7 @@ export class Voyage{
       if(attuned){
         const k=m.zone%3
         sky.tide[k]=Math.max(sky.tide[k],m.stake)
-        this.treasury=m.stake<6?m.stake:0
+        this.treasury=m.stake<6?{zone:m.zone,stake:m.stake}:undefined
         g.notice('魔潮 '+m.stake+' 阵已结算 · '+(this.treasury?'Y 加码或离开':'血月退去'),'banner')
       }else g.notice((first?'首破':'再破')+' · '+site.name,'banner')
       if(this.realm===4)sky.shards+=boss?4:1
@@ -543,7 +546,7 @@ export class Voyage{
     this.combo=this.age>=g.time?this.combo+1:1
     this.age=g.time+4
     this.rage=Math.min(35,this.combo)
-    if(this.rage%7===0)g.fx('pulse',e,0xff4f57,2)
+    if(this.combo<=35&&this.combo%7===0)g.fx('pulse',e,0xff4f57,2)
   }
   slay(e:Enemy){
     if(this.battle){
@@ -611,7 +614,7 @@ export class Voyage{
         if(!['cache','camp','shrine'].includes(m.kind)||!this.safePoint(m))continue
         this.discover(m)
       }
-      if(this.treasury&&dist(p,markersByDomain[this.zone][8])>15)this.treasury=0
+      if(this.treasury&&!this.goNext)this.treasury=undefined
       if(g.time-this.lastSave>=2.5){g.dirty=true;this.lastSave=g.time}
     }
     if(!this.run&&this.realm===1&&this.zone===2&&spiritTide(g.time)&&g.time>=this.drain){
@@ -627,6 +630,6 @@ export class Voyage{
       flying:g.wild.flying,airCombat:this.airborne,combat:g.inCombat,shelter:this.shelter,wind:this.windFactor,
       attackBoost:this.rage,follow:this.target,near:this.nearby,mission:this.battle?.state(),dungeon:this.run,room:this.roomKey,
       leg:this.legKey,roomCount:this.route.length,stop:this.stopName,needsChoice:this.needsChoice,objective:this.details,pet:this.sky?.pet,progress:this.sky?.chapters,
-      points:this.points,shards:this.sky?.shards,ending:this.sky?.ending,streak:this.treasury}
+      points:this.points,shards:this.sky?.shards,ending:this.sky?.ending,streak:this.goNext}
   }
 }

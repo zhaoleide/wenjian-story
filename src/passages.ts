@@ -1,4 +1,4 @@
-import {type Arena,shapeAt,trials} from './realms'
+import {type Arena,shapeAt,trials,towerRule} from './realms'
 import type {Delve} from './pilgrimage'
 import { hash } from './land'
 
@@ -31,9 +31,26 @@ const tracks=[
 ]
 const odd:Task[]=['wisp','guard','unlock','siege','hunt']
 const trialsWithFive=[10,17]
+// Keep checkpoint indices and the number of legs stable for v5 saves.
+export function roomNames(id:number,seed?:number){
+  const d=trials[id]
+  if(d.rule!=='tower'||seed===undefined)return d.rooms
+  const rooms=d.rooms.slice(0,-1)
+  for(let i=rooms.length-1;i>0;i--){
+    const j=Math.floor(hash(seed,i,91)*(i+1))
+    ;[rooms[i],rooms[j]]=[rooms[j],rooms[i]]
+  }
+  return [...rooms,d.rooms.at(-1)!]
+}
+const calamities={
+  blood:'血池 · 进入血池截断吸血',bone:'尸潮 · 先斩吞尸者',swords:'剑雨 · 击碎三处阵眼',
+  storm:'雷旋 · 避开落雷',mirror:'镜身 · 追击真身',root:'寄生 · 先除藤蔓',
+  orbit:'星坠 · 随金圈移动',duel:'仙阵 · 躲开十字剑雨',
+}
 export function routeFor(id:number,roomId:number,tier:number,seed:number):Stop[]{
   const d=trials[id],track=tracks[id]
-  const main=room(d.rooms[roomId],'advance',shapeAt(id,roomId,seed),d.hint)
+  const hint=d.rule==='tower'&&roomId<d.rooms.length-1?'灾变 · '+calamities[towerRule(seed,roomId)]:d.hint
+  const main=room(roomNames(id,seed)[roomId],'advance',shapeAt(id,roomId,seed),hint)
   if(roomId===d.rooms.length-1)return [main]
   const stops=[main]
   const x=(id+roomId*2)%5

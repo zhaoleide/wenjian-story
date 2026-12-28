@@ -7,6 +7,7 @@ import { markersByDomain, otherHeight } from './otherworld'
 import { clearGeometry } from './realmArt'
 import { buildLandmark, type LandmarkKind } from './realmSites'
 import { Sculpture } from './realmNature'
+import { demonCamp, demonWild } from './demonViews'
 import { spiritCamp, spiritWild } from './spiritViews'
 import type { Game } from './sim'
 
@@ -69,6 +70,7 @@ export class RealmScenery {
     node.position.set(p.x, otherHeight(p.x, p.z), p.z)
     if (p.kind === 'camp') {
       if (p.zone < 3) spiritCamp(node, p.zone)
+      else if (p.zone < 6) demonCamp(node, p.zone)
     } else buildLandmark(node, p.zone, p.kind)
     node.traverse(o => {
       if (!(o instanceof T.Mesh)) return
@@ -84,6 +86,7 @@ export class RealmScenery {
     if (cached) return cached
     const art = new Sculpture()
     if (zone < 3) spiritWild(art, zone, variant)
+    else if (zone < 6) demonWild(art, zone, variant)
     const patch: Patch = { meshes: [], used: 0 }
     for (const part of [art.m, art.b])
       if (part.indices.length) {

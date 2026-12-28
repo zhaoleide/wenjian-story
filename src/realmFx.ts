@@ -108,6 +108,14 @@ export function realmFx(g:Game,f:Brush,base:Brush,t:number){
     }
   }
   if(v.realm&&!r&&!b)landmarkFx(g,f,t)
+  for(const e of g.mobs)if(e.away?.role==='feeder'||e.away?.ate){
+    const n=e.away.ate
+    const hue=n>=3?0x62ff91:0xff8141
+    if(!e.away.active||dist(p,e)>21)continue
+    f.band(e,e.r+.28,.069,hue,.81,t*1.67,TAU*.84)
+    for(let i=0;i<n;i++)f.glow(polar(e,i*TAU/5+t*2.71,e.r+.32,1.28+.19*Math.sin(t*4+i)),.21,hue,1)
+    if(n>=3)f.glow(vec(e,1.27),1.48,hue,.39)
+  }
   if(!b)return
   if(!r){
     f.band(b.center,14,.12,c,.78,0,TAU,.112)

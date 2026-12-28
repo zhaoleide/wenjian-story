@@ -1675,7 +1675,7 @@ export class Game {
           hp: e.hp,
           max: e.max,
           boss: e.boss,
-          away:e.away&&{role:e.away.role,level:e.away.level,chasing:e.away.active,phase:e.away.phase,air:e.away.air},
+          away:e.away&&{role:e.away.role,level:e.away.level,chasing:e.away.active,devoured:e.away.ate,phase:e.away.phase,air:e.away.air},
           roaming: e.wild
             ? {
                 id: e.wild.pack.id,
