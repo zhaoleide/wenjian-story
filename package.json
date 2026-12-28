@@ -27,6 +27,7 @@
     "reel:mounts": "node tools/world-reel.mjs --mounts",
     "reel:growth": "node tools/world-reel.mjs --growth",
     "reel:swarm": "node tools/world-reel.mjs --swarm",
+    "reel:realms": "node tools/realm-reel.mjs",
     "reel:world": "node tools/world-reel.mjs",
     "reel:skills": "node tools/skills-reel.mjs"
   },

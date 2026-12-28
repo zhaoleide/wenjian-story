@@ -1,7 +1,6 @@
 // Keyboard and mouse capture from the offline build. Both sessions use the same game clock.
 import { chromium } from 'playwright'
-import { spawnSync } from 'node:child_process'
-import { advance, prepareSound, rate, soundtrack, writer } from './movie.mjs'
+import { advance, muxGameAudio, prepareSound, soundtrack, writer } from './movie.mjs'
 import { strict as assert } from 'node:assert'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -727,55 +726,7 @@ try {
     await ff.finish()
     const sound = dir + '/effects.f32'
     writeFileSync(sound, Buffer.concat(segmentFiles))
-    const duration = frame / fps,
-      fade = duration - 1.48
-    const mix =
-      '[1:a]atrim=start=8:duration=' +
-      (mixAt + 1.2) +
-      ',asetpts=PTS-STARTPTS,volume=0.74[travel];[2:a]atrim=start=6,asetpts=PTS-STARTPTS,volume=.71[combat];[travel][combat]acrossfade=d=2.35:c1=tri:c2=tri[music];[3:a]volume=.82,pan=stereo|c0=c0|c1=c0[fx];[music][fx]amix=inputs=2:normalize=0,volume=6.6dB,alimiter=limit=0.82:level=false:latency=true,afade=t=in:d=0.45,afade=t=out:st=' +
-      fade +
-      ':d=1.45[done]'
-    const mux = spawnSync(
-      'ffmpeg',
-      [
-        '-v',
-        'error',
-        '-y',
-        '-i',
-        silent,
-        '-i',
-        'assets/guideng.mp3',
-        '-i',
-        'assets/shanhai.mp3',
-        '-f',
-        'f32le',
-        '-ar',
-        String(rate),
-        '-ac',
-        '1',
-        '-i',
-        sound,
-        '-filter_complex',
-        mix,
-        '-map',
-        '0:v',
-        '-map',
-        '[done]',
-        '-c:v',
-        'copy',
-        '-t',
-        String(duration),
-        '-c:a',
-        'aac',
-        '-b:a',
-        '192k',
-        '-movflags',
-        '+faststart',
-        path,
-      ],
-      { encoding: 'utf8' }
-    )
-    if (mux.status !== 0) throw Error(mux.stderr)
+    muxGameAudio(silent, sound, frame / fps, mixAt, path)
   }
   console.log('Recorded', frame, 'frames', frame / fps, 'seconds')
 } catch (e) {

@@ -9,6 +9,8 @@
 | 第一至四章插图 | [scrollA.png](scrollA.png) | [scrollA.txt](scrollA.txt) | [一](../assets/ink-0.webp)　[二](../assets/ink-1.webp)　[三](../assets/ink-2.webp)　[四](../assets/ink-3.webp) |
 | 第五至八章插图 | [scrollB.png](scrollB.png) | [scrollB.txt](scrollB.txt) | [五](../assets/ink-4.webp)　[六](../assets/ink-5.webp)　[七](../assets/ink-6.webp)　[八](../assets/ink-7.webp) |
 | 结局图 | [epilogues.png](epilogues.png) | [epilogues.txt](epilogues.txt) | [甲](../assets/end-1.webp)　[乙](../assets/end-2.webp)　[丙](../assets/end-3.webp) |
+| 灵界、魔界、仙界、神界画卷 | [five-realms.png](five-realms.png) | [five-realms.txt](five-realms.txt) | [灵界](../assets/beyond-1.webp)　[魔界](../assets/beyond-2.webp)　[仙界](../assets/beyond-3.webp)　[神界](../assets/beyond-4.webp) |
+| 四界野外及副本地表，四列四行 | [realm-grounds.png](realm-grounds.png) | [realm-grounds.txt](realm-grounds.txt) | [realm-grounds.webp](../assets/realm-grounds.webp) |
 | 手书题字 | [logo.png](logo.png) | [logo.txt](logo.txt) | [logo.webp](../assets/logo.webp) |
 | 普攻、功法、身法和丹药图标 | [arts.png](arts.png) | [arts.txt](arts.txt) | [arts.webp](../assets/arts.webp) |
 | 四套装备图标，各含四个部位 | [relics.png](relics.png) | [relics.txt](relics.txt) | [relics.webp](../assets/relics.webp) |
