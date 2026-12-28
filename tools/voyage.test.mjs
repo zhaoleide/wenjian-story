@@ -159,3 +159,27 @@ test('山门、切卷和暂停按实际落脚点展示异界，未飞升角色�
   won.sky.run.room = 3
   assert.equal(saveDestination(won), '沉雷地宫 已通关')
 })
+
+test('刚入魔界可御剑探宝，云匣和地面遗宝不能零击杀跨越装备等级', () => {
+  for (const slot of [4, 14]) {
+    const s = equipped(35)
+    const a = journal(s)
+    a.letters = 1
+    a.chapters[0] = 5
+    a.decisions[0] = 1
+    const g = new Game(s, 213)
+    const point = markersByDomain[5][slot]
+    assert(g.voyage.travel(2))
+    fly(g, point.id)
+    assert(g.voyage.interact(point))
+    assert.equal(g.kills, 0)
+    const save = snapshot(g)
+    assert.equal(save.stash.length, 1)
+    assert.equal(save.stash[0].level, 35, point.name)
+    assert(save.stash[0].quality >= 3)
+    assert.equal(save.sky.marks[point.id], 1)
+    const restored = new Game(save, 213)
+    restored.voyage.interact(point)
+    assert.deepEqual(snapshot(restored).stash, save.stash)
+  }
+})

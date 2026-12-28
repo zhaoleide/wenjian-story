@@ -407,7 +407,7 @@ export class Voyage{
       if(!g.wild.flying){g.notice('升空后再来取宝 · Shift');return false}
       if(!a.marks[site.id]){
         a.marks[site.id]=1
-        g.spawnItem(g.player,3,d.set,2,d.start+2)
+        this.treasure(site)
         progressXp(g,.44,d.end)
         g.dirty=true
         g.notice('云顶秘匣 · '+site.name,'banner')
@@ -434,12 +434,18 @@ export class Voyage{
     this.begin({kind,origin:copy(site),zone:n,tier:0,level:kind==='lord'?d.end:kind==='story'?d.start+2:d.start+4,stake:1})
     return true
   }
+  private treasure(site: Point) {
+    const g = this.g, domain = domains[site.zone], high = site.kind === 'canopy'
+    const item = g.spawnItem(high ? g.player : site, 3, domain.set, high ? 2 : site.slot % 4, domain.start + (high ? 2 : 1))
+    // Cap the final roll, including its random level bonus, before granting XP.
+    item.level = Math.min(item.level, g.save.level, domain.end)
+  }
   private discover(m:Point){
     const a=this.sky!,g=this.g
     if(a.marks[m.id])return
     a.marks[m.id]=1
     const chest=m.kind==='cache'
-    if(chest)g.spawnItem(m,3,domains[m.zone].set,m.slot%4,domains[m.zone].start+1)
+    if(chest)this.treasure(m)
     else{
       g.player.life=g.stat.life
       g.player.mp=g.stat.mp
