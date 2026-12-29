@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, fog_disabled, specular_disabled;
+uniform float breeze = 0.;
+uniform vec3 mist = vec3(.615,.769,.853);
 uniform vec3 local_tint=vec3(1.);
 uniform sampler2D court: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D grain: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -32,15 +34,18 @@ void vertex(){
     brush=floor(UV2.x*16.+.5);
     occ=1.-UV2.y;
     if(brush==11.){
-        VERTEX.x+=.058*sin(pos.x*1.59+TIME*1.97+pos.z)*UV.x;
-        VERTEX.z+=.03*cos(pos.z*1.44+TIME*.93+pos.x)*UV.x;
+        VERTEX.x+=.058*sin(pos.x*1.59+breeze*1.97+pos.z)*UV.x;
+        VERTEX.z+=.03*cos(pos.z*1.44+breeze*.93+pos.x)*UV.x;
     }
     if(brush==9.){
-        VERTEX.z+=.077*sin(pos.x*1.59+TIME*2.2+pos.y*2.27)*(1.-smoothstep(-.32,2.,pos.y));
+        VERTEX.z+=.077*sin(pos.x*1.59+breeze*2.2+pos.y*2.27)*(1.-smoothstep(-.32,2.,pos.y));
     }
     view_dir=CAMERA_POSITION_WORLD-pos;
     float dist=length(view_dir);
-    haze=clamp(1.-exp(-max(0.,dist-5.)*(.0038+.0071*smoothstep(18.,86.,dist))),0.,.961);
+    float height=VERTEX.y;
+    float boundary=1.-smoothstep(1.6,17.,height);
+    float low=(.687+.283*sin(pos.x*.25+pos.z*.139+breeze*.077))*boundary;
+    haze=clamp(1.-exp(-max(0.,dist-6.)*(.0031+.0059*smoothstep(17.,81.,dist)+.0052*low*smoothstep(16.,61.,dist))),0.,.959);
     metal=brush==1.?1.:brush==6.?.78:brush==4.?.32:0.;
     skin=(brush==0. || brush==12.)?1.:0.;
 }
@@ -57,7 +62,7 @@ float valnoise(vec2 p){
 }
 void fragment(){
     float k=brush;
-    vec3 mist=mix(vec3(.395,.59,.716),vec3(.036,.086,.154),dusk)*local_tint;
+    vec3 bank=mix(mist*.779,vec3(.031,.077,.15),dusk)*mix(vec3(1.),local_tint,.743);
     if(camera_space>0. && pos.y>.117 && dot(pos.xz,pos.xz)>144. && length(view_dir)<camera_space) discard;
     float release = 0.;
     if (dissolve>.0){
@@ -82,7 +87,9 @@ void fragment(){
         c=texture(court,UV).rgb*vec3(.917,1.021,1.08);
         vec3 grainy=texture(grain,tri*.472+vec2(.012)).rgb;
         c*=vec3(.793)+.848*grainy;
-        c*=mix(.928,1.126,valnoise(q*.603));
+        c*=mix(.846,1.167,valnoise(q*.603));
+        float shadow=valnoise(.147*q+vec2(breeze*.046,.22));
+        c*=mix(vec3(.64,.71,.883),vec3(1.157,1.092,1.021),smoothstep(.19,.82,shadow));
     } else if (k==9.) {
         c*=texture(silk,UV).rgb*vec3(1.12,1.43,1.52);
     } else if(k==2. || k==10.) {
@@ -120,7 +127,7 @@ void fragment(){
     vec3 glow=vec3(0.);
     if(k==5.){
         if(spirit_light.g>0. && c.r<.49) c=spirit_light*max(c.b,c.g);
-        glow=c*(2.16+ember*1.2+sin(TIME*2.44+pos.x*.15+pos.z*.049)*.098+dusk*.711);
+        glow=c*(2.16+ember*1.2+sin(breeze*2.44+pos.x*.15+pos.z*.049)*.098+dusk*.711);
         c*=.031;
     }
     if(k==13.){
@@ -182,7 +189,7 @@ void fragment(){
     amb+=surge*(rim+.093);
     glow=mix(glow,vec3(1.73,1.79,1.36)*(.784+.216*sin(grain_pos.y*21.)),release);
     ALBEDO=clamp(c*clamp(occ,.0,1.)*(1.-haze),vec3(0.),vec3(1.65));
-    EMISSION=clamp(mix(amb+glow,mist,haze),vec3(.0),vec3(3.));
+    EMISSION=clamp(mix(amb+glow,bank,haze),vec3(.0),vec3(3.));
 }
 void light(){
     float ndl=dot(normalize(NORMAL),LIGHT);

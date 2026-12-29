@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, fog_disabled, specular_disabled;
+uniform float breeze = 0.;
 uniform sampler2D turf: source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D sand: source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D street: source_color,filter_linear_mipmap_anisotropic,repeat_enable;
@@ -79,19 +80,26 @@ void fragment(){
 		c=mix(ash,slabs*vec3(1.36,.589,.424),.71*lane)*(.64+.327*small);
 		c*=1.-.819*cracks;
 	}
-	c*=.839+.338*mottle;
+	c*=.822+.307*mottle;
+    vec2 wind=vec2(breeze*.028,.0);
+    float canopy=noise(.192*p+wind)+.284*noise(.741*p-wind*1.343);
+    float sunlit=smoothstep(.474,.865,canopy);
+    float cloud_shadow=(1.-sunlit)*(1.-dusk)*((zone==8 || zone==9)?.46:.928);
+    c*=mix(vec3(1.038,1.041,1.011),vec3(.632,.681,.843),cloud_shadow);
+    float ridge=smoothstep(.144,.591,grain+small*.096);
+    c*=.917+ridge*.156;
 	c=mix(c,ground*vec3(.717,.916,1.337),1.-smoothstep(-5.,.1,border));
 	float fog=clamp(1.-exp(-max(.0,d-7.)*(.0041+.0093*smoothstep(12.,73.,d))),.0,.971);
 	vec3 glow=vec3(.0);
 	if(zone==4){
 		vec2 tile=vec2(abs(p.x)-4.,abs(p.y)-8.);
 		float pool=exp(-.157*dot(tile,tile))+.86*exp(-.143*dot(p,p));
-		glow=vec3(.6,.265,.04)*pool*(.136+.81*dusk);
+		glow=vec3(.446,.198,.031)*pool*(.124+.487*dusk);
 	}
 	if(zone==9){
-		glow+=vec3(1.6,.295,.023)*pow(cracks,2.)*smoothstep(.24,.619,mottle)*(.563+.367*sin(TIME*.91+cloud*5.));
+		glow+=vec3(1.6,.295,.023)*pow(cracks,2.)*smoothstep(.24,.619,mottle)*(.563+.367*sin(breeze*.91+cloud*5.));
 	} else if(zone==7){
-		glow+=vec3(.256,.146,.59)*cracks*smoothstep(.49,.8,cloud)*(.76+.235*sin(1.64*TIME+p.x*.21));
+		glow+=vec3(.256,.146,.59)*cracks*smoothstep(.49,.8,cloud)*(.76+.235*sin(1.64*breeze+p.x*.21));
 	}
 	glow+=aura*.115*max(0.,1.-dot(origin-world,origin-world)/19.);
 	ALBEDO=c*(1.-fog);

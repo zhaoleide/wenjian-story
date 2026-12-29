@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled,fog_disabled;
+uniform float breeze = 0.;
 uniform float dusk;
 uniform bool autumn;
 uniform int zone;
@@ -13,7 +14,7 @@ void vertex(){
 	float faraway=distance(pos,CAMERA_POSITION_WORLD);
 	float stubble=1.-smoothstep(.57*clip_distance,clip_distance,faraway);
 	float flatten=1.-smoothstep(.26,1.03,length(offset.xz));
-	float wind=sin(pos.x*.716+pos.z*.613+TIME*1.61);
+	float wind=sin(pos.x*.716+pos.z*.613+breeze*1.61);
 	float fit=UV.y;
 	float field=sin(pos.x*.646+sin(pos.z*.467))+cos(pos.z*.799-pos.x*.153);
 	float streak=sin(2.433*pos.z+2.081*wind+.883*pos.x);
@@ -26,11 +27,19 @@ void vertex(){
 	if(zone==7){ deep=vec3(.047,.034,.104);mid=vec3(.124,.103,.227);gold=vec3(.526,.413,.926); }
 	paint=mix(deep,mix(mid,gold,gleam),(.049+.934*pow(fit,.782))*(.71+.233*COLOR.r+.162*streak));
 	paint+=fit*fit*vec3(.051,.069,.067);
-	if(UV.x>.51){
-		vec3 light0=autumn?vec3(1.09,.684,.631):vec3(.38,.676,1.);
-		paint=mix(light0,vec3(1.146,1.063,.816),COLOR.r)*(.733+.297*fit);
+	if(UV.x>1.6){
+        vec3 bloom=zone==7?vec3(.493,.156,.894):autumn?vec3(.983,.146,.189):vec3(.203,.246,.91);
+        vec3 centre=mix(vec3(.995,.447,.024),vec3(1.242,.778,.101),COLOR.r);
+        paint=COLOR.b>.5?centre:mix(bloom,vec3(1.129,1.014,.879),.123+.349*COLOR.g+.346*COLOR.r);
+    }else if(UV.x>.51){
+		vec3 light0=autumn?vec3(.963,.314,.297):vec3(.156,.421,.891);
+		paint=mix(light0,vec3(1.084,.871,.549),COLOR.r*COLOR.r)*(.617+.341*fit);
 	}
-	paint*=mix(vec3(1.),vec3(.177,.267,.443),dusk);
+	float fleck=.5+.5*sin(pos.x*.537+pos.z*.249+1.139*cos(pos.z*.741)+breeze*.227);
+    float back=pow(max(.0,dot(normalize(CAMERA_POSITION_WORLD-pos),vec3(.56,-.12,-.81))),3.);
+    paint*=mix(vec3(.531,.637,.836),vec3(1.193,1.108,.983),fleck);
+    paint+=vec3(.213,.149,.024)*back*pow(fit,4.)*fleck;
+    paint*=mix(vec3(1.),vec3(.177,.267,.443),dusk);
 	paint=mix(paint,mix(vec3(.395,.59,.716),vec3(.036,.086,.154),dusk),1.-exp(-max(.0,faraway-7.)*.0069));
 	vec3 sway=vec3(.091*wind+.027*streak,.0,.041*wind-.013*streak);
 	sway.xz+=offset.xz*flatten*.836;

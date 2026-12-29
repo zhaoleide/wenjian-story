@@ -169,11 +169,12 @@ func fit(rank: int, tiers: Array, schools = [0, 0, 0, 0]):
 	return colour
 
 
-func tick(t: float, light: Vector3):
+func tick(t: float, light: Vector3, lantern = Vector4.ZERO):
 	clock = fmod(t, 4096.)
 	for mat in plume:
 		mat.set_shader_parameter("age", clock)
 		mat.set_shader_parameter("aura", light)
+		mat.set_shader_parameter("lantern", lantern)
 
 
 func hour(amount: float):

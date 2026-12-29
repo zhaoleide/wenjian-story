@@ -334,6 +334,7 @@ func motes(k: int):
 	var node = MultiMeshInstance3D.new()
 	var batch = MultiMesh.new()
 	var mat = r.land.shader(WEATHER)
+	r.sway.append(mat)
 	mat.set_shader_parameter("zone", k)
 	mat.set_shader_parameter("tint", Color(PALETTE[k]))
 	batch.transform_format = MultiMesh.TRANSFORM_3D

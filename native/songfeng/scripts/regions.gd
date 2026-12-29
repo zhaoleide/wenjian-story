@@ -35,6 +35,7 @@ const HEIGHTS = {
 }
 var land
 const Frontier = preload("res://scripts/frontier.gd")
+var sway = []
 var frontier = Frontier.new()
 var market = preload("res://scripts/market.gd").new()
 var zones = []
@@ -71,6 +72,13 @@ func setup(stage, layout):
 	town()
 	summit()
 	frontier.arrange(self)
+	sway.append_array(stalks)
+	for mat in lawns:
+		if mat.shader == TERRAIN:
+			sway.append(mat)
+	for mat in land.natural.values():
+		if mat.shader == preload("res://shaders/sprays.gdshader"):
+			sway.append(mat)
 	skylines()
 	for i in 3:
 		signet(i)
@@ -132,6 +140,9 @@ func prop(
 			part.visibility_range_end_margin = minf(6., range0 * .16)
 			if model in ["Bamboo", "Wisteria"]:
 				part.lod_bias = .613
+	if model == "Lamp" or model == "Lantern":
+		var h = 1.373 * weight * vertical if model == "Lamp" else .0
+		land.air.source(k, n.global_position + Vector3.UP * h)
 	ceiling(model, n.global_position, weight, vertical)
 	return n
 

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded,blend_mix,cull_disabled,depth_draw_never,fog_disabled,shadows_disabled;
+uniform float breeze = 0.;
 uniform int zone;
 uniform vec4 tint:source_color;
 varying float alpha;
@@ -7,7 +8,7 @@ varying float energy;
 void vertex(){
 	vec4 pick=INSTANCE_CUSTOM;
 	vec3 center=MODEL_MATRIX[3].xyz;
-	float t=TIME;
+	float t=breeze;
 	bool rain=zone==7 || zone==12;
 	bool flower=zone==2 || zone==6;
 	bool snow=zone==8;

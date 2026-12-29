@@ -7,6 +7,7 @@ uniform vec3 tint = vec3(1.0);
 uniform int family;
 uniform bool flyaway;
 uniform vec3 aura;
+uniform vec4 lantern;
 uniform vec3 accent;
 uniform float luminosity;
 uniform float heat = 0.;
@@ -102,5 +103,13 @@ void fragment(){
     float moon=max(0.,dot(n,vec3(-.69,.615,.276)));
     rgb*=mix(vec3(1.),shade,dusk);
     rgb+=dusk*rim*(vec3(.241,.424,.68)*moon+vec3(.259,.087,.043)*max(.0,n.x));
+    if(lantern.w>.0){
+        vec3 delta=(VIEW_MATRIX*vec4(lantern.xyz,1.)).xyz-VERTEX;
+        float attenuation=1.-smoothstep(.173,5.47,length(delta));
+        float shaped=clamp(.72*dot(n,normalize(delta))+.31,.0,1.);
+        float flame=lantern.w*attenuation*(.12+.88*shaped);
+        vec3 warmth=vec3(1.081,.461,.164);
+        rgb+=warmth*(.53*rgb+.124+.327*rim)*flame*(family==0?.437:.862);
+    }
     ALBEDO = clamp(rgb + aura * (.391*rim+.067*max(.0,-n.y)),vec3(0.),vec3(2.));
 }

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
+uniform float breeze = 0.;
 uniform vec3 local_tint=vec3(1.);
 uniform sampler2D surface_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D opacity_map : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -13,7 +14,7 @@ void vertex() {
     axis = normalize(MODEL_NORMAL_MATRIX * NORMAL);
     float phase = dot(p,vec3(.95,.74,.64));
     float sway = smoothstep(.5,1.,1.-UV2.y) * (pine ? .058 : .023);
-    VERTEX.xz += sway * vec2(sin(TIME*1.49+phase), .46*cos(TIME*1.79+2.4*phase));
+    VERTEX.xz += sway * vec2(sin(breeze*1.49+phase), .46*cos(breeze*1.79+2.4*phase));
 }
 void fragment() {
     float dist = length(CAMERA_POSITION_WORLD-p);

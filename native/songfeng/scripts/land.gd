@@ -20,6 +20,7 @@ const WEATHER = [
 	Vector3(1.194, 1.019, .81)
 ]
 var regions = preload("res://scripts/regions.gd").new()
+var air = preload("res://scripts/sunlight.gd").new()
 var season = preload("res://scripts/season.gd").new()
 var water: ShaderMaterial
 var heavens: ShaderMaterial
@@ -76,7 +77,7 @@ func _ready():
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.glow_enabled = true
 	env.glow_intensity = .49
-	env.glow_bloom = .031
+	env.glow_bloom = .024
 	env.glow_hdr_threshold = 1.08
 	var world = WorldEnvironment.new()
 	world.environment = env
@@ -84,9 +85,12 @@ func _ready():
 	key = DirectionalLight3D.new()
 	key.light_color = Color("#ffe7ca")
 	key.light_energy = .908
-	key.rotation_degrees = Vector3(-39, -38, 0)
+	key.rotation_degrees = Vector3(-32, -38, 0)
 	key.shadow_enabled = true
-	key.shadow_opacity = .764
+	key.shadow_opacity = .859
+	key.directional_shadow_blend_splits = true
+	key.shadow_blur = 1.43
+	key.light_angular_distance = .62
 	key.shadow_bias = .045
 	key.shadow_normal_bias = 1.18
 	key.directional_shadow_max_distance = 37
@@ -132,6 +136,8 @@ func _ready():
 	ripples.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(season)
 	season.arrange(layout)
+	add_child(air)
+	air.arrange(key, season.lanterns)
 	add_child(regions)
 	regions.setup(self, layout)
 
@@ -163,15 +169,18 @@ func hour(amount: float):
 		m.set_shader_parameter("dusk", dusk)
 	regions.hour(amount)
 	season.hour(amount)
+	air.hour(amount)
 	key.light_color = Color("#ffe7ca").lerp(Color("#95c8ff"), dusk)
 	key.light_energy = lerpf(.908, .422, dusk)
-	env.glow_intensity = lerpf(.49, .92, dusk)
+	env.glow_intensity = lerpf(.473, .757, dusk)
 	env.glow_hdr_threshold = lerpf(1.08, .918, dusk)
 
 
 func quality(level: int):
 	regions.quality(level)
 	season.quality(level)
+	air.quality(level)
+	key.light_angular_distance = [.0, .53, .811][level]
 	for item in details:
 		var plant: GeometryInstance3D = item[0]
 		plant.visibility_range_end = [11., 21., 35.][level] if item[1] else [19., 29., 45.][level]
@@ -182,10 +191,16 @@ func quality(level: int):
 
 func wind(t: float):
 	season.wind(t)
+	air.wind(t)
+	leaves.set_shader_parameter("breeze", t)
+	lacquer.set_shader_parameter("breeze", t)
+	for mat in regions.sway:
+		mat.set_shader_parameter("breeze", t)
 
 
 func eye(camera_pos: Vector3, actor: Vector3):
 	regions.update_camera(camera_pos, actor)
+	air.focus(actor)
 	var tone = Vector3.ONE
 	var storm = .0
 	for i in range(1, Atlas.ORIGINS.size()):
@@ -202,6 +217,11 @@ func eye(camera_pos: Vector3, actor: Vector3):
 	for m in natural.values():
 		m.set_shader_parameter("local_tint", tone)
 	heavens.set_shader_parameter("storm", storm)
+	var base = Color("#d4deea").srgb_to_linear()
+	var wash = base.lerp(air.hue, .451 * air.density)
+	var mist = Vector3(wash.r, wash.g, wash.b)
+	for mat in [lacquer, leaves, heavens]:
+		mat.set_shader_parameter("mist", mist)
 	var sun = Color("#ffe7ca").lerp(Color("#95c8ff"), dusk)
 	key.light_color = sun.lerp(sun * Color(tone.x, tone.y, tone.z), .61)
 	key.light_energy = lerpf(.908, .422, dusk) * (1. - .184 * storm)

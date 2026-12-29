@@ -889,11 +889,13 @@ func hero_pose(dt: float):
 	if mode == "play":
 		var fx = blades.arts
 		light = Vector3(fx.high_colour.r, fx.high_colour.g, fx.high_colour.b) * fx.resonance
-	wardrobe.tick(age, light)
+	var lantern = land.air.nearby(hero.position + Vector3.UP * 1.38)
+	wardrobe.tick(age, light, lantern)
 	land.lacquer.set_shader_parameter("aura", light)
 	land.lacquer.set_shader_parameter("origin", blades.to_global(blades.arts.pivot))
 	for dye in hero_dyes:
 		dye.set_shader_parameter("aura", light)
+		dye.set_shader_parameter("lantern", lantern)
 
 
 func sync(dt: float):

@@ -61,9 +61,13 @@ func tufts(lake: bool):
 			var spread = d * rng.randf_range(.091, .338)
 			var side = Vector3(-d.z, .0, d.x)
 			side = side.rotated(Vector3.UP, rng.randf_range(-.971, .971)) * .032
-			var tip = i == 0 and j % (2 if lake else 4) == 0
+			var tip = i == 0 and j % (6 if lake else 8) == 0
 			var h = size0 * rng.randf_range(.697, 1.221)
 			blade(center + d * .102, spread, side, h if not tip else h * 1.46, tip)
+	return finish()
+
+
+func finish() -> ArrayMesh:
 	var mesh = ArrayMesh.new()
 	var data = []
 	data.resize(Mesh.ARRAY_MAX)
@@ -83,6 +87,7 @@ func sow(regions, k: int):
 	material.set_shader_parameter("zone", k)
 	regions.stalks.append(material)
 	var cells = {}
+	var clumps = []
 	for x in range(-36, 37):
 		for z in range(-36, 37):
 			var p = Vector2(x + rng.randf_range(-.43, .43), z + rng.randf_range(-.43, .43)) * 1.191
@@ -102,6 +107,11 @@ func sow(regions, k: int):
 			if not cells.has(id):
 				cells[id] = []
 			cells[id].append(Transform3D(b, at))
+			# Keep combat paths open. Cluster flowers along their shoulders.
+			var flowers_nearby = sin(p.x * .553 + 1.14) * cos(p.y * .449) + .2 * sin(p.y * 1.978)
+			if f > .35 and minf(road, lane) < 7.761 and flowers_nearby > .269:
+				clumps.append(Transform3D(b, at))
+	flowers(regions, k, material, clumps)
 	for id in cells:
 		var items = cells[id]
 		var batch = MultiMesh.new()
@@ -118,3 +128,66 @@ func sow(regions, k: int):
 		node.visibility_range_end_margin = 3.
 		regions.zones[k].add_child(node)
 		regions.layers.append([node, 49.])
+
+
+func floret(at: Vector3, yaw: float, h: float, tint: float):
+	var dir = Vector3(cos(yaw), .0, sin(yaw))
+	var across = dir.cross(Vector3.UP)
+	var top = at + dir * .086 + Vector3.UP * h
+	tone = Color(.487, .0, .0)
+	for span in [dir, across]:
+		var i = vertices.size()
+		place(at - span * .009, .0)
+		place(at + span * .009, .0)
+		place(top, .911)
+		tris.append_array([i, i + 1, i + 2])
+	for sign0 in [-1., 1.]:
+		var root0 = at.lerp(top, .43 + .12 * sign0)
+		blade(root0, across * .133 * sign0, dir * .024, .114, false)
+	for i in 5:
+		var angle = yaw + TAU * i / 5.
+		var axis = Vector3(cos(angle), .0, sin(angle))
+		var side = axis.cross(Vector3.UP)
+		var n = vertices.size()
+		var tip = top + axis * .086 + Vector3.UP * (.046 + .031 * dir.dot(axis))
+		tone = Color(tint, .0, .0)
+		place(top, .911, 2.)
+		tone = Color(tint, .42, .0)
+		place(top.lerp(tip, .671) - side * .032, .928, 2.)
+		place(top.lerp(tip, .671) + side * .032, .928, 2.)
+		tone = Color(tint, .911, .0)
+		place(tip - side * .019, .937, 2.)
+		place(tip + side * .019, .937, 2.)
+		tris.append_array([n, n + 1, n + 2, n + 1, n + 3, n + 2, n + 2, n + 3, n + 4])
+		tone = Color(tint, .0, 1.)
+		n = vertices.size()
+		place(top + axis * .024, .911, 2.)
+		place(top + axis.rotated(Vector3.UP, TAU / 5.) * .024, .911, 2.)
+		place(top + Vector3.UP * .029, .932, 2.)
+		tris.append_array([n, n + 1, n + 2])
+
+
+func flowers(regions, k: int, material: ShaderMaterial, clumps: Array):
+	vertices.clear()
+	uvs.clear()
+	dyes.clear()
+	tris.clear()
+	for i in 4:
+		var angle = i * 2.39996
+		var at = Vector3(sin(angle) * .197, -.031, cos(angle) * .236)
+		floret(at, angle, .361 + float(i % 3) * .083, .157 + .212 * i)
+	var brush = finish()
+	var batch = MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = brush
+	batch.instance_count = clumps.size()
+	for i in clumps.size():
+		batch.set_instance_transform(i, clumps[i])
+	var patch = MultiMeshInstance3D.new()
+	patch.multimesh = batch
+	patch.add_to_group("blossom")
+	patch.material_override = material
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	patch.visibility_range_end = 48.
+	regions.zones[k].add_child(patch)
+	regions.layers.append([patch, 48.])
