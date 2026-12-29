@@ -19,11 +19,11 @@ func checks(g):
 	var base = [0, 0, 0, 1]
 	check(f.current == -1 and f.owns(0) and not f.owns(1), "original look by default")
 	check(f.wear(g, 0, base) and g.wild.silk == 0, "starter free")
-	check(not f.wear(g, -1, base) and not f.wear(g, 6, base), "bounds")
-	for i in range(1, 6):
+	check(not f.wear(g, -1, base) and not f.wear(g, 8, base), "bounds")
+	for i in range(1, f.NAMES.size()):
 		check(not f.wear(g, i, base), "no unlock without progress")
 	g.wild.silk = 100
-	for i in range(1, 6):
+	for i in range(1, f.NAMES.size()):
 		check(not f.wear(g, i, base), "milestone required")
 	check(g.wild.silk == 100 and f.current == 0, "no losses")
 	g = veteran()
@@ -91,7 +91,57 @@ func checks(g):
 	check(h.restore(before) and h.fashion.current == -1 and h.fashion.collected() == 1, "legacy load")
 
 
+func festival():
+	var g = veteran()
+	var f = g.fashion
+	check(f.NAMES.size() == 8, "two festival gifts")
+	if f.NAMES.size() != 8:
+		return
+	var legacy = g.snapshot()
+	legacy.erase("story")
+	legacy.fashion.dyes.resize(6)
+	legacy.fashion.current = 0
+	legacy.fashion.dyes[0] = [12, 2, 3, 0]
+	var h = Trial.new()
+	check(
+		h.restore(legacy) and h.fashion.current == 0 and h.fashion.dyes[0] == [12, 2, 3, 0],
+		"upgrade from six outfits"
+	)
+	check(h.fashion.dyes[6] == f.FRESH and h.fashion.dyes[7] == f.FRESH, "new swatches untouched")
+	var wrong = legacy.duplicate(true)
+	wrong.fashion.owned = 65
+	check(not h.restore(wrong), "no newer outfits in old wardrobe")
+	check(not f.available(g, 6) and not f.available(g, 7), "no early finale gifts")
+	g.story.score(0, 414)
+	check(
+		g.story.finish(g, 16) and f.wear(g, 6, [12, 6, 1, 0]) and g.wild.silk == 0,
+		"one ending grants lantern robe"
+	)
+	check(not f.available(g, 7), "no early star robe")
+	for j in range(1, 7):
+		g.story.score(j, 490)
+	check(f.wear(g, 7, [11, 10, 2, 1]) and g.wild.silk == 0, "seventh trial grants stars")
+	check(h.restore(g.snapshot()) and h.snapshot() == g.snapshot(), "roundtrip gifts")
+	wrong = g.snapshot()
+	wrong.erase("story")
+	check(not h.restore(wrong), "require gifts before equip")
+	var r = veteran()
+	r.story.score(0, 424)
+	for z in r.Atlas.FIELDS:
+		r.start(false, z)
+		r.wild.steps[z] = 3
+		r.pos = r.wild.location(z, C.TALE)
+		r.wild.answer(r, z % 2)
+	for page in r.Story.WISHES:
+		r.story.finish(r, page, 2)
+	check(
+		r.story.finish(r, 18) and r.fashion.available(r, 6) and r.fashion.available(r, 7),
+		"story completion alternate route"
+	)
+
+
 func _initialize():
+	festival()
 	var g = Trial.new()
 	if "fashion" in g:
 		checks(g)

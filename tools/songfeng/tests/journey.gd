@@ -85,6 +85,38 @@ func _initialize():
 		check(g.journal.cleared() and zones.size() == 15, "all stamps from a fresh save")
 		check(last_kill > 2700, "long term idle adventure")
 	if complete and g.journal.cleared():
+		# Run the finale on a copy of the natural level 78 save, so
+		# the intended gear floor is independent of its guaranteed prize.
+		var first = Trial.new(seed0)
+		check(first.restore(g.snapshot()), "finale inherits actual playthrough")
+		check(first.start(true, 14, Vector2.INF, false, 0), "open gate")
+		var locks = 0
+		for tick in 1200:
+			first.advance(.1)
+			for event in first.events:
+				if event.kind == "sealwave":
+					locks += 1
+			first.events.clear()
+			if first.result:
+				break
+		print(
+			"Gatekeeper ",
+			first.result,
+			" • level ",
+			first.level,
+			" • gear ",
+			first.gear,
+			" • ",
+			locks,
+			" seals, ",
+			first.downs,
+			" downs, ",
+			first.rite.time * .1,
+			"s"
+		)
+		check(
+			first.result == 1 and first.story.highest() == 1 and locks == 2, "fresh save beats gatekeeper"
+		)
 		finish(g, last_kill)
 	print("JOURNEY ", failures.size(), " failures")
 	quit(int(not failures.is_empty()))

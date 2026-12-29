@@ -13,6 +13,12 @@ from relief import finish
 from functools import partial
 
 LIBRARY = {
+    "Keeper": "festival.keeper",
+    "SealedWish": "festival.seals",
+    "Holiday": "festival.streetlight",
+    "Wish": "festival.lantern",
+    "RiverLight": "festival.lotus",
+    "Supper": "festival.supper",
     "Grotto": "wayside.grotto",
     "Wayflag": "wayside.wayflag",
     "OathLamp": "wayside.oath_lamp",

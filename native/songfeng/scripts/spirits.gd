@@ -34,6 +34,10 @@ func _init():
 
 
 func model_for(spirit) -> String:
+	if spirit.keeper:
+		return "Keeper"
+	if spirit.vessel:
+		return "SealedWish"
 	return Atlas.models[spirit.skin()][spirit.species][0]
 
 
@@ -58,7 +62,7 @@ func setup(spirit, land, art):
 				joints[ear].reparent(joints.Head, true)
 		for id in ["ForeL", "ForeR", "RearL", "RearR"]:
 			joints["Paw" + id].reparent(joints[id], true)
-	if kind in ["knight", "titan"]:
+	if kind in ["knight", "titan", "keeper"]:
 		for id in ["Mask", "ArmL", "ArmR"]:
 			joints[id].reparent(joints.Harness, true)
 	if kind == "wyrm":
@@ -175,6 +179,9 @@ func advance(dt: float, s):
 	if s.frost > 0.:
 		mat.set_shader_parameter("surge", Vector3(.28, .868, 1.482) * minf(1., s.frost * 5.32))
 		return
+	if kind == "keeper":
+		summon(s, creature_time, walk, duck, jump, stagger)
+		return
 	if kind == "wisp":
 		body.position.y = 1.221 * radius + .14 * sin(creature_time) + .278 * duck + .093 * stagger
 		body.rotation.z = .098 * sin(creature_time * .637) + .22 * stagger
@@ -258,6 +265,34 @@ func bird(s, t: float, walk: float, duck: float, jump: float, stagger: float):
 		plumes[i].rotation.x = .083 * sin(phase0) + .112 * walk + .159 * jump
 		plumes[i].rotation.y = .129 * cos(t * .923 - .13 * side) + side * .019 * flap
 		plumes[i].rotation.z = .037 * sin(t * .713 - .51 * side)
+
+
+func summon(s, t: float, walk: float, duck: float, jump: float, stagger: float):
+	var defence = 1. if s.veiled else .0
+	var inhale = sin(t * 1.874)
+	var drift = .171 * defence + .177 * jump - .117 * duck + .032 * inhale
+	body.position.y = radius * (.044 + drift)
+	joints.Harness.rotation = Vector3(
+		.124 * walk - .154 * duck + .268 * jump - .262 * stagger,
+		.146 * sin(t * .744) + .357 * duck - .448 * jump,
+		.049 * inhale
+	)
+	joints.Mask.rotation.y = -.86 * joints.Harness.rotation.y + .095 * cos(t * .955)
+	joints.Mask.rotation.x = .066 * sin(t * 2.144) + .222 * defence - .153 * duck
+	joints.Sundial.rotation.z = fmod(s.age * (.271 if not s.phase_two else -.51), TAU) + duck * .314
+	joints.Sundial.scale = Vector3.ONE * (.98 + .027 * inhale + .071 * duck + .101 * defence)
+	joints.Vestment.rotation = Vector3(
+		.24 * walk - .18 * jump + .066 * inhale, .263 * sin(t * .712), -.037 * cos(t)
+	)
+	for d in [-1, 1]:
+		var arm = joints.ArmL if d > 0 else joints.ArmR
+		arm.rotation = Vector3(
+			-.178 + .153 * cos(t + d) + .712 * jump - .928 * duck - .73 * defence,
+			-.081 * d + .126 * sin(t * .72),
+			d * (.074 * sin(t * 1.121 + d) + .12 + .554 * defence + .63 * duck - .344 * jump)
+		)
+	if s.veiled:
+		mat.set_shader_parameter("surge", Vector3(.061, .627, 1.27) * (.65 + .27 * inhale))
 
 
 func duelist(s, t: float, walk: float, duck: float, jump: float, stagger: float):

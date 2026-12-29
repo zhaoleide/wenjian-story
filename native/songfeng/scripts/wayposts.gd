@@ -86,8 +86,13 @@ func put(node, z: int, p: Vector2, y: float):
 	node.position = Vector3(p.x, Atlas.level(z, p) + y, p.y)
 
 
-func sync(g):
-	var z = g.zone
+func restore(g):
+	for area in Atlas.FIELDS:
+		sync(g, area)
+
+
+func sync(g, area = -1):
+	var z = g.zone if area < 0 else area
 	if z not in Atlas.FIELDS:
 		return
 	var w = g.wild
@@ -100,8 +105,8 @@ func sync(g):
 	kings[z].visible = w.ready(z) and w.camp != Country.KING
 	if kings[z].visible:
 		put(kings[z], z, w.location(z, Country.KING), .0)
-	trails[z].visible = w.walking()
-	if w.walking():
+	trails[z].visible = z == g.zone and w.walking()
+	if trails[z].visible:
 		put(trails[z], z, w.route[0], .056)
 
 

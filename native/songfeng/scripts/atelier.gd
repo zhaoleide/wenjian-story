@@ -34,6 +34,9 @@ func receive(b, id: String) -> bool:
 	var g = b.g
 	var f = g.fashion
 	var d = drafts[index]
+	if id == "portrait":
+		app.studio.enter(app, true)
+		return true
 	if id.begins_with("look"):
 		index = int(id.substr(4))
 	elif id == "earlier" or id == "later":
@@ -65,7 +68,9 @@ func receive(b, id: String) -> bool:
 			b.preview()
 			return true
 		if not f.wear(g, index, d):
-			b.flash("需" + F.NEED[index] if not f.achieved(g.wild, g.realm, index) else "锦缎不足，前往野外寻踪")
+			b.flash(
+				"需" + F.NEED[index] if not f.achieved(g.wild, g.realm, index, g.story) else "锦缎不足，前往野外寻踪"
+			)
 			return true
 		app.profile.write(g)
 		app.song.play("jade", .296)
@@ -90,9 +95,9 @@ func receive(b, id: String) -> bool:
 func tile(b, i: int):
 	var f = b.g.fashion
 	var h = b.h
-	var x = b.left + (i % 3) * 210.
-	var y = b.top + 220 + (i / 3) * 86.
-	var r = Rect2(x, y, 200, 78)
+	var x = b.left + (i % 4) * 157.
+	var y = b.top + 220 + (i / 4) * 86.
+	var r = Rect2(x, y, 149, 78)
 	var pick = i == index and not plain
 	var hot = h.zone("look" + str(i), r)
 	var color = Color(F.BASE[i][0])
@@ -100,12 +105,20 @@ func tile(b, i: int):
 	h.slot(r, fill.lightened(.093) if hot else fill, h.GOLD if pick else Color(h.DIM, .432), 6.)
 	if pick:
 		h.slot(r.grow(-3), Color.TRANSPARENT, Color(h.GOLD, .643), 4.)
-	h.draw_texture_rect_region(TILES, Rect2(x + 1, y + 2, 74, 74), Rect2(i * 192, 0, 192, 192))
-	h.words(F.NAMES[i], x + 80, y + 25, 20, h.GOLD if pick else h.WHITE, h.BRUSH, -1)
-	var status = "已穿戴" if f.current == i else "已收藏" if f.owns(i) else "锦缎  × %d" % F.COSTS[i]
-	h.words(status, x + 80, y + 54, 16, h.JADE if f.owns(i) else h.DIM, h.TEXT, -1)
+	h.draw_texture_rect_region(TILES, Rect2(x + 1, y + 9, 60, 60), Rect2(i * 192, 0, 192, 192))
+	h.words(F.NAMES[i], x + 65, y + 25, 18, h.GOLD if pick else h.WHITE, h.BRUSH, -1)
+	var status = (
+		"已穿戴"
+		if f.current == i
+		else (
+			"已收藏"
+			if f.owns(i)
+			else "锦缎 × %d" % F.COSTS[i] if F.COSTS[i] else "可领取" if f.available(b.g, i) else "归灯赠礼"
+		)
+	)
+	h.words(status, x + 65, y + 54, 15, h.JADE if f.available(b.g, i) else h.DIM, h.TEXT, -1)
 	if pick:
-		h.diamond(x + 184, y + 54, 4., h.GOLD)
+		h.diamond(x + 139, y + 10, 3.5, h.GOLD)
 
 
 func swatch(b, j: int):
@@ -144,7 +157,7 @@ func draw(b):
 		b.right,
 		y + 407,
 		16,
-		h.JADE if owned or f.achieved(g.wild, g.realm, index) else h.ROSE,
+		h.JADE if owned or f.achieved(g.wild, g.realm, index, g.story) else h.ROSE,
 		h.TEXT,
 		1
 	)
@@ -168,11 +181,24 @@ func draw(b):
 	h.words("解锁后永久保留。试穿不消耗锦缎，离开时放弃未穿戴的配色。", x, y + 642, 17, h.DIM, h.TEXT, -1)
 	h.button("gather", "去寻踪", Rect2(x, y + 681, 133, 57), false, "", 19)
 	h.button("undress", "恢复装备外观", Rect2(x + 145, y + 681, 162, 57), false, "", 18)
-	var action = "试穿" if plain else "穿上并保存" if owned else "解锁并穿  ·  锦缎 × %d" % F.COSTS[index]
+	var action = (
+		"试穿"
+		if plain
+		else (
+			"穿上并保存"
+			if owned
+			else (
+				"解锁并穿  ·  锦缎 × %d" % F.COSTS[index]
+				if F.COSTS[index]
+				else "领取并穿上" if f.available(g, index) else "尚未解锁"
+			)
+		)
+	)
 	h.button(
 		"tailor", action, Rect2(x + 319, y + 681, 301, 57), plain or f.available(g, index), "Enter", 18
 	)
 	h.words("←  →    切换时装", b.mid, y + 768, 16, h.DIM, h.TEXT)
+	h.button("portrait", "全屏试衣", Rect2(388, 93, 150, 39), false, "T", 17)
 	for j in CLIPS.size():
 		h.button(
 			"pose" + str(j), ANIMATIONS[j], Rect2(43 + 115 * j, 93, 105, 39), pose == j, str(j + 1), 17

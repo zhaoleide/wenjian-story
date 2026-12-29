@@ -296,6 +296,8 @@ func aim(dt: float, mode: String, model: Node3D, g):
 		field = lerpf(23.7, 32.64, blend) + 7.85 * room
 	if aspect < 1.37:
 		field += clampf((1.37 - aspect) * 21., 0., 12.)
+	if mode == "photo":
+		up += .047 * (1. - smoothstep(1.81, 2.558, radius))
 	if mode == "photo" and sword_raised:
 		up += .851 * smoothstep(5.55, 9.4, radius)
 	if museum and radius < 2.276:

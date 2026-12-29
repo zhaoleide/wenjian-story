@@ -21,6 +21,8 @@ var allow = true
 var failed = false
 var primary_valid = false
 var recovered = false
+var from_temporary = false
+var blocked = false
 
 
 func paths(base: String):
@@ -29,12 +31,22 @@ func paths(base: String):
 	temporary = base + "terrace-writing.json"
 
 
+func exists() -> bool:
+	return (
+		FileAccess.file_exists(file)
+		or FileAccess.file_exists(previous)
+		or FileAccess.file_exists(temporary)
+	)
+
+
 func read(game):
 	if not allow:
 		return
 	primary_valid = false
 	recovered = false
-	for path in [file, previous, temporary]:
+	from_temporary = false
+	blocked = exists()
+	for path in [file, previous, temporary] if FileAccess.file_exists(file) else [temporary, previous]:
 		if not FileAccess.file_exists(path):
 			continue
 		var root = JSON.new()
@@ -46,6 +58,9 @@ func read(game):
 		if not game.restore(save_data.progress):
 			continue
 		primary_valid = path == file
+		from_temporary = path == temporary
+		blocked = false
+		failed = false
 		recovered = not primary_valid
 		options = DEFAULTS.duplicate()
 		if save_data.get("options") is Dictionary:
@@ -69,10 +84,23 @@ func write(game):
 	if not allow:
 		return
 	failed = true
+	if blocked:
+		return
+	# The last write may have stopped between renames. Only promote the
+	# validated temporary when saving, never while previewing a slot.
+	if from_temporary:
+		if DirAccess.rename_absolute(temporary, file) != OK:
+			return
+		from_temporary = false
+		primary_valid = true
+	var body = JSON.stringify({"options": options, "progress": game.snapshot()})
+	if primary_valid and FileAccess.file_exists(file) and FileAccess.get_file_as_string(file) == body:
+		failed = false
+		return
 	var out = FileAccess.open(temporary, FileAccess.WRITE)
 	if not out:
 		return
-	out.store_string(JSON.stringify({"options": options, "progress": game.snapshot()}))
+	out.store_string(body)
 	out.flush()
 	if out.get_error() != OK:
 		return

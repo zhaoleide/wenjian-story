@@ -37,7 +37,10 @@ var ride = preload("res://scripts/flight.gd").new()
 var song = preload("res://scripts/ambience.gd").new()
 var game = Trial.new()
 var profile = Album.new()
+var archives = preload("res://scripts/archives.gd").new()
 var actors = Node3D.new()
+var stagecraft
+var procession = preload("res://scripts/wishes.gd").new()
 var people = preload("res://scripts/travellers.gd").new()
 var companion = preload("res://scripts/familiar.gd").new()
 const Ledger = preload("res://scripts/ledger.gd")
@@ -73,6 +76,7 @@ var rehearsal = false
 var initial_pose = Transform3D.IDENTITY
 var start_yaw = 0.
 var art_pick = 0
+var studio = preload("res://scripts/studio.gd").new()
 var saved_clip = ""
 var saved_speed = 1.
 var saved_time = 0.
@@ -109,7 +113,7 @@ func _ready():
 	if rehearsal:
 		game.random.seed = 77
 	if not rehearsal:
-		profile.read(game)
+		archives.boot(self)
 	get_tree().auto_accept_quit = false
 	get_window().min_size = Vector2i(856, 534)
 	get_window().title = "问剑山海 · 松风台"
@@ -117,9 +121,11 @@ func _ready():
 	add_child(land)
 	land.regions.update_signs(game.relics)
 	land.regions.frontier.show_caches(game.journal.secrets)
+	land.regions.posts.restore(game)
 	add_child(ride)
 	ride.setup(land)
 	add_child(actors)
+	actors.add_child(procession)
 	add_child(people)
 	add_child(hero)
 	rig = hero.find_children("*", "Skeleton3D", true, false)[0]
@@ -270,11 +276,13 @@ func depart():
 	blades.circle(blades.point(game.pos), 2.164, blades.FILIGREE, 1.23)
 
 
-func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
+func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, challenge = -1):
+	if challenge != -1 and (site != 14 or touring or not game.story.allowed(game, challenge)):
+		return
 	if not Atlas.can_enter(site, game):
 		return
 	clean_world()
-	game.start(automatic, site, arrival, touring)
+	game.start(automatic, site, arrival, touring, challenge)
 	actors.position = Atlas.ORIGINS[site]
 	blades.position = actors.position
 	blades.district = site
@@ -315,6 +323,8 @@ func clean_world():
 	song.clear_effects()
 	for node in actors.get_children():
 		node.hide()
+		if node == procession:
+			continue
 		node.queue_free()
 	actors.visible = true
 	blades.visible = true
@@ -330,6 +340,9 @@ func clean_world():
 func home():
 	clean_world()
 	game.zone = 0
+	game.rite.reset(-1, game.story.prize)
+	game.result = 0
+	game.again = .0
 	game.wild.reset()
 	game.mode = -1
 	game.pos = Vector2.ZERO
@@ -355,14 +368,46 @@ func home():
 	hud.queue_redraw()
 
 
+func use_profile(g, save):
+	if mode != "archives":
+		return
+	game = g
+	profile = save
+	hud.g = g
+	hud.book = preload("res://scripts/collection.gd").new()
+	hud.survey = preload("res://scripts/survey.gd").new()
+	hud.travel = preload("res://scripts/travel_ui.gd").new()
+	hud.folio = preload("res://scripts/folio.gd").new()
+	hud.can_rise = g.ready()
+	ledger = Ledger.new()
+	land.regions.update_signs(g.relics)
+	land.regions.frontier.show_caches(g.journal.secrets)
+	land.regions.posts.restore(g)
+	next_port = Atlas.next_stop(g)
+	dirty = false
+	autosave = .0
+	home()
+	lighting(1. if profile.options.night else .0)
+	hero_pose(.0)
+
+
 func open_panel(panel: String, tab = "gear"):
 	if mode != "home" and mode != "play":
 		return
 	return_mode = mode
 	mode = panel
-	if panel in ["gear", "report"] and not game.pickups.is_empty():
+	if panel in ["gear", "report", "story"] and not game.pickups.is_empty():
 		game.settle()
 		sync(.0)
+	if panel == "story":
+		hud.folio.open(game)
+		camera_mode = panel
+		apply_display()
+		stagecraft = preload("res://scripts/theatre.gd").new()
+		add_child(stagecraft)
+		stagecraft.begin(self)
+	if panel == "photo":
+		studio.enter(self, false)
 	if panel == "gear":
 		hud.equip_new = false
 		hud.book.open(hud, tab)
@@ -401,6 +446,11 @@ func open_panel(panel: String, tab = "gear"):
 
 
 func resume_game():
+	if mode == "photo" and studio.leave(self):
+		return
+	if mode == "story":
+		stagecraft.release(self)
+		stagecraft = null
 	if mode == "map":
 		mode = map_return
 		pressed = 0
@@ -528,6 +578,17 @@ func tap(id: String):
 		return
 	if not KINDS.has(id):
 		song.play("tap", .207)
+	if mode == "photo" and studio.receive(self, id):
+		hud.queue_redraw()
+		return
+	if mode == "archives" and id not in ["stats", "window"]:
+		archives.tap(self, id)
+		hud.queue_redraw()
+		return
+	if mode == "story" and id not in ["stats", "window"]:
+		hud.folio.receive(self, id)
+		hud.queue_redraw()
+		return
 	if mode == "explore" and hud.survey.receive(self, id):
 		hud.queue_redraw()
 		return
@@ -543,6 +604,12 @@ func tap(id: String):
 		hud.queue_redraw()
 		return
 	match id:
+		"volumes":
+			if mode == "home":
+				open_panel("archives")
+				archives.open(self)
+		"story":
+			open_panel("story")
 		"enter":
 			start(false)
 		"farm":
@@ -595,7 +662,11 @@ func tap(id: String):
 			elif mode == "play" and game.result and not game.patrol.leaving():
 				game.retry()
 		"mission":
-			if game.ready() or (game.realm < 4 and Atlas.next_stop(game) == Atlas.port(game.zone)):
+			var chapter = game.story.mission(game)
+			if chapter > 0:
+				open_panel("story")
+				hud.folio.choose_tab(game, chapter)
+			elif game.ready() or (game.realm < 4 and Atlas.next_stop(game) == Atlas.port(game.zone)):
 				open_panel("gear", "realm")
 			else:
 				chart()
@@ -615,7 +686,7 @@ func tap(id: String):
 			camera.gallery(photo_clips[art_pick], true)
 		"closeup":
 			camera.gallery(photo_clips[art_pick], false)
-			camera.desired = 1.686
+			camera.desired = 1.813 if wardrobe.fitted >= 0 else 1.686
 			camera.yaw = hero.rotation.y + .026
 			camera.pitch = .014
 		"auto":
@@ -717,6 +788,29 @@ func _input(e):
 			if key in [KEY_MINUS, KEY_KP_SUBTRACT, KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
 				zoom(.205 if key in [KEY_MINUS, KEY_KP_SUBTRACT] else -.205)
 				return
+		if mode == "gear" and hud.book.page == "fashion" and key == KEY_T:
+			tap("portrait")
+			return
+		if mode == "photo" and studio.KEYS.has(key):
+			tap(studio.KEYS[key])
+			return
+		if key == KEY_F2 and mode == "home":
+			tap("volumes")
+			return
+		if mode == "archives" and key not in [KEY_F3, KEY_F11]:
+			archives.key(self, key)
+			hud.queue_redraw()
+			return
+		if mode == "story" and key not in [KEY_F3, KEY_F11]:
+			hud.folio.key(self, key)
+			hud.queue_redraw()
+			return
+		if (
+			(mode in ["home", "play"] and key in [KEY_SLASH, KEY_F1])
+			or (mode == "play" and key in [KEY_ENTER, KEY_KP_ENTER])
+		):
+			tap("story")
+			return
 		if key == KEY_L:
 			tap("night")
 			return
@@ -981,25 +1075,32 @@ func hero_pose(dt: float):
 	elif mode in ["flight", "soar"]:
 		show_animation("Fly", 1.)
 	elif mode == "photo":
-		if not anim.is_playing():
+		if not studio.frozen and not anim.is_playing():
 			show_animation(photo_clips[art_pick], .616)
 	else:
 		show_animation("Idle", 1.)
-	anim.advance(dt)
+	var still = mode == "photo" and studio.frozen
+	var time = studio.fixed_time if still else age
+	anim.advance(0. if still else dt)
 	# A long display frame can contain several combat ticks, including a
 	# telegraph, expiry and the next cast. Match the actual contact phase.
 	if mode == "play" and game.mode >= 0 and game.revive <= .0:
 		var exact = game.elapsed * anim.current_animation_length / game.span
 		if absf(exact - anim.current_animation_position) > .002:
 			anim.seek(exact, true)
-	var blink = 1. - smoothstep(.005, .104, absf(fposmod(age - 1.952, 4.127) - .114))
+	var blink = 1. - smoothstep(.005, .104, absf(fposmod(time - 1.952, 4.127) - .114))
+	var soft = .272 + .204 * sin(time * .836) if mode in ["home", "photo"] else .0
+	if mode == "photo":
+		if still:
+			blink = .0
+		if studio.expression != 0:
+			soft = [.0, .95, .0, .273][studio.expression]
+			blink = 1. if studio.expression == 3 else 0.
 	face.set_blend_shape_value(face.find_blend_shape_by_name("Blink"), blink)
 	lashes.set_blend_shape_value(lashes.find_blend_shape_by_name("Blink"), blink)
 	var smile = face.find_blend_shape_by_name("Soft")
 	if smile >= 0:
-		face.set_blend_shape_value(
-			smile, .272 + .204 * sin(age * .836) if mode == "home" or mode == "photo" else .0
-		)
+		face.set_blend_shape_value(smile, soft)
 	update_shadow()
 	if mode == "play":
 		blades.stream(dt, rig, sword, game.mode)
@@ -1015,7 +1116,7 @@ func hero_pose(dt: float):
 		var fx = blades.arts
 		light = Vector3(fx.high_colour.r, fx.high_colour.g, fx.high_colour.b) * fx.resonance
 	var lantern = land.air.nearby(hero.position + Vector3.UP * 1.38)
-	wardrobe.tick(age, light, lantern)
+	wardrobe.tick(time, light, lantern)
 	land.lacquer.set_shader_parameter("aura", light)
 	land.lacquer.set_shader_parameter("origin", blades.to_global(blades.arts.pivot))
 	for dye in hero_dyes:
@@ -1046,6 +1147,15 @@ func sync(dt: float):
 				dirty = true
 			"wound":
 				hit_hold = 1.
+			"sealwave", "relight", "edict":
+				if event.kind != "edict":
+					var lifted = event.kind == "relight"
+					song.play("verdict" if lifted else "gust", .32, .81)
+					blades.circle(
+						blades.point(event.at), 3.186, blades.FILIGREE if lifted else blades.TURQUOISE, 1.21
+					)
+				else:
+					song.play("gather", .312, .689)
 			"bell", "wander", "light":
 				dirty = true
 				song.play("jade", .431)
@@ -1060,6 +1170,8 @@ func sync(dt: float):
 				song.play("jade", .321)
 				profile.write(game)
 			"verdict", "gear", "level", "break":
+				if event.kind == "verdict" and event.won and game.rite.active():
+					profile.write(game)
 				if event.kind == "gear" and event.improved:
 					update_attire()
 				dirty = true
@@ -1080,6 +1192,7 @@ func sync(dt: float):
 			dead[i].queue_free()
 			dead.remove_at(i)
 	companion.tick(self, dt)
+	procession.fight(self, dt)
 	blades.cycle(dt, game, camera)
 	autosave += dt
 	if dirty and autosave > 1.536:
@@ -1105,10 +1218,15 @@ func _process(raw: float):
 func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 	elapsed += dt
 	var goal = 1. if profile.options.night else 0.
-	if land.dusk != goal:
+	if game.rite.active() and mode == "play":
+		goal = maxf(goal, .764 + .118 * game.rite.phase)
+	if mode == "story":
+		hud.folio.tick(self, dt)
+		stagecraft.step(dt, self)
+	elif land.dusk != goal:
 		lighting(move_toward(land.dusk, goal, dt * .826))
 	var step = camera.cinema.step(dt) if mode == "play" else dt
-	if mode not in ["pause", "map", "report", "explore"]:
+	if mode not in ["pause", "map", "report", "explore", "story"]:
 		age += step
 		land.wind(age)
 		if land.regions.market.animate(age) and game.zone == Atlas.TOWN and mode == "play":

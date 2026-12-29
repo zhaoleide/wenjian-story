@@ -84,10 +84,51 @@ const cloud =
   ) + draw('M-74 19 Q-58 11 -55 -8 Q-48 -25 -15 -21 Q-2 -58 27 -37 C42 -30 34 5 30 13', light, 2.9)
 const wave = repeat(4, i => draw('M-80 0 Q0 -' + (112 - i * 23) + ' 80 0', i == 2 ? gold : light, 3.84))
 const stars = at(snow, 0, 0, 0, 0.32) + dot(47, 25, 3.5) + dot(-38, -10, 6, light) + dot(26, -54, 4, dye)
-const all = [bamboo, plum, snow, seal, rose, moon]
+const rabbit =
+  draw(
+    'M41 -8 C22 -85 18 -113 2 -115 C-13 -115 -8 -85 -4 -69 C-43 -135 -65 -112 -45 -77 Q-31 -58 -21 -46 C-75 -46 -94 -3 -43 2 L-15 10 C-77 18 -78 69 -45 89 L59 89 Q94 64 84 28 Q78 1 41 -8Z',
+    gold,
+    4,
+    light
+  ) +
+  draw(
+    'M69 79 Q114 65 98 48 Q89 39 84 52 M-19 60 Q9 27 40 45 Q67 60 42 88 M-57 72 H-82 Q-102 90 -73 90 H-14',
+    gold,
+    4,
+    dye
+  ) +
+  draw('M-33 -20 Q9 28 48 -12', dye, 6) +
+  dot(-39, -25, 6, dye) +
+  dot(4, 16, 11)
+const festival =
+  draw('M-51 -84 C-147 -42 -109 68 -52 80 L52 80 C109 68 147 -42 51 -84Z', gold, 5, dye) +
+  repeat(5, i => draw('M' + (i - 2) * 19 + ' -83 q' + (i - 2) * 48 + ' 85 0 161', gold, 3)) +
+  draw('M-53 -96 H53 V-80 H-53Z M-53 77 H53 V95 H-53Z', gold, 4, light) +
+  draw('M-54 -96 L0 -126 L54 -96 M0 95 v39 m-9 -33 v28 m18 -28 v28', gold, 4) +
+  at(rabbit, 0, 3, 0, 0.585)
+const north =
+  around(4, draw('M-17 -17 Q-9 -23 0 -115 Q9 -23 17 -17 Z', gold, 2, light)) +
+  around(4, draw('M-13 -16 Q0 -92 13 -16 L0 -25Z', gold, 2, dye), 45) +
+  around(8, dot(0, -79, 4), 22.5) +
+  dot(0, 0, 20, gold) +
+  dot(0, 0, 12, dye)
+const galaxy =
+  draw('M-443 -214 L-360 -193 L-283 -112 L-195 -84 L-165 0 L-79 8 L-68 -97 L-195 -84', gold, 3.8) +
+  [
+    [-443, -214],
+    [-360, -193],
+    [-283, -112],
+    [-195, -84],
+    [-165, 0],
+    [-79, 8],
+    [-68, -97],
+  ]
+    .map(([x, y], i) => at(north, x, y, i * 13, 0.32 + (i % 3) * 0.13))
+    .join('')
+const all = [bamboo, plum, snow, seal, rose, moon, festival, north]
 for (let k = 0; k < all.length; k++) {
   let stamp = all[k],
-    tiny = [leaf, plum, snow, seal, rose, stars][k]
+    tiny = [leaf, plum, snow, seal, rose, stars, plum, north][k]
   let garden = ''
   if (k === 0 || k === 1 || k === 4) {
     let branch = draw(
@@ -123,6 +164,27 @@ for (let k = 0; k < all.length; k++) {
       branch += at(stamp, x, y, r, s * (k === 0 ? 0.61 : k === 1 ? 1.19 : 0.83))
     }
     garden = twin(branch)
+  } else if (k === 6) {
+    garden = twin(
+      draw('M-512 -269 Q-248 -144 0 -356', gold, 5) +
+        draw('M-407 -229 V-174 M-214 -231 V-104 M-64 -312 V-232', gold, 3.6) +
+        at(festival, -407, -108, 0, 0.53) +
+        at(festival, -214, -18, 0, 0.688) +
+        at(plum, -64, -221, 18, 0.39) +
+        at(cloud, -356, 27, 0, 0.74) +
+        at(rabbit, -123, -148, 0, 0.478)
+    )
+  } else if (k === 7) {
+    garden = twin(
+      galaxy + at(cloud, -371, -38, 0, 0.822) + at(north, -243, -248, 19, 0.441) + at(stars, -139, -269, 0, 0.711)
+    )
+    garden += repeat(4, j =>
+      draw(
+        'M-497 ' + (-35 - 10 * j) + ' Q-283 ' + (104 - 10 * j) + ' 0 ' + (37 - 10 * j) + ' T497 ' + (-60 + 8 * j),
+        j % 2 === 1 ? gold : light,
+        2.8
+      )
+    )
   } else if (k === 3) {
     garden = twin(
       repeat(3, j =>

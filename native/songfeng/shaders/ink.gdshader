@@ -6,6 +6,7 @@ uniform bool textured = true;
 uniform vec3 tint = vec3(1.0);
 uniform int family;
 uniform bool flyaway;
+uniform bool silver = false;
 uniform vec3 aura;
 uniform vec4 lantern;
 uniform vec3 accent;
@@ -98,6 +99,13 @@ void fragment(){
         if(family==7) weight*=smoothstep(.007,.08,albedo.g-albedo.r);
         if(family==1) weight*=smoothstep(.02,.18,rgb.g-rgb.r);
         rgb=mix(rgb,dye,weight);
+    }
+    if(silver) {
+        float body=dot(rgb,vec3(.28,.596,.124));
+        float lock=pow(clamp(body*5.17,.0,1.),.71);
+        vec3 pearl=mix(vec3(.083,.064,.105),vec3(.871,.867,1.),lock);
+        if(family==1) pearl=mix(rgb,pearl,1.-smoothstep(.12,.37,body));
+        rgb=pearl+vec3(.17,.163,.202)*rim;
     }
     vec3 shade = family==0||family==2 ? vec3(.832,.81,.965) : vec3(.472,.58,.912);
     float moon=max(0.,dot(n,vec3(-.69,.615,.276)));

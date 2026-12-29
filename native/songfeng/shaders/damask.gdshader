@@ -75,5 +75,14 @@ void fragment() {
         float flame=lantern.w*(1.-smoothstep(.173,5.47,length(delta)))*(.12+.88*brightness);
         rgb+=vec3(1.081,.461,.164)*flame*(.53*rgb+.124+.327*rim)*.862;
     }
+    if(look==6){
+        float candle=.69+.119*sin(age*4.17)+.076*cos(age*9.87+local.y*4.);
+        rgb+=jewel*candle*(id==6?1.21:motif.b*embroider*.342);
+    }
+    if(look==7){
+        float star=pow(.5+.5*sin(age*2.3+UV.y*21.+3.8*cos(16.*UV.x)),6.);
+        rgb+=jewel*(motif.r*star*1.138+motif.g*(.139+.501*star))*embroider;
+        rgb+=jewel*(id==6?1.5*pulse:rim*.261);
+    }
     ALBEDO=clamp(rgb+aura*(.414*rim+.068*max(.0,-n.y)),vec3(.0),vec3(2.41));
 }

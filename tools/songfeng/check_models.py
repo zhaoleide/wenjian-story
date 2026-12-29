@@ -10,6 +10,12 @@ BESTIARY = {row[0] for zone in ROWS for row in zone}
 
 ROOT = Path(__file__).resolve().parents[2]
 LANDMARKS = {
+    "RiverLight": {"RiverLight"},
+    "Supper": {"Supper"},
+    "Keeper": {"Harness", "Sundial", "ArmR", "ArmL", "Mask", "Vestment"},
+    "SealedWish": {"Cage", "Halo", "CordL", "CordR"},
+    "Holiday": {"Holiday"},
+    "Wish": {"Wish"},
     "Grotto": {"Vault", "Druses", "Lattice", "Roof"},
     "Wayflag": {"Wayflag"},
     "OathLamp": {"OathLamp"},
@@ -291,7 +297,7 @@ if __name__ == "__main__":
         assert not missing, missing
         sources.append(art / "Regalia.glb")
         sources.append(art / "Finery.glb")
-        sources.extend(art / "Silk" / f"Look{j}.glb" for j in range(6))
+        sources.extend(art / "Silk" / f"Look{j}.glb" for j in range(8))
         sources.append(art / "Travellers.glb")
         sources.extend(art / "Robes" / f"Set{j}.glb" for j in range(1, 10))
     for file in sources:

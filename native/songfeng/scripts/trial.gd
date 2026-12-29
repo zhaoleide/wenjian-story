@@ -55,6 +55,9 @@ class Spirit:
 	var species: int
 	var district = 0
 	var disguise = -1
+	var vessel = false
+	var keeper = false
+	var veiled = false
 
 	func skin() -> int:
 		return disguise if disguise >= 0 else district
@@ -99,6 +102,10 @@ class Spirit:
 		return 4. * f * (1. - f) * (.74 if species == 3 else .947)
 
 	func size() -> float:
+		if keeper:
+			return 1.754
+		if vessel:
+			return 1.293
 		if species == 2:
 			return [
 				1.91, 1.73, 1.54, 1.61, 1., 1.661, 1.53, 1.635, 1.7, 1.31, 1.741, 1.75, 1.661, 1.721, 1.553
@@ -106,13 +113,17 @@ class Spirit:
 		return [.781 if district == 2 else .842, .914, 1., 1.118, 1.096][species]
 
 	func rig() -> String:
+		if keeper:
+			return "keeper"
+		if vessel:
+			return "wisp"
 		return Atlas.models[skin()][species][1]
 
 	func chest_height() -> float:
 		match rig():
 			"crawler":
 				return .738 * size()
-			"knight", "titan", "wyrm":
+			"knight", "titan", "wyrm", "keeper":
 				return 1.37 * size()
 			"wisp", "moth", "bird":
 				return 1.221 * size()
@@ -122,7 +133,7 @@ class Spirit:
 		match rig():
 			"crawler":
 				return 1.72 * size()
-			"knight", "titan", "wyrm":
+			"knight", "titan", "wyrm", "keeper":
 				return 2.611 * size()
 			"wisp", "moth", "bird":
 				return 2.329 * size()
@@ -137,6 +148,7 @@ var foes: Array[Spirit] = []
 var returns: Array[Dictionary] = []
 var cooldowns = []
 var thunder = Thunder.new()
+var rite = preload("res://scripts/rite.gd").new()
 var shield = 0
 var protected_for = .0
 var pos = BEGIN
@@ -224,6 +236,8 @@ func dungeon() -> bool:
 
 
 func title(kind: int) -> String:
+	if rite.active() and zone == 14:
+		return rite.BOSS if kind == QUEEN else rite.CELL
 	if kind == QUEEN and wild.camp == Atlas.Country.KING:
 		return Atlas.Country.name_of(zone, wild.camp) + " · 游灵"
 	return Atlas.OPPONENTS[zone][kind]
@@ -244,10 +258,12 @@ func threshold() -> int:
 
 
 func time_limit() -> float:
-	return float(Atlas.TRIAL_SECONDS[zone])
+	return Story.LIMIT * .1 if rite.active() else float(Atlas.TRIAL_SECONDS[zone])
 
 
-func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
+func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, challenge = -1):
+	if challenge != -1 and (site != 14 or touring or not story.allowed(self, challenge)):
+		return false
 	if not Atlas.can_enter(site, self):
 		return false
 	if touring and (not automatic or patrol.current() != site):
@@ -258,6 +274,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
 	thunder.reset()
 	runes.reset()
 	zone = site
+	rite.reset(challenge, story.prize)
 	wild.reset()
 	realm_mask |= 1 << zone
 	time_left = time_limit()
@@ -320,6 +337,9 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
 
 
 func seed_wave():
+	if rite.active():
+		rite.ready(self)
+		return
 	for i in 4:
 		spawn(i)
 	if not dungeon():
@@ -334,6 +354,8 @@ func prepare_wave():
 
 
 func encounter_level() -> int:
+	if rite.active():
+		return Story.RECOMMENDED[rite.stage] + rite.stage * 6
 	if zone == 0:
 		return stage
 	if zone == 4:
@@ -381,8 +403,7 @@ func retry():
 	immune = 1.
 	force = Vector2.ZERO
 	cooldowns.fill(.0)
-	for i in 4:
-		spawn(i)
+	seed_wave()
 	events.append({"kind": "round", "stage": stage})
 
 
@@ -395,7 +416,12 @@ func conclude(won: bool):
 		patrol.finish(false)
 	var elapsed0 = clampi(ceili((time_limit() - time_left) * 10.), 1, int(time_limit() * 10.))
 	var jade = 136 + Atlas.LEVEL[zone] * 4 if won else 0
-	if won:
+	if rite.active():
+		rite.time = elapsed0
+		if won:
+			story.score(rite.stage, elapsed0)
+			funds += jade
+	elif won:
 		dungeon_wins += 1
 		funds += jade
 		reward_first(elapsed0)
@@ -561,7 +587,7 @@ func nearest(near = Vector2.INF) -> Spirit:
 	if near == Vector2.INF:
 		near = pos
 	for spirit in foes:
-		if spirit.hp <= 0:
+		if spirit.hp <= 0 or spirit.veiled:
 			continue
 		var d = near.distance_to(spirit.pos) - spirit.body()
 		if d < best_dist:
@@ -571,8 +597,8 @@ func nearest(near = Vector2.INF) -> Spirit:
 
 
 func focus(s: Spirit, chase: bool):
-	selected = s
-	pursuing = chase and s != null
+	selected = nearest() if s and s.veiled else s
+	pursuing = chase and selected != null
 	if chase:
 		wild.cancel()
 		patrol.stop()
@@ -582,8 +608,13 @@ func focus(s: Spirit, chase: bool):
 func lock_next():
 	if foes.is_empty():
 		return
-	var i = foes.find(selected)
-	focus(foes[(i + 1) % foes.size()], false)
+	var start = foes.find(selected)
+	for step in range(1, foes.size() + 1):
+		var target = foes[(start + step) % foes.size()]
+		if target.hp > 0 and not target.veiled:
+			focus(target, false)
+			return
+	focus(null, false)
 
 
 func set_auto(value: bool):
@@ -763,7 +794,7 @@ func companion(dt: float):
 
 
 func hit(spirit: Spirit, mult: float, source: int, beat = 0, discharge = false, incoming = Vector2.ZERO):
-	if spirit.hp <= 0:
+	if spirit.hp <= 0 or spirit.veiled:
 		return
 	Pressure.call_pack(self, spirit)
 	spirit.active = true
@@ -786,6 +817,10 @@ func hit(spirit: Spirit, mult: float, source: int, beat = 0, discharge = false, 
 		mult *= .68
 	var crit = random.randf() < lucky()
 	var amount = roundi(attack() * mult * random.randf_range(.922, 1.09) * (1.73 if crit else 1.))
+	if spirit.keeper:
+		amount = mini(amount, spirit.hp - rite.floor_hp(spirit))
+		if amount <= 0:
+			return
 	spirit.hurt = .161
 	spirit.hp = maxi(0, spirit.hp - amount)
 	if source not in [3, 8, Thunder.SKY]:
@@ -852,7 +887,7 @@ func resolve(slot: int, tick: int):
 	)
 	var n_hits = 0
 	for s in foes:
-		if s.hp <= 0:
+		if s.hp <= 0 or s.veiled:
 			continue
 		var delta = s.pos - origin
 		var dist = delta.length() - s.body()
@@ -939,12 +974,15 @@ func confirm(slot: int, n_hits: int, first = true):
 
 
 func fell(s: Spirit):
+	if s.vessel:
+		rite.release(self, s)
+		return
 	var big = s.species == QUEEN
 	kills += 1
-	if not (big and wild.special()):
+	if not s.keeper and not (big and wild.special()):
 		quest_hit(zone, big)
 	sessions += 1
-	if not (big and wild.special()):
+	if not s.keeper and not (big and wild.special()):
 		journal.encounters[zone * 5 + s.species] += 1
 	var gain = Spoils.experience(self, s.species)
 	for i in 2:
@@ -973,7 +1011,10 @@ func fell(s: Spirit):
 		events.append({"kind": "level", "value": level, "at": pos})
 	if level == 99:
 		xp = 0
-	Spoils.award(self, s)
+	if s.keeper:
+		rite.award(self, s)
+	else:
+		Spoils.award(self, s)
 	runes.reward(self, s)
 	if wild.special():
 		count += 1
@@ -1090,6 +1131,13 @@ func hazard(at: Vector2, radius: float, delay: float):
 
 
 func invocation(s: Spirit):
+	if s.keeper:
+		if rite.pulse > 1.825 and hazards.is_empty():
+			rite.volley(self, s)
+			rite.pulse = 4.15
+		else:
+			hazard(pos, 1.996, .977)
+		return
 	var front = s.face
 	var side = front.orthogonal()
 	match s.skin():
@@ -1190,7 +1238,9 @@ func resolve_hazards(dt: float):
 						)
 					)
 				)
-				if revive > .0 or not boss:
+				# A reactive rune can break the boss or the last seal and cancel
+				# all remaining warnings inside hurt().
+				if revive > .0 or not boss or hazards.is_empty():
 					return
 
 
@@ -1208,6 +1258,12 @@ func enemy_ai(s: Spirit, dt: float):
 			hit(s, .388, 6, -1)
 			if s.hp <= 0:
 				return
+	if s.vessel:
+		s.pos = s.home
+		return
+	if s.veiled:
+		s.face = s.pos.direction_to(pos)
+		return
 	if s.frost > 0.:
 		s.frost = maxf(0., s.frost - dt)
 		return
@@ -1383,7 +1439,7 @@ func decide_automatic() -> int:
 		or (selected != boss and pos.distance_to(selected.pos) > pos.distance_to(near.pos) + 1.342)
 	):
 		selected = near
-	if boss and pos.distance_to(boss.pos) < 6.53:
+	if boss and not boss.veiled and pos.distance_to(boss.pos) < 6.53:
 		selected = boss
 	var d = pos.distance_to(selected.pos) - selected.body()
 	if realm >= 1 and cooldowns[5] <= .0 and (hp < max_health() * .753 or d < 2.763 and boss):
@@ -1594,6 +1650,8 @@ func tick(dt: float, move: Vector2, holding: bool):
 			enemy_ai(s, dt)
 		if s.hp <= 0:
 			foes.remove_at(i)
+	if rite.active():
+		rite.tick(self, dt)
 	avoid(dt)
 	for i in range(returns.size() - 1, -1, -1):
 		returns[i].after -= dt

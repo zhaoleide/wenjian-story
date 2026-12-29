@@ -2,9 +2,30 @@ extends "controls.gd"
 
 
 func run():
-	check(ProjectSettings.get_setting("application/config/version") == "0.9.0", "release version")
+	check(ProjectSettings.get_setting("application/config/version") == "1.0.0", "release version")
 	check(ProjectSettings.get_setting("rendering/rendering_device/driver.macos") == "metal", "Mac driver")
 	for path in [
+		"art/Silk/Look6.glb",
+		"art/Silk/Look7.glb",
+		"art/Silk/Pattern6.png",
+		"art/Silk/Pattern7.png",
+		"art/Stage/Keeper.glb",
+		"art/Stage/SealedWish.glb",
+		"art/Stage/Holiday.glb",
+		"art/Stage/Wish.glb",
+		"art/Stage/Supper.glb",
+		"art/Stage/RiverLight.glb",
+		"scripts/studio.gd",
+		"scripts/archives.gd",
+		"scripts/theatre.gd",
+		"scripts/libretto.gd",
+		"scripts/rite.gd",
+		"scripts/bank.gd",
+		"shaders/lotus.gdshader",
+		"shaders/steam.gdshader",
+		"shaders/wish.gdshader",
+		"shaders/tether.gdshader",
+		"shaders/paper.gdshader",
 		"art/Silk/Silk.png",
 		"scripts/atelier.gd",
 		"scripts/fashion.gd",

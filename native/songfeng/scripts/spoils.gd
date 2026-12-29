@@ -14,14 +14,17 @@ static func experience(g, species: int) -> int:
 	var bonus = 1. + g.stat(5) * .01 + (.25 if g.complete(1) else .0)
 	if g.arts.meals[1] > 0:
 		bonus += .35
-	if g.zone != 0 and not g.journal.ordeal:
+	var base = BASE[species] + power * [3, 3, 9, 6, 7][species]
+	if g.rite.active():
+		base = g.rite.base_experience(g, g.rite.stage)
+	elif g.zone != 0 and not g.journal.ordeal:
 		if not g.synced_wave:
 			bonus *= maxf(.19, 1. - .052 * maxi(g.level - Atlas.CEILING[g.zone], 0))
 		if Atlas.dungeon(g.zone):
 			bonus *= 1.16
 	elif g.zone == 0 and g.level > 30 and not g.journal.ordeal:
 		bonus *= .82
-	var gain = roundi((BASE[species] + power * [3, 3, 9, 6, 7][species]) * bonus)
+	var gain = roundi(base * bonus)
 	return mini(gain, g.next_level() - g.xp) if g.level == 98 else gain
 
 

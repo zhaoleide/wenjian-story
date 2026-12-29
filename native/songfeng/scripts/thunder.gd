@@ -44,7 +44,7 @@ func marked_target(g, slot: int):
 	var closest = dash_length(g) + 1.23 if slot == DASH else REACH
 	var target = null
 	for s in g.foes:
-		if s.hp <= 0 or s.conductive <= .0:
+		if s.hp <= 0 or s.veiled or s.conductive <= .0:
 			continue
 		var d = s.pos.distance_to(g.pos)
 		if d <= closest:
@@ -150,7 +150,7 @@ func jump(g):
 	var neighbor = null
 	var nearest = REACH if beat == 0 else [6.35, 8.41, 5.61][path]
 	for s in g.foes:
-		if s.hp <= 0 or s.id in visited:
+		if s.hp <= 0 or s.veiled or s.id in visited:
 			continue
 		var d = s.pos.distance_to(previous)
 		if beat == 0 and s.id == primary and d <= REACH:
@@ -210,7 +210,7 @@ func area(g, slot: int, point: Vector2, beat: int):
 	effect(g, slot, path, origin, point, beat, radius)
 	var hits = 0
 	for s in g.foes:
-		if s.hp <= 0:
+		if s.hp <= 0 or s.veiled:
 			continue
 		var closest = point
 		if slot == DASH and not point.is_equal_approx(origin):
