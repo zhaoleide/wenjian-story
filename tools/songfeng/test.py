@@ -42,6 +42,7 @@ SUITES = {
     "sunlight": "SUNLIGHT 0 failures",
     "travellers": "TRAVELLERS 0 failures",
     "encounters": "ENCOUNTERS 0 failures",
+    "budget": "BUDGET 0 failures",
     "smoke": "SMOKE 0 problems",
     "shutdown": "CLOSE pending loot saved",
     "endurance": "ENDURANCE auto=true stale=0",

@@ -171,18 +171,29 @@ func lighting(amount: float):
 		foe.mat.set_shader_parameter("dusk", amount)
 
 
+func render_scale(actual: Vector2i, q: int, portrait: bool) -> float:
+	# On a Retina display only the 3D surface is scaled. The calligraphy,
+	# combat text, pointer coordinates and menus stay at the window DPI.
+	var area = maxf(1., float(actual.x) * actual.y)
+	var budget = [1327104., 2304000., 6000000.][q]
+	if portrait and q != 0:
+		budget *= 1.31
+	var cap = .792 if q == 0 else (1.18 if portrait else 1.)
+	return clampf(minf(sqrt(budget / area), cap), .25, 1.18)
+
+
 func apply_display():
 	var q = profile.options.quality
 	var view = get_viewport()
 	var actual = DisplayServer.window_get_size()
-	var pixels = maxf(1., float(actual.x) * actual.y)
-	var limit = [1382400., 2550000., 7500000.][q]
 	# Multisampled depth does not resolve on every software/Metal device.
 	# Use a single depth sample for portraits and lake reflections.
 	var portrait = camera_mode not in ["play", "soar"]
-	var cap = .792 if q == 0 else (1.22 if portrait else 1.)
-	view.scaling_3d_scale = clampf(minf(sqrt(limit / pixels), cap), .486, 1.22)
-	view.mesh_lod_threshold = [6.8, 3.26, 1.26][q]
+	var resolution = render_scale(actual, q, portrait)
+	var upscale = not portrait and q > 0 and resolution < .891
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if upscale else Viewport.SCALING_3D_MODE_BILINEAR
+	view.scaling_3d_scale = resolution
+	view.mesh_lod_threshold = [9.16, 5.11, 1.62][q]
 	view.msaa_3d = (
 		Viewport.MSAA_DISABLED
 		if portrait
@@ -271,6 +282,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
 	hud.begin()
 	sync(0.)
 	hero_pose(.001)
+	land.eye(camera.position, hero.position)
 	people.compose(camera, hero.position, game.engaged)
 	hud.queue_redraw()
 
@@ -323,6 +335,7 @@ func home():
 	anim.advance(.639)
 	camera.view("home", 0.)
 	camera.aim(0., "home", hero, game)
+	land.eye(camera.position, hero.position)
 	hud.queue_redraw()
 
 

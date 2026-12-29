@@ -34,6 +34,8 @@ var leaves: ShaderMaterial
 var props: Dictionary = {}
 var details = []
 var natural = {}
+var detail = 1
+var viewpoint = Vector3.ZERO
 const SCANS = {
 	"Meadow": "grass_medium_01",
 	"Lace": "flower_heliophila",
@@ -124,6 +126,8 @@ func _ready():
 		var obj = carving(row.model, row.grade == 1, row.x * row.x + row.z * row.z > 29 * 29)
 		var layer = distant if row.grade == 1 else habitat
 		layer.add_child(obj)
+		for part in obj.find_children("*", "MeshInstance3D", true, false):
+			part.lod_bias = .281 if row.grade == 1 else .648
 		obj.position = Vector3(row.x, row.y, row.z)
 		obj.rotation.y = deg_to_rad(row.angle)
 		obj.scale = Vector3(1., row.vertical, 1.) * row.scale
@@ -180,11 +184,14 @@ func quality(level: int):
 	regions.quality(level)
 	season.quality(level)
 	air.quality(level)
-	key.light_angular_distance = [.0, .53, .811][level]
+	detail = level
+	# The two lower presets keep filtered cascades without per-pixel
+	# contact-hardening shadow searches. High keeps the broad penumbra.
+	key.light_angular_distance = [.0, .0, .811][level]
 	for item in details:
 		var plant: GeometryInstance3D = item[0]
 		plant.visibility_range_end = [11., 21., 35.][level] if item[1] else [19., 29., 45.][level]
-	distant.visible = level > 0
+	terrace(viewpoint)
 	key.directional_shadow_max_distance = [18., 29., 46.][level]
 	env.glow_enabled = level > 0
 
@@ -198,7 +205,19 @@ func wind(t: float):
 		mat.set_shader_parameter("breeze", t)
 
 
+func terrace(camera_pos: Vector3):
+	# The terrace is an island too. Cull both of its groups just as the
+	# outlying maps are culled, retaining the skyline during sword flight.
+	viewpoint = camera_pos
+	var distance = camera_pos.length()
+	var sky = smoothstep(8., 28., camera_pos.y)
+	habitat.visible = distance < [81., 111., 164.][detail] + 65. * sky
+	distant.visible = detail > 0 and distance < [.0, 137., 219.][detail] + 53. * sky
+	season.visible = habitat.visible
+
+
 func eye(camera_pos: Vector3, actor: Vector3):
+	terrace(camera_pos)
 	regions.update_camera(camera_pos, actor)
 	air.focus(actor)
 	var tone = Vector3.ONE

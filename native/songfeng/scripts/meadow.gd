@@ -79,6 +79,32 @@ func finish() -> ArrayMesh:
 	return mesh
 
 
+func spread(count: int) -> PackedInt32Array:
+	# Interleave halves, quarters, ... of the spatially sorted patch.
+	# Every quality tier draws a prefix spanning the same patch, and a
+	# change of preset never moves an existing blade or consumes RNG.
+	var order = PackedInt32Array()
+	if count == 0:
+		return order
+	order.append(0)
+	var stride = 1
+	while stride < count:
+		stride *= 2
+	while stride > 1:
+		var first = stride >> 1
+		for j in range(first, count, stride):
+			order.append(j)
+		stride = first
+	return order
+
+
+func plant(batch: MultiMesh, poses: Array):
+	batch.instance_count = poses.size()
+	var order = spread(poses.size())
+	for i in poses.size():
+		batch.set_instance_transform(i, poses[order[i]])
+
+
 func sow(regions, k: int):
 	var brush = tufts(k in [2, 6, 7])
 	var material = ShaderMaterial.new()
@@ -117,9 +143,7 @@ func sow(regions, k: int):
 		var batch = MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.mesh = brush
-		batch.instance_count = items.size()
-		for i in items.size():
-			batch.set_instance_transform(i, items[i])
+		plant(batch, items)
 		var node = MultiMeshInstance3D.new()
 		node.multimesh = batch
 		node.material_override = material
@@ -180,9 +204,7 @@ func flowers(regions, k: int, material: ShaderMaterial, clumps: Array):
 	var batch = MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.mesh = brush
-	batch.instance_count = clumps.size()
-	for i in clumps.size():
-		batch.set_instance_transform(i, clumps[i])
+	plant(batch, clumps)
 	var patch = MultiMeshInstance3D.new()
 	patch.multimesh = batch
 	patch.add_to_group("blossom")

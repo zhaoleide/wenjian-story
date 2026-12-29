@@ -61,6 +61,8 @@ func attach(tray: Node3D):
 		var order = int(name0.right(1))
 		var metal = name0.contains("Blade")
 		var realm = name0.begins_with("Realm")
+		if name0.contains("Jade") or name0.contains("Ring"):
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.set_shader_parameter("luminosity", .048 + .038 * order + (.146 if metal else .0))
 		m.set_shader_parameter("accent", rgb(SILK[order]) if realm else vec(GLEAM[order]))
 		m.set_shader_parameter("steel", metal)

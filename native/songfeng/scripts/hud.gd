@@ -571,10 +571,13 @@ func _draw():
 		var backend = RenderingServer.get_current_rendering_driver_name()
 		var dims = str(actual.x) + " × " + str(actual.y) + "   " + backend.capitalize()
 		var stats = ("%.1f FPS    %.1f ms" % [frame_fps, frame_time]) if frame_time > 0. else "正在测量"
+		var target = Vector2i(Vector2(actual) * app.get_viewport().scaling_3d_scale)
+		var resolution = "3D  %d × %d   %s" % [target.x, target.y, QUALITY[app.profile.options.quality]]
 		var y = 392. if app.mode == "play" else 132.
-		slot(Rect2(33, y - 13, 221, 69), Color("#061a21ee"), Color(GOLD, .538), 5.)
+		slot(Rect2(33, y - 13, 236, 94), Color("#061a21ee"), Color(GOLD, .538), 5.)
 		words(stats, 49, y + 6, 17, JADE, HEAVY, -1)
 		words(dims, 49, y + 34, 15, DIM, TEXT, -1)
+		words(resolution, 49, y + 59, 15, DIM, TEXT, -1)
 	if app.profile.failed:
 		words("本机存档写入失败", cx, height - 29, 17, ROSE, HEAVY)
 

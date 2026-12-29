@@ -50,6 +50,10 @@ func setup(app, id: int, color: Color):
 	chest = rig.find_bone("Chest")
 	body = cast.find_child("Guest%d" % id, true, false)
 	body.material_override = paint(false)
+	var quality = app.profile.options.quality
+	body.lod_bias = [.367, .695, 1.][quality]
+	if quality == 0:
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	blade = MeshInstance3D.new()
 	blade.mesh = cast.find_child("Edge%d" % id, true, false).mesh
 	blade.material_override = paint(true)

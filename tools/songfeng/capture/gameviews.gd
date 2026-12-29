@@ -105,6 +105,10 @@ func shot(tag):
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		" triangles=",
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+		" shadow=",
+		root.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+		" 3D=",
+		Vector2i(Vector2(image.get_size()) * root.scaling_3d_scale),
 		" ms ",
 		Time.get_ticks_msec()
 	)

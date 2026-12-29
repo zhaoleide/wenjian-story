@@ -138,8 +138,7 @@ func prop(
 		if part.visibility_range_end == .0:
 			part.visibility_range_end = range0
 			part.visibility_range_end_margin = minf(6., range0 * .16)
-			if model in ["Bamboo", "Wisteria"]:
-				part.lod_bias = .613
+			part.lod_bias = .36 if model in ["Bamboo", "Wisteria", "FrostFir", "Maple", "Pine"] else .683
 	if model == "Lamp" or model == "Lantern":
 		var h = 1.373 * weight * vertical if model == "Lamp" else .0
 		land.air.source(k, n.global_position + Vector3.UP * h)

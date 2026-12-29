@@ -53,7 +53,25 @@ static func paint(model: Node3D):
 		if surface.albedo_texture:
 			mat.set_shader_parameter("atlas", surface.albedo_texture)
 		mat.set_shader_parameter("flyaway", key == "Wisps")
-		if key == "Wisps":
+		# The body, hair mass and outer garment already cast this silhouette.
+		if (
+			key
+			in [
+				"Wisps",
+				"Ornaments",
+				"Eyes",
+				"Lashes",
+				"JadeDrop",
+				"Hairline",
+				"Trim",
+				"SilkTie",
+				"Belt",
+				"Collar",
+				"Floral",
+				"Ear",
+				"Crane"
+			]
+		):
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.material_override = mat
 		part.extra_cull_margin = 1.4
