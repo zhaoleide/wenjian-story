@@ -23,6 +23,8 @@ var top
 var mid
 var right
 const WIDTH = 620.
+const RITE_TIME = 2.728
+const RITES = ["Idle", "Rites/Lotus", "Rites/Phoenix", "Rites/Moon", "Rites/Sun"]
 
 
 func open(hud, tab):
@@ -30,14 +32,14 @@ func open(hud, tab):
 	g = h.g
 	part = 0
 	grade = g.rarity[0]
-	look = g.realm
+	look = g.robe()
 	select(tab)
 
 
 func select(tab):
 	page = tab
 	if tab == "realm":
-		look = g.realm
+		look = g.robe()
 	set_preview = false
 	hold = .0
 	clear_ritual()
@@ -64,7 +66,7 @@ func preview():
 			tiers.fill(grade)
 		else:
 			tiers[part] = grade
-		h.app.wardrobe.fit(g.realm, tiers)
+		h.app.wardrobe.fit(g.robe(), tiers)
 	elif page == "realm":
 		h.app.wardrobe.fit(look, h.app.wardrobe.worn)
 
@@ -91,16 +93,11 @@ func celebrate():
 	ritual = preload("res://scripts/swordplay.gd").new()
 	app.add_child(ritual)
 	ritual.position = app.hero.position + Vector3.UP * .04
-	var tint = [ritual.MINT, ritual.FROST, ritual.FIRE, ritual.ORCHID, ritual.GOLD][g.realm]
-	ritual.sigil(Vector3.ZERO, 1.87, tint, 2.667, g.realm % 2 == 0, 1.03)
-	ritual.flecks(Vector3.ZERO, tint, 2., 1.281, 2.918, .919, 2.46)
-	ritual.flecks(Vector3.ZERO, ritual.IVORY, 1., 1.914, 2.642, .682, 1.723, .383)
-	ritual.petals(Vector3.ZERO, 1.68, Color(tint, .669), 1.41)
-	for i in 4:
-		ritual.flare(Vector3.UP * (.207 + .45 * i), tint, .733, 1., .543, float(i) * .87, .08 * i)
-	shine = 2.728
+	ritual.simple = app.profile.options.quality == 0
+	ritual.awakening(look, app.camera.yaw)
+	shine = RITE_TIME
 	app.song.play("jade", .412, .832)
-	app.song.play("gust", .226, .746)
+	app.song.play(["gust", "gust", "quills", "rime", "verdict"][look], .217, .81)
 
 
 func receive(id: String) -> bool:
@@ -154,10 +151,20 @@ func receive(id: String) -> bool:
 		clear_ritual()
 		hold = .0
 		preview()
+	elif page == "realm" and id == "replay":
+		if look > 0 and look == g.robe() and shine <= 0.:
+			celebrate()
+			flash(g.REALMS[look] + "    ·    " + g.ROBES[look] + "    ·    " + g.SKILLS[4 + look])
+	elif page == "realm" and id == "dress":
+		if look != g.robe() and g.wear_robe(look):
+			app.profile.write(g)
+			preview()
+			app.song.play("jade", .277)
+			flash("已换上    " + g.ROBES[look] + "    ·    境界与剑诀不变")
 	elif page == "realm" and id == "ascend":
 		if g.promote():
 			h.promoted()
-			look = g.realm
+			look = g.robe()
 			app.profile.write(g)
 			preview()
 			celebrate()
@@ -188,7 +195,7 @@ func draw():
 	h.shortcut("night", "清晨" if h.app.profile.options.night else "月夜", "L", 191, 53, 111.)
 	h.words("拖动环视    滚轮缩放", 44, h.height - 56, 17, h.WHITE, h.TEXT, -1)
 	var ghost = (
-		page == "realm" and look != g.realm
+		page == "realm" and look != g.robe()
 		or page == "shelf" and (set_preview or not g.gear[part] or g.rarity[part] != grade)
 	)
 	if ghost:
@@ -398,8 +405,20 @@ func shelf():
 
 
 func realm():
-	h.words("选择任意境界试穿，完成历练后可突破。", left, top + 195, 17, h.DIM, h.TEXT, -1)
-	h.words("已突破    " + str(g.realm) + " / 4", right, top + 196, 17, h.JADE, h.HEAVY, 1)
+	if look <= g.realm and look != g.robe():
+		h.words("只更换外观，保留境界、属性与剑诀。", left, top + 193, 17, h.DIM, h.TEXT, -1)
+		h.button("dress", "换上" + g.ROBES[look], Rect2(right - 193, top + 170, 193, 44), true, "", 19)
+	else:
+		var hint = "选择任意境界试穿，完成历练后可突破。"
+		if look > g.realm:
+			hint = "试穿中，突破至" + g.REALMS[look] + "后可穿戴。"
+		elif g.realm > 0:
+			hint = "已穿戴 " + g.ROBES[look] + "    ·    可换回已解锁的衣装"
+		h.words(hint, left, top + 193, 17, h.DIM, h.TEXT, -1)
+		if look > 0 and look == g.robe() and shine <= 0.:
+			h.button("replay", "重温突破", Rect2(right - 168, top + 170, 168, 44), false, "", 18)
+		else:
+			h.words("已突破    " + str(g.realm) + " / 4", right, top + 193, 17, h.JADE, h.HEAVY, 1)
 	for i in 5:
 		var c = Vector2(left + 57 + i * 126.5, top + 267)
 		var hot = h.zone("form" + str(i), Rect2(c - Vector2(57, 48), Vector2(114, 115)))
@@ -414,7 +433,11 @@ func realm():
 			h.diamond(c.x, c.y - 39, 5., h.GOLD)
 		h.words(g.REALMS[i], c.x, c.y, 21, h.WHITE if i == look else tone, h.BRUSH)
 		h.words(
-			"当前" if g.realm == i else "已达成" if g.realm > i else str(g.LEVELS[i]) + " 级",
+			(
+				"当前境界"
+				if g.realm == i
+				else "穿戴中" if g.robe() == i else "已达成" if g.realm > i else str(g.LEVELS[i]) + " 级"
+			),
 			c.x,
 			c.y + 57,
 			16,
@@ -434,7 +457,8 @@ func realm():
 	if g.realm == 4:
 		h.studs(mid, top + 522, WIDTH * .5, 84.)
 		h.words("化 神 圆 满", mid, top + 522, 25, h.GOLD, h.BRUSH)
-		h.words("已习得全部九式    ·    仍可提升至 99 级", mid, top + 590, 18, h.WHITE)
+		var progress = "等级已满" if g.level == 99 else "仍可提升至 99 级"
+		h.words("已习得全部九式    ·    " + progress, mid, top + 590, 18, h.WHITE)
 		h.words("凌霄阙通关   " + str(g.dungeon_wins) + " 次", mid, top + 641, 18, h.JADE)
 		if g.record > 0:
 			h.words("最快纪录    %.1f 秒" % (g.record * .1), mid, top + 685, 18, h.GOLD)

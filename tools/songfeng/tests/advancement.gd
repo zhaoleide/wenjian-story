@@ -53,6 +53,71 @@ func exam(technique):
 			check(count == 3 and target.hp < remaining, "three convergent volleys")
 
 
+func check_replays():
+	var g = app.game
+	var book = app.hud.book
+	g.realm = 4
+	g.level = 99
+	g.xp = 0
+	for slot in 4:
+		g.equip({"id": 400 + slot, "rank": 4, "slot": slot, "rating": 81})
+	app.update_attire()
+	app.tap("realm")
+	await refresh()
+	for rank in range(1, 5):
+		click("form" + str(rank))
+		await refresh()
+		if g.robe() != rank:
+			click("dress")
+			await refresh()
+		var snapshot = g.snapshot()
+		click("replay")
+		await refresh()
+		var fx = book.ritual
+		if not fx:
+			check(false, "missing replay " + str(rank))
+			continue
+		match rank:
+			1:
+				check(fx.active.any(func(o): return o.node.mesh == fx.snowcup), "petal tier")
+			2:
+				check(fx.active.any(func(o): return o.what == "phoenix"), "phoenix")
+			3:
+				check(fx.active.any(func(o): return o.what == "ice"), "frost")
+			4:
+				check(fx.active.any(func(o): return o.what == "corona"), "solar blades")
+		app.tap("replay")
+		check(
+			book.ritual == fx and not app.hud.zones.any(func(z): return z.id == "replay"), "single effect"
+		)
+		check(app.anim.current_animation == book.RITES[rank], "distinct skeletal action " + str(rank))
+		var framed = true
+		var previous = Vector3.INF
+		var jump = .0
+		for n in 170:
+			app.simulate(1. / 60.)
+			# The longest blade extends 1.74 m along the grip bone. Check
+			# both the camera frustum and clearance from the right panel.
+			var blade = app.rig.global_transform * app.rig.get_bone_global_pose(app.sword)
+			var tip = blade * (Vector3.UP * 1.74)
+			var point = app.camera.unproject_position(tip) / root.get_visible_rect().size
+			framed = framed and point.x > .01 and point.y > .025 and point.x < .51 and point.y < .964
+			if previous != Vector3.INF:
+				jump = maxf(jump, previous.distance_to(tip))
+			previous = tip
+		check(framed and jump < .19, "sword in view through ceremony " + str(rank))
+		check(app.anim.current_animation == "Idle", "settle after ceremony")
+		await refresh()
+		check(g.snapshot() == snapshot, "replay never grants rewards " + str(rank))
+		check(not book.ritual and not is_instance_valid(fx), "effect cleanup " + str(rank))
+	click("replay")
+	await refresh()
+	click("back")
+	check(not book.ritual and g.robe() == 4 and app.mode == "play", "close during replay")
+	app.hud.handle({"kind": "kill", "gain": 0, "jade": 55, "at": Vector2.ZERO})
+	check(app.hud.glyphs.back().label == "灵玉 +55", "no false XP at 99")
+
+
 func run():
 	for slot in range(5, 9):
 		exam(slot)
@@ -80,6 +145,7 @@ func run():
 	click("form4")
 	await refresh()
 	check(app.wardrobe.cloak == 4 and g.snapshot() == empty, "locked form preview only")
+	check(not app.hud.zones.any(func(z): return z.id == "dress"), "locked form cannot be worn")
 	key(KEY_I)
 	await refresh()
 	click("relic14")
@@ -114,6 +180,31 @@ func run():
 	for i in 34:
 		app.simulate(.083)
 	check(not app.hud.book.ritual and t == g.clock, "ceremony cleaned; fight frozen")
+	click("form0")
+	await refresh()
+	check(app.wardrobe.cloak == 0 and g.robe() == 1, "old robe initially preview only")
+	click("dress")
+	await refresh()
+	check(g.robe() == 0 and g.realm == 1 and g.unlocked(5), "wear prior appearance with new skills")
+	key(KEY_I)
+	await refresh()
+	click("relic4")
+	click("outfit")
+	await refresh()
+	check(app.wardrobe.cloak == 0 and g.robe() == 0, "set preview preserves robe")
+	key(KEY_K)
+	await refresh()
+	click("form1")
+	await refresh()
+	key(KEY_ESCAPE)
+	check(app.wardrobe.cloak == 0 and g.robe() == 0, "escape cancels new preview only")
+	key(KEY_K)
+	await refresh()
+	click("form1")
+	await refresh()
+	click("dress")
+	await refresh()
+	check(g.robe() == 1 and app.wardrobe.cloak == 1, "restore current rank appearance")
 	key(KEY_B)
 	await refresh()
 	click("inspect0")
@@ -132,6 +223,7 @@ func run():
 	await refresh()
 	check(app.mode == "map" and app.next_port == 5, "next mission opens the chart on the tablet")
 	key(KEY_ESCAPE)
+	await check_replays()
 	print("ADVANCEMENT ", failures.size(), " failures, ", buttons, " clicks, hunt ", log.keys())
 	await app.song.release_audio()
 	app.queue_free()

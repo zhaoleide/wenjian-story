@@ -9,6 +9,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/jianxian"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ceremony import choreograph
 import bpy
 from weave import Workshop, SIDES, mix, colors, clamp, chain, shade, curve, samples
 from rig import GRIP, skeleton
@@ -803,6 +805,7 @@ def main():
         print(mesh.name, len(mesh.coords))
         mesh.emit(armature)
     OUT.mkdir(parents=True, exist_ok=True)
+    choreograph(armature)
     path = OUT / "Regalia.glb"
     bpy.ops.export_scene.gltf(
         filepath=str(path),
@@ -811,7 +814,12 @@ def main():
         export_skins=True,
         export_vertex_color="MATERIAL",
         export_rest_position_armature=True,
-        export_animations=False,
+        export_animations=True,
+        export_animation_mode="ACTIONS",
+        export_force_sampling=False,
+        export_optimize_animation_size=True,
+        export_anim_slide_to_zero=True,
+        export_frame_range=False,
         export_cameras=False,
         export_lights=False,
     )

@@ -1,5 +1,5 @@
 extends RefCounted
-## Every visible part shares the main rig and all twelve clips. The item shelf
+## Every visible part shares the main rig and both animation libraries. The item shelf
 ## and the breakthrough panel can call fit() without touching player data.
 const REGALIA = preload("res://art/Regalia.glb")
 const INK = preload("res://shaders/ink.gdshader")
@@ -23,11 +23,15 @@ var worn = [-1, -1, -1, -1]
 var clock = .0
 
 
-func dress(rig: Skeleton3D):
+func dress(rig: Skeleton3D, player: AnimationPlayer):
 	for part in rig.get_children():
 		if part is MeshInstance3D:
 			originals[String(part.name)] = part
 	var tray = REGALIA.instantiate()
+	# The two GLBs use identical rest poses and bone paths. Only keep the
+	# animation library and wearable meshes, never a second live skeleton.
+	var rites: AnimationPlayer = tray.find_child("AnimationPlayer", true, false)
+	player.add_animation_library("Rites", rites.get_animation_library(""))
 	for part in tray.find_children("*", "MeshInstance3D", true, false):
 		var name0 = String(part.name)
 		items[name0] = part
@@ -63,7 +67,7 @@ func sync(g):
 	var tiers = []
 	for i in 4:
 		tiers.append(g.rarity[i] if g.gear[i] > 0 else -1)
-	fit(g.realm, tiers)
+	fit(g.robe(), tiers)
 
 
 func fit(rank: int, tiers: Array):

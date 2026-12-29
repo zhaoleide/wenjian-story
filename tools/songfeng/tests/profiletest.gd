@@ -29,6 +29,8 @@ func _initialize():
 	g.start(true)
 	g.advance(17.83)
 	g.settle()
+	g.realm = 3
+	check(g.wear_robe(1), "equip earlier appearance")
 	profile.options.quality = 2
 	profile.options.shake = false
 	profile.write(g)
@@ -54,6 +56,7 @@ func _initialize():
 	again = Trial.new(4)
 	copy.read(again)
 	check(again.snapshot() == saved, "bad JSON falls back")
+	check(again.realm == 3 and again.robe() == 1 and again.unlocked(7), "worn robe survives disk recovery")
 	copy.write(g)
 	damage(copy.file, "bad")
 	again = Trial.new(7)

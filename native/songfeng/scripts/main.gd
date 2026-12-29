@@ -108,7 +108,7 @@ func _ready():
 	add_child(blades)
 	blades.add_child(echo)
 	echo.setup(rig)
-	wardrobe.dress(rig)
+	wardrobe.dress(rig, anim)
 	update_attire()
 	add_child(song)
 	shadow = blades.contact(self, 1.396, 1.066)
@@ -711,6 +711,8 @@ func turn(motion: Vector2):
 func show_animation(title: String, speed: float, now = false):
 	if now or last_animation != title or not anim.is_playing():
 		var blend = .0 if now else (.061 if title in ["Idle", "Run", "Fly"] else .038)
+		if not now and mode == "gear":
+			blend = .134
 		anim.play(title, blend, speed)
 		if now:
 			anim.seek(0., true)
@@ -758,6 +760,8 @@ func hero_pose(dt: float):
 		hero.rotation.x = .043 * hit_hold
 		hit_hold = maxf(0., hit_hold - dt * 4.994)
 		hero.scale = Vector3.ONE
+	elif mode == "gear" and hud.book.shine > .172:
+		show_animation(hud.book.RITES[hud.book.look], 1.)
 	elif mode in ["flight", "soar"]:
 		show_animation("Fly", 1.)
 	elif mode == "photo":
@@ -893,6 +897,8 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 		elif mode == "soar":
 			sky.advance(step, self, move, vertical)
 		else:
+			var left = hud.book.shine
+			camera.ceremony = smoothstep(.0, .5, hud.book.RITE_TIME - left) * smoothstep(.003, .502, left)
 			camera.aim(step, camera_mode, hero, game)
 		land.eye(camera.position, hero.position)
 	song.quiet = offscreen or mode == "pause"

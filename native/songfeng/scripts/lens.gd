@@ -7,6 +7,7 @@ var desired = 7.883
 var lockout = 0.
 var focus = Vector3.ZERO
 var sway = 0.
+var ceremony = .0
 var shake = 0.
 var kick = 0.
 var enabled = true
@@ -52,9 +53,11 @@ func view(mode: String, heading: float):
 		kick = 0.
 		reveal = .0
 	if mode == "gear":
-		yaw = heading + .281
+		# The panel already displaces the lens laterally. Compensate so the
+		# starting view shows both sleeves and the crown nearly head-on.
+		yaw = heading - .464
 		pitch = .034
-		radius = 6.435
+		radius = 6.568
 		desired = radius
 	if mode == "home":
 		yaw = .271
@@ -143,9 +146,12 @@ func aim(dt: float, mode: String, model: Node3D, g):
 			# Show the mark underfoot and the taller leaders' faces in the same frame.
 			field += 1.059 if g.zone == 0 else 7.846 * blend
 	elif mode == "gear":
-		side = .207
-		up = lerpf(2.035, 1.196, blend)
-		field = lerpf(23.7, 32.64, blend)
+		# The sword crosses a much wider arc than the idle stance. Ease out
+		# only at normal viewing distances so a manual close-up stays put.
+		var room = ceremony * blend
+		side = .223 - .044 * room
+		up = lerpf(2.035, 1.196, blend) + .26 * room
+		field = lerpf(23.7, 32.64, blend) + 7.85 * room
 	if aspect < 1.37:
 		field += clampf((1.37 - aspect) * 21., 0., 12.)
 	if museum and radius < 2.276:
@@ -164,7 +170,7 @@ func aim(dt: float, mode: String, model: Node3D, g):
 	position = target + look * (radius - kick)
 	position.y = maxf(position.y, model.position.y + .26)
 	look_at(target)
-	fov = field if snap else lerpf(fov, field - 5.46 * kick, 1. - exp(-dt * 8.6))
+	fov = field if snap or mode == "gear" else lerpf(fov, field - 5.46 * kick, 1. - exp(-dt * 8.6))
 	optics.visible = quality > 0 and not combat
 	if optics.visible:
 		blur.set_shader_parameter("focus", radius)

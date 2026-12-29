@@ -574,11 +574,18 @@ func fell(s: Spirit):
 	quest_hit(zone, big)
 	sessions += 1
 	var gain = (219 if big else 29) + mini(tier(), 100) * 3
-	funds += 55 if big else 5
+	if level == 99:
+		gain = 0
+	elif level == 98:
+		gain = mini(gain, next_level() - xp)
+	var jade = 55 if big else 5
+	funds += jade
 	xp += gain
 	power = minf(100., power + (33. if big else 11.))
 	hp = mini(max_health(), hp + int(max_health() * (.34 if big else .069)))
-	events.append({"kind": "kill", "id": s.id, "at": s.pos, "gain": gain, "species": s.species})
+	events.append(
+		{"kind": "kill", "id": s.id, "at": s.pos, "gain": gain, "jade": jade, "species": s.species}
+	)
 	if s == selected:
 		focus(null, false)
 	while level < 99 and xp >= next_level():

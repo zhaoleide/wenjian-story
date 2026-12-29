@@ -104,6 +104,15 @@ def inspect(path):
         garments = {slot + str(j) for slot in ("Shawl", "Jade", "Blade", "Ring") for j in range(5)}
         garments.update({"Realm" + str(r) for r in range(1, 5)})
         assert found == garments, found ^ garments
+        assert {clip["name"] for clip in doc["animations"]} == {"Lotus", "Phoenix", "Moon", "Sun"}
+        for clip in doc["animations"]:
+            targets = [c["target"] for c in clip["channels"]]
+            rotation = {doc["nodes"][c["node"]]["name"] for c in targets if c["path"] == "rotation"}
+            assert rotation == set(names), (clip["name"], rotation ^ set(names))
+            for sampler in clip["samplers"]:
+                times = [t for t, in values(sampler["input"])]
+                assert times[0] == 0 and abs(times[-1] - 2.6) < 0.001
+                assert all(a < b for a, b in zip(times, times[1:]))
         assert all(n.get("skin") == 0 for n in doc["nodes"] if "mesh" in n)
         required = {"POSITION", "NORMAL", "COLOR_0", "WEIGHTS_0", "JOINTS_0"}
     triangle_count = 0

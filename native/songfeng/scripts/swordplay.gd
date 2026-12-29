@@ -245,6 +245,59 @@ func shower(pos: Vector3, distance: float, n: int, wait: float, radius: float, t
 			flare(end + Vector3.UP * .187, tone, 1.699, 2.472, .311, .23, wait + .248)
 
 
+# These effects live on a separate layer in the fitting room. The seal and
+# feathers open behind the character, leaving her face and equipment readable.
+func awakening(rank: int, yaw: float):
+	var face = Vector3.BACK.rotated(Vector3.UP, yaw)
+	var side = Vector3.RIGHT.rotated(Vector3.UP, yaw)
+	var backdrop = Vector3.UP * 1.275 - face * 1.226
+	var tint = [MINT, FERN, FIRE, ORCHID, GOLD][rank]
+	sigil(Vector3.ZERO, 1.79, tint, 2.591, rank % 2 == 0, 1.03)
+	flecks(Vector3.ZERO, tint, 2., 1.382, 2.67, .44, 2.46)
+	flecks(Vector3.ZERO, Color(IVORY, .791), 1. if rank == 3 else 2., 1.812, 2.613, .306, 1.723, .383, true)
+	for i in 4:
+		flare(Vector3.UP * (.207 + .407 * i), tint, .59, .79, .453, float(i) * .87, .067 * i)
+	match rank:
+		1:
+			# Two tiers of lotus petals unfurl, then the jade lights rise.
+			petals(Vector3.ZERO, 1.611, Color(MINT, .762), 1.436)
+			petals(Vector3.UP * .024, 1.196, Color(FERN, .657), -1.823, .343)
+			for i in 7:
+				var a = i * TAU / 7.
+				var spot = Vector3(cos(a), .0, sin(a)) * 1.287
+				flecks(spot, GLASS if i % 2 else FERN, 2., .201, 1.46, .323, 1.524, .25 + .049 * i, true)
+		2:
+			# A phoenix spreads its wings, then climbs behind the headdress.
+			var wings = mark("phoenix", bird, fire, backdrop - Vector3.UP * .425, FIRE, 1.941, .09)
+			wings.end = backdrop + Vector3.UP * 1.739 - face * .84
+			wings.turn = Basis(Vector3.UP, yaw)
+			wings.size = Vector3.ONE * .792
+			wings.hold = .493
+			wings.swell = .785
+			flecks(backdrop, SUN, 3., 2.226, 2.452, .769, 1.579, .266)
+		3:
+			# Counter-rotating frost circles and a short-lived crown of ice.
+			sigil(backdrop, 1.707, Color(ORCHID, .926), 2.247, false, .874, .062, face)
+			sigil(backdrop, 1.146, Color(GLASS, .562), 1.973, false, -1.054, .231, face)
+			var crystal = mark("ice", ice, phantom, Vector3.ZERO, Color(ORCHID, .792), 1.34, .19)
+			crystal.size = Vector3(1.474, 1.072, 1.474)
+			crystal.swell = .317
+			crystal.hold = .267
+		4:
+			# A fan of blades appears in the plane of the solar disc.
+			sigil(backdrop, 1.924, Color(GOLD, .857), 2.428, true, .879, .0, face)
+			for i in range(-6, 7):
+				var angle = .296 * i
+				var ray0 = side * sin(angle) + Vector3.UP * cos(angle)
+				var hilt = backdrop + ray0 * .891
+				var color = GOLD if i % 2 == 0 else SUN
+				var blade = mark("corona", sword, phantom, hilt, color, 1.793, .183 + .052 * abs(i))
+				blade.turn = Basis(face.cross(ray0), face, ray0)
+				blade.size = Vector3.ONE * (.824 if i % 2 == 0 else .582)
+				blade.hold = .577
+				blade.swell = .764
+
+
 func cast(e: Dictionary, p: Vector3, dir: Vector3):
 	var side = dir.cross(Vector3.UP)
 	match e.slot:
@@ -577,6 +630,8 @@ func advance(dt: float, cam: Camera3D):
 		var size0 = a.size * grow
 		var alpha = smoothstep(.0, .091, t) * (1. - smoothstep(a.hold, 1., t))
 		match a.what:
+			"corona":
+				spot += a.turn.z * (.191 * sin(t * PI) + .379 * t * t * t)
 			"phoenix":
 				spot = a.birth.lerp(a.end, t * t) + Vector3.UP * (.469 * sin(t * PI))
 			"ice":

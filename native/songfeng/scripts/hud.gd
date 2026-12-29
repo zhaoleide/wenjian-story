@@ -219,7 +219,10 @@ func handle(e: Dictionary):
 		"evade":
 			damage_text(e.at, 1.91, "闪避", JADE, 26, .526, 19.)
 		"kill":
-			damage_text(e.at, 1.016, "阅历 +" + str(e.gain), JADE, 17, .807, 31.)
+			if e.gain > 0:
+				damage_text(e.at, 1.016, "阅历 +" + str(e.gain), JADE, 17, .807, 31.)
+			else:
+				damage_text(e.at, 1.016, "灵玉 +" + str(e.jade), GOLD, 17, .807, 31.)
 		"spawn":
 			if e.species == 2:
 				announce(g.title(2).get_slice(" ", 0) + "现身", "留意脚下的赤色法阵", 1.681, true)

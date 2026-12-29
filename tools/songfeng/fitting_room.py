@@ -24,10 +24,14 @@ def main():
     scene = bpy.context.scene
     actor = scene.objects["YunXingzhou"]
     with bpy.data.libraries.load(str(OUT / "Regalia.blend"), link=False) as (refs, data):
+        data.actions = list(refs.actions)
         data.objects = [
             n for n in refs.objects if n.startswith(("Shawl", "Blade", "Jade", "Ring", "Realm"))
         ]
     assert len(data.objects) == 24
+    assert len(data.actions) == 4
+    for clip in data.actions:
+        clip.use_fake_user = True
     old = data.objects[0].parent
     assert old is not None and old != actor and len(old.data.bones) == len(actor.data.bones) == 57
     for b in old.data.bones:
@@ -67,7 +71,7 @@ def main():
     bpy.data.texts.new("云行舟 · 换装").write(
         """展开「装备」和「境界」集合，使用显示器与相机图标同时切换视口及渲染。
 每组保留一项可见。炼气时关闭全部境界集合。初始长剑单独显示，勿与另一把剑叠加。
-选择 YunXingzhou 骨架，在动作编辑器切换动作。模型与绑定可编辑，游戏中的染色、光效和技能由 Godot 着色器负责。
+选择 YunXingzhou 骨架，在动作编辑器切换动作。Lotus、Phoenix、Moon、Sun 对应四次突破。模型与绑定可编辑，游戏中的染色、光效和技能由 Godot 着色器负责。
 """
     )
     bpy.context.preferences.filepaths.save_version = 0

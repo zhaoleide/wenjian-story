@@ -26,6 +26,7 @@ var stage = 1
 var best = 0
 var kills = 0
 var realm = 0
+var robe_override = -1
 var quest_count = 0
 var quest_boss = false
 var relics = 0
@@ -103,11 +104,23 @@ func ready() -> bool:
 	return quest_count >= TARGETS[realm]
 
 
+func robe() -> int:
+	return realm if robe_override < 0 else robe_override
+
+
+func wear_robe(rank: int) -> bool:
+	if rank < 0 or rank > realm:
+		return false
+	robe_override = -1 if rank == realm else rank
+	return true
+
+
 func promote() -> bool:
 	if not ready():
 		return false
 	var reward = REWARDS[realm]
 	realm += 1
+	robe_override = -1
 	funds += reward
 	hp = max_health()
 	quest_count = 0
@@ -228,7 +241,7 @@ func snapshot() -> Dictionary:
 	return {
 		"format": 2,
 		"level": level,
-		"xp": xp,
+		"xp": 0 if level == 99 else xp,
 		"funds": jade,
 		"stage": stage,
 		"kills": kills,
@@ -239,6 +252,7 @@ func snapshot() -> Dictionary:
 		"pins": pins.duplicate(),
 		"temper": temper.duplicate(),
 		"realm": realm,
+		"robe": robe(),
 		"quest_count": quest_count,
 		"quest_boss": quest_boss,
 		"relics": relics,
@@ -276,6 +290,10 @@ func restore(data: Dictionary) -> bool:
 				return false
 		if data.realm > 4 or not data.get("quest_boss") is bool:
 			return false
+		# Saves made before cosmetic selection always wore the highest earned robe.
+		var appearance = data.get("robe", data.realm)
+		if not number(appearance) or appearance < 0 or appearance > data.realm:
+			return false
 		if not table(data, "locker", 20, MAX_SCORE) or not table(data, "temper", 4, 50):
 			return false
 		if not data.get("pins") is Array or data.pins.size() != 4:
@@ -288,7 +306,7 @@ func restore(data: Dictionary) -> bool:
 			if score != int(data.gear[i]):
 				return false
 	level = clampi(int(data.level), 1, 99)
-	xp = clampi(int(data.xp), 0, next_level() - 1)
+	xp = 0 if level == 99 else clampi(int(data.xp), 0, next_level() - 1)
 	funds = clampi(int(data.funds), 0, 999999999)
 	kills = clampi(int(data.kills), 0, 999999999)
 	stage = clampi(int(data.stage), 1, 9999)
@@ -305,6 +323,7 @@ func restore(data: Dictionary) -> bool:
 		if not modern:
 			locker[i * 5 + rarity[i]] = gear[i]
 	realm = int(data.realm) if modern else 0
+	wear_robe(int(data.get("robe", realm)) if modern else 0)
 	quest_count = mini(int(data.quest_count), 99) if modern else 0
 	quest_boss = data.quest_boss if modern else best > 0
 	relics = int(data.relics) & 7 if modern else 0

@@ -19,7 +19,8 @@ SCENE = bpy.context.scene
 def check_armature():
     actor = SCENE.objects["YunXingzhou"]
     assert len(actor.data.bones) == 57
-    assert len(bpy.data.actions) == 12
+    assert len(bpy.data.actions) == 16
+    assert {"Lotus", "Phoenix", "Moon", "Sun"} <= set(bpy.data.actions.keys())
     active = {stem + "4" for stem in ("Blade", "Ring", "Jade", "Shawl", "Realm")}
     outfits = [m for m in actor.children if m.name[:-1] in ("Blade", "Ring", "Jade", "Shawl", "Realm")]
     assert len(outfits) == 24
