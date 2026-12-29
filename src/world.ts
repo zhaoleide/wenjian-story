@@ -8,6 +8,7 @@ import court from '../assets/court.webp'
 import maple from '../assets/maple.webp'
 import ground from '../assets/lands.webp'
 import pavements from '../assets/pavements.webp'
+import { blocksView, type Obstacle } from './camera'
 import { Outposts } from './outposts'
 import { Flora } from './flora'
 import { Relief, waterFS, waterVS } from './terrain'
@@ -231,7 +232,14 @@ function reeds(m: Model, x: number, z: number, s: number, seed: () => number) {
   }
 }
 
-type Blocker = { mesh: T.Mesh; x: number; z: number; r: number }
+type Blocker = {
+  mesh: T.Mesh
+  x: number
+  z: number
+  r: number
+  roof?: Omit<Obstacle, 'x' | 'z'>
+  closeOnly?: boolean
+}
 
 function clean(group: T.Group) {
   group.removeFromParent()
@@ -312,6 +320,15 @@ class Settlement {
     const scenery = new Model(),
       glow = new Model(),
       leaves = new Model()
+    const streetLight = (x: number, z: number, size: number) => {
+      const stone = new Model(),
+        light = new Model()
+      lamp(stone, light, x, 0, z, m.glow, size)
+      for (const mesh of [stone.mesh(root, lit.clone()), light.mesh(root, unlit.clone())]) {
+        mesh.material.transparent = true
+        this.occluders.push({ mesh, x, z, r: 0.48, roof: { width: 0.56, depth: 0.56, top: 2.6 }, closeOnly: true })
+      }
+    }
     const makeTree = (x: number, z: number, s: number, far = false) => {
       const branch = new Model()
       const crown = tree(branch, x, z, s, seasons[id], seed, far)
@@ -344,7 +361,7 @@ class Settlement {
       if (town) {
         for (const d of [-1, 1]) {
           makeTree(s.x + 13 * d, s.z - 8, 1.3)
-          lamp(quay, shine, s.x + 4.2 * d, 0, s.z - 12.7, m.glow, 0.91)
+          streetLight(s.x + 4.2 * d, s.z - 12.7, 0.91)
         }
       }
       if (town) {
@@ -469,7 +486,9 @@ class Settlement {
         } else home(building, windows, x, z, kind === 'booth', id)
         for (const obj of [building.mesh(root, lit.clone()), windows.mesh(root, unlit.clone())]) {
           obj.material.transparent = true
-          this.occluders.push({ mesh: obj, x, z, r: o.r + 0.59 })
+          const roof =
+            kind === 'house' ? { width: 3.09, depth: 2.56, top: 6.9 } : { width: 2.14, depth: 1.76, top: 3.61 }
+          this.occluders.push({ mesh: obj, x, z, r: o.r + 0.59, roof })
         }
       }
       if (kind === 'tree') makeTree(x, z, 1.11 + seed() * 0.34)
@@ -503,7 +522,7 @@ class Settlement {
           v.scale.setScalar(1.63)
           v.rotation.set(Math.PI, 0.72, 0.156)
         }
-      } else if (kind === 'lamp') lamp(scenery, glow, x, 0, z, m.glow, 1.08)
+      } else if (kind === 'lamp') streetLight(x, z, 1.08)
       else if (kind === 'column') {
         const column = new Model(),
           gem = new Model()
@@ -519,7 +538,16 @@ class Settlement {
         }
       }
     }
-    if (id === 0 || id === 4 || id === 5 || id === 7) gate(scenery, glow, -m.rz - 0.08, m.glow)
+    if (id === 0 || id === 4 || id === 5 || id === 7) {
+      const posts = new Model(),
+        lanterns = new Model()
+      const z = -m.rz - 0.08
+      gate(posts, lanterns, z, m.glow)
+      for (const mesh of [posts.mesh(root, lit.clone()), lanterns.mesh(root, unlit.clone())]) {
+        mesh.material.transparent = true
+        this.occluders.push({ mesh, x: 0, z, r: 1.2, roof: { width: 4.35, depth: 1.35, top: 6.6 }, closeOnly: true })
+      }
+    }
     if (id === 0 || id === 5 || id === 1) {
       // Clumps of scattering leaves around the trees break up the ground texture.
       for (let i = 0; i < 1800; i++) {
@@ -639,7 +667,7 @@ export class World {
   prepare(p: Pos, visits: number[]) {
     const v = globalPoint(this.id, p)
     this.ground.update(v)
-    this.posts.update(v, p, visits)
+    this.posts.update(v, visits)
     this.surface.position.set(p.x, -0.126, p.z)
     this.zone = biome(v.x, v.z)
     const area = district(v.x, v.z)
@@ -662,10 +690,11 @@ export class World {
       if (town.ready) this.occluders = town.occluders.map(o => ({ ...o, x: o.x + x, z: o.z + z }))
     }
   }
-  update(dt: number, p: Pos, camera: T.Vector3, focus: T.Vector3, dialogue: number, festival=false) {
+  update(dt: number, p: Pos, camera: T.Vector3, focus: T.Vector3, dialogue: number, festival = false, close = false) {
     this.clock += dt
     const t = reduced ? 0 : this.clock
-    this.flora.update(p, t)
+    this.flora.update(p, t, close ? camera : undefined)
+    this.posts.fade(focus, close ? camera : undefined)
     this.water.uniforms.t.value = t
     this.twilight?.(p, t,festival)
     const dummy = this.prop
@@ -702,13 +731,17 @@ export class World {
       const depth = (u * vx + v * vz) / distance,
         side = Math.abs(u * vz - v * vx) / distance
       const block =
-        depth >= -0.28 &&
-        depth < distance + o.r &&
-        side < o.r + 0.71 + dialogue * 0.65 &&
-        ((depth - o.r) * camera.y) / distance < 5.65
+        close && o.roof
+          ? blocksView(focus, camera, { x: o.x, z: o.z, ...o.roof })
+          : !o.closeOnly &&
+            depth >= -0.28 &&
+            depth < distance + o.r &&
+            side < o.r + 0.71 + dialogue * 0.65 &&
+            ((depth - o.r) * camera.y) / distance < 5.65
       const mat = o.mesh.material as T.Material
       if (o.mesh instanceof T.InstancedMesh) mat.alphaTest = block ? 0.02 : Math.min(0.37, mat.opacity * 0.75)
-      mat.opacity += ((block ? 0.13 - dialogue * 0.109 : 1) - mat.opacity) * clamp(dt * 11)
+      if (close) mat.opacity = block ? 0 : 1
+      else mat.opacity += ((block ? 0.13 - dialogue * 0.109 : 1) - mat.opacity) * clamp(dt * 11)
       mat.depthWrite = mat.opacity > 0.75
     }
   }

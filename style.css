@@ -6244,4 +6244,735 @@ header .pages {
   .map-sector strong{font-size:14px}
   .map-sector small{font-size:10px}
 }
-@media(max-width:365px){.realm-tabs button{font-size:13px;padding:4px 5px}}
+.realm-tabs,
+.realm-line,
+.realm-note,
+.realm-route,
+.realm-legend,
+.realm-zones {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.realm-tabs {
+  gap: 2px;
+  justify-content: flex-end;
+}
+.realm-tabs button,
+.difficulties button,
+.cultivation .realm-line button {
+  padding: 6px 15px;
+  color: #b9caca;
+  border-bottom: 1px solid #9880515c;
+  font: 700 17px/1.52 var(--song);
+}
+.realm-tabs .selected,
+.difficulties .selected,
+.cultivation .selected {
+  color: var(--gold);
+  background: linear-gradient(0deg, #ebad4c26, transparent);
+  border-color: #f2c374;
+}
+.realms-sheet {
+  line-height: 1.58;
+  --hairline: 1px solid #eec48740;
+}
+.realms-sheet p,
+.realms-sheet small,
+.realm-note,
+.realm-route {
+  color: #bfd0d0;
+}
+.realms-sheet small {
+  font-size: 12px;
+}
+.realms-sheet .minor,
+.realms-sheet .primary {
+  padding: 7px 15px;
+  min-height: 36px;
+  font-size: 14px;
+  white-space: normal;
+}
+.realm-rail {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 11px;
+  margin-bottom: 15px;
+}
+.realm-rail button {
+  position: relative;
+  align-items: flex-start;
+  flex-direction: column;
+  background:
+    linear-gradient(80deg, #081620f7 2%, #09131d9e 42%, transparent 87%),
+    var(--realm) center/cover;
+  gap: 2px;
+  padding: 12px 16px;
+  border: 1px solid #c4b59163;
+  box-shadow: inset 0 0 12px #0006;
+  overflow: hidden;
+  text-shadow: 0 1px 5px #000;
+}
+.realm-rail button.selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.realm-rail b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+  font: 700 23px/1.32 var(--song);
+  letter-spacing: 0.11em;
+}
+.realm-rail b i {
+  font: 500 10px var(--sans);
+  color: #fff5d5;
+  letter-spacing: 0;
+  border: 1px solid #ffeccc91;
+  padding: 1px 3px;
+  border-radius: 2px;
+}
+.realm-rail small {
+  color: #eee5da;
+}
+.realm-main {
+  display: grid;
+  grid-template-columns: 45% 1fr;
+  gap: 20px;
+}
+.realm-vista,
+.realm-cover {
+  border: var(--hairline);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background:
+    linear-gradient(0deg, #030c14f7 0%, #030b1480 28%, transparent 68%),
+    var(--realm-pic) center/cover;
+  min-height: 349px;
+  padding: 24px 21px;
+}
+.realms-sheet h3 {
+  color: var(--chroma);
+  line-height: 1.4;
+}
+.realm-vista h3,
+.realm-cover h3 {
+  color: #ffe8ba;
+  font-size: clamp(19px, 2.1vw, 27px);
+  margin: 4px 0 13px;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 7px #001920;
+}
+.realm-vista small {
+  color: #ede0bd;
+  letter-spacing: 0.1em;
+}
+.realm-zones {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.realm-zones button,
+.realm-instance aside button {
+  border: 1px solid #d6b7792b;
+  padding: 7px 10px;
+  justify-content: space-between;
+  background: #06161f70;
+}
+.realm-zones button.selected,
+.realm-instance aside button.selected {
+  background: #ffffff0b;
+  border-color: var(--chroma);
+  color: var(--chroma);
+}
+.realm-zones button span {
+  display: flex;
+  align-items: center;
+}
+.realm-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.realm-bio {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.realm-bio h3 small {
+  margin-left: 11px;
+  color: var(--ivory);
+  font: normal 13px var(--sans);
+}
+.creature-names {
+  display: flex;
+  gap: 7px 13px;
+  flex-wrap: wrap;
+}
+.creature-names span {
+  color: #c3d1cf;
+}
+.creature-names b {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: #ff9f8d;
+}
+.sub-goal {
+  background: linear-gradient(90deg, #92743d29, #b89a5505);
+  border-left: 2px solid #ecc880b5;
+  padding: 10px 15px;
+  margin: 4px 0;
+}
+.sub-goal b,
+.r-prizes b {
+  color: var(--gold);
+}
+.realm-link {
+  color: var(--chroma);
+  padding: 6px 12px;
+}
+.realm-note {
+  justify-content: flex-start;
+  border-top: var(--hairline);
+  margin-top: 13px;
+  padding-top: 12px;
+}
+.realm-note span:first-child {
+  margin-right: auto;
+}
+.realm-instance {
+  display: grid;
+  grid-template-columns: 171px minmax(0, 1fr);
+  gap: 17px;
+}
+.realm-instance aside {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.realm-instance aside button {
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 11px;
+  gap: 2px;
+}
+.realm-instance aside span {
+  font: 700 18px/1.45 var(--song);
+}
+.realm-instance aside button svg {
+  color: var(--teal);
+}
+.realm-cover {
+  min-height: 125px;
+  padding: 15px 21px;
+  background:
+    linear-gradient(90deg, #091520fa 0%, #091520bc 46%, #09152022),
+    var(--realm-pic) center 48% / cover;
+}
+.realm-cover strong {
+  color: #fcd8a0;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  text-shadow: 0 1px 5px #000;
+}
+.realm-cover h3 {
+  margin: 0 0 5px;
+}
+.realm-cover p {
+  color: #ebf0e2;
+  max-width: 80%;
+  text-shadow: 0 1px 4px #000;
+}
+.difficulties {
+  margin: 6px 0;
+  gap: 3px;
+}
+.difficulties button {
+  font-size: 16px;
+}
+.realm-route {
+  gap: 7px;
+  margin: 10px auto;
+  font-size: 13px;
+}
+.realm-route i {
+  font-style: normal;
+}
+.realm-route .now {
+  color: var(--teal);
+}
+.low-power {
+  color: #ffa08a;
+}
+.r-prizes > div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 5px;
+  border-bottom: 1px solid #bec6cc24;
+}
+.r-prizes > div > span {
+  position: relative;
+  display: block;
+  width: 45px;
+  height: 45px;
+  flex: none;
+  border: 1px solid var(--edge);
+}
+.r-prizes > div > div {
+  flex: auto;
+}
+.r-prizes p,
+.r-foot {
+  font-size: 13px;
+}
+.r-foot {
+  margin-top: 12px;
+}
+.r-prizes .minor {
+  flex: none;
+  padding: 6px 11px;
+}
+.realms-sheet .r-prizes.archive > div:not(.lit) > span {
+  filter: grayscale(0.91);
+  opacity: 0.67;
+}
+.archive-head {
+  border: 0;
+  margin: 0;
+  padding: 0 0 8px;
+  justify-content: space-between;
+}
+.inscribe {
+  margin: 6px 0 10px;
+  padding: 7px 10px;
+  background: #caa45e10;
+  text-align: left;
+  white-space: normal;
+  border: 1px solid #eab75847;
+  color: #f1d297;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 13px;
+}
+.inscribe b {
+  display: block;
+  color: #f8dd92;
+}
+.inscribe svg {
+  flex: none;
+}
+.realm-empty {
+  text-align: center;
+  display: grid;
+  justify-content: center;
+  gap: 20px;
+  padding: 35px 0;
+}
+.cultivation {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 28px;
+}
+.cultivation h3,
+.cultivation p {
+  margin: 8px 0;
+}
+.cultivation button {
+  margin: 2px;
+}
+.cultivation .realm-line button {
+  font: 600 14px var(--sans);
+  padding: 6px;
+}
+.chapter-mark {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding: 7px;
+  border-bottom: var(--hairline);
+}
+.realm-chart {
+  position: relative;
+  display: flex;
+  width: 100%;
+  aspect-ratio: 2.24;
+  border: var(--hairline);
+  margin: 5px auto;
+  isolation: isolate;
+}
+.map-sector {
+  flex: 1;
+  background:
+    linear-gradient(177deg, #101f2dfa, #0f1b2560 40%, #081520ba),
+    linear-gradient(110deg, transparent, var(--tint)),
+    var(--realm-pic) center/cover;
+  background-blend-mode: normal, multiply, normal;
+  text-align: center;
+  padding-top: 8px;
+  border-right: var(--hairline);
+}
+.map-sector strong {
+  font: 700 18px var(--song);
+  color: #ffefc4;
+  display: block;
+}
+.realm-chart > svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+}
+.realm-chart button,
+.my-pawn {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 4px;
+  color: #b9dfed;
+  border: 1px solid #aacaca87;
+  border-radius: 50%;
+  background: #0c1725df;
+}
+.realm-chart button:active:not(:disabled) {
+  transform: translate(-50%, -50%) scale(0.96);
+}
+.realm-chart .visited {
+  color: var(--teal);
+}
+.realm-chart .lord,
+.realm-chart .den {
+  color: #ff8470;
+}
+.realm-chart .ward,
+.realm-chart .cache,
+.realm-chart .canopy {
+  color: #ffdc94;
+}
+.realm-chart .selected {
+  background: #91342f;
+  color: white;
+  box-shadow: 0 0 0 2px #edc678;
+}
+.my-pawn {
+  box-shadow:
+    0 0 0 4px #123e4f99,
+    0 0 10px 4px #74ffe2;
+  background: white;
+  pointer-events: none;
+}
+.realm-map .realm-note > div {
+  margin-right: auto;
+}
+.realm-legend {
+  justify-content: center;
+  margin-top: 16px;
+  font-size: 12px;
+}
+.realm-legend span {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+@media (max-width: 900px) {
+  .realm-zones button {
+    flex-direction: column;
+    gap: 0;
+  }
+  .realm-main {
+    grid-template-columns: 42% 1fr;
+  }
+  .realm-instance {
+    grid-template-columns: 148px 1fr;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .sky-tools {
+    grid-template-columns: repeat(2, auto);
+    width: auto;
+  }
+  .sky-tools button {
+    width: 94px;
+  }
+  .sky-tools kbd {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .panel:has(.realms-sheet) .sheet {
+    padding: 10px;
+  }
+  .panel:has(.realms-sheet) > header {
+    padding: 6px;
+    gap: 8px;
+    min-height: 42px;
+  }
+  .panel:has(.realms-sheet) > header h2 {
+    display: none;
+  }
+  .panel:has(.realms-sheet) > header > div {
+    margin: 0 auto;
+  }
+  .realm-tabs button,
+  .difficulties button {
+    font-size: 14px;
+    padding: 5px 8px;
+  }
+  .realm-rail {
+    gap: 4px;
+    margin-bottom: 9px;
+  }
+  .realm-rail button {
+    align-items: center;
+    padding: 9px 2px;
+  }
+  .realm-rail b {
+    font-size: 16px;
+    letter-spacing: 0;
+    gap: 1px;
+  }
+  .realm-rail b i {
+    display: none;
+  }
+  .realm-rail small {
+    font-size: 10px;
+  }
+  .realm-vista,
+  .realm-cover {
+    min-height: 150px;
+    padding: 12px;
+  }
+  .realm-main,
+  .realm-instance,
+  .cultivation {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .realm-column,
+  .realm-bio {
+    gap: 9px;
+  }
+  .realm-instance aside {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .realm-instance aside button {
+    padding: 5px 9px;
+  }
+  .realm-instance aside button span {
+    font-size: 14px;
+  }
+  .realm-instance aside small {
+    display: none;
+  }
+  .realm-note,
+  .realm-line {
+    gap: 6px;
+  }
+  .realm-cover p {
+    max-width: 100%;
+  }
+  .realm-zones button {
+    padding: 4px;
+  }
+  .realms-sheet .minor,
+  .realms-sheet .primary {
+    font-size: 13px;
+    padding: 6px 10px;
+  }
+  .r-prizes > div {
+    gap: 7px;
+  }
+  .r-prizes > div > span {
+    width: 35px;
+    height: 35px;
+  }
+  .r-prizes .minor {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .realm-chart {
+    aspect-ratio: 1.07;
+  }
+  .realm-chart .charted {
+    padding: 2px;
+  }
+  .charted svg {
+    width: 14px;
+    height: 14px;
+  }
+  .map-sector strong {
+    font-size: 14px;
+  }
+  .map-sector small {
+    font-size: 10px;
+  }
+}
+@media (max-width: 365px) {
+  .realm-tabs button {
+    font-size: 13px;
+    padding: 4px 5px;
+  }
+}
+
+/* 近景、俯视与角色特写 */
+#camera-tools,
+#portrait-tools {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  z-index: 2;
+  color: #fff2cf;
+  background: linear-gradient(117deg, #112f36e8, #0c1924e3);
+  border: 1px solid #fad69694;
+  box-shadow:
+    0 3px 12px #0a0e185c,
+    inset 0 0 0 2px #04131970;
+  border-radius: 5px;
+}
+#camera-tools {
+  top: calc(var(--hud-top, 2.3vw) + 44px * var(--scale));
+  right: calc(var(--scale) * 160px + 2.6vw);
+  transform-origin: 100% 0;
+  transform: scale(var(--scale));
+}
+#camera-tools button,
+#portrait-tools button {
+  gap: 6px;
+  font-family: var(--song);
+  font-weight: bold;
+  font-size: 15px;
+  color: inherit;
+  padding: 7px 11px;
+  min-height: 35px;
+}
+#camera-tools button + button,
+#portrait-tools button + button {
+  border-left: 1px solid #efd3a44d;
+}
+#camera-tools button:hover,
+#portrait-tools button:hover {
+  background: #79b5bf37;
+}
+#camera-tools svg,
+#portrait-tools svg {
+  color: #92e9dc;
+}
+#camera-tools kbd,
+#portrait-tools kbd {
+  font:
+    12px/16px Georgia,
+    serif;
+  color: #f3e2b9;
+  padding: 0 4px;
+  border: 1px solid #e2c58c72;
+  border-radius: 3px;
+}
+#hud.inspecting > :not(#portrait-tools),
+#hud.inspecting:not([hidden]) ~ :is(#system, #tip, #message) {
+  display: none;
+}
+#portrait-tools {
+  bottom: max(4.6vh, 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #091924ae;
+  width: max-content;
+  max-width: 96vw;
+  border-radius: 23px;
+  padding: 1px 8px;
+}
+#photo-guide {
+  font-size: 14px;
+  padding: 0 16px 0 13px;
+}
+#portrait-tools button {
+  flex-shrink: 0;
+  min-width: 42px;
+  min-height: 41px;
+}
+#portrait-tools [data-do^='dolly'] {
+  font:
+    24px/1 Georgia,
+    serif;
+}
+@media (max-width: 1023px), (max-height: 560px), (pointer: coarse) {
+  #camera-tools kbd,
+  #portrait-tools kbd {
+    display: none;
+  }
+  #camera-tools button {
+    font-size: 17px;
+    min-height: 42px;
+    padding: 7px 10px;
+  }
+  #camera-tools {
+    top: calc(14px + var(--scale) * 43px);
+    right: calc(var(--scale) * 151px + 13px);
+  }
+}
+@media (max-width: 640px) {
+  #camera-tools button {
+    gap: 3px;
+  }
+  #camera-tools {
+    right: 113px;
+  }
+  #photo-guide {
+    position: absolute;
+    bottom: 50px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    text-shadow:
+      0 1px 4px #000,
+      0 0 11px #000;
+  }
+}
+@media (max-width: 450px) and (orientation: portrait) {
+  #portrait-tools button {
+    min-width: 39px;
+    padding-inline: 8px;
+  }
+  #camera-tools {
+    top: 174px;
+    right: 70px;
+    flex-direction: column;
+    gap: 2px;
+    transform: scale(0.74);
+  }
+  #camera-tools button {
+    padding: 6px 9px;
+    gap: 5px;
+  }
+  #camera-tools button + button {
+    border-left: 0;
+    border-top: 1px solid #efd3a44d;
+  }
+}
+@media (max-height: 420px) {
+  #portrait-tools {
+    bottom: 7px;
+  }
+  #portrait-tools button {
+    min-height: 34px;
+    padding: 5px 9px;
+  }
+  #photo-guide {
+    display: none;
+  }
+  #camera-tools {
+    top: 45px;
+    right: 115px;
+  }
+}

@@ -7,22 +7,29 @@ import type { Relief } from './terrain'
 
 // Reuse meshes as the player crosses the continent. One material per shape, with
 // per-instance tint, leaves and a clear line of sight through the foreground.
-type Frame = { center: T.Vector2; clock: number }
+type Frame = { center: T.Vector2; view: T.Vector3; clock: number }
 function wind(material: T.MeshLambertMaterial, frame: Frame, sway = 0) {
   material.onBeforeCompile = shader => {
     shader.uniforms.eye = { value: frame.center }
+    shader.uniforms.sight = { value: frame.view }
     shader.uniforms.breeze = {
       get value() {
         return frame.clock
       },
     }
     shader.vertexShader =
-      'uniform vec2 eye; uniform float breeze; varying float curtain;\n' +
+      'uniform vec2 eye; uniform vec3 sight; uniform float breeze; varying float curtain;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
       vec2 offset=instanceMatrix[3].xz-eye;
-      curtain=smoothstep(.55,2.85,abs(offset.x))+smoothstep(3.5,8.0,offset.y)+1.-smoothstep(-1.,0.,offset.y);
+      if(sight.z>0.) {
+        float depth = dot(offset,sight.xy);
+        float side = abs(dot(offset,vec2(sight.y,-sight.x)));
+        curtain = smoothstep(.75,2.8,side) + smoothstep(sight.z,sight.z+2.8,depth) + 1.-smoothstep(-1.,0.,depth);
+      } else {
+        curtain=smoothstep(.55,2.85,abs(offset.x))+smoothstep(3.5,8.0,offset.y)+1.-smoothstep(-1.,0.,offset.y);
+      }
       transformed.x+=sin(breeze*1.65+instanceMatrix[3].x+position.z*.76)*${sway.toFixed(3)}*position.y;
       `
       )
@@ -269,7 +276,7 @@ function clusters(i: number, j: number) {
 
 export class Flora {
   root = new T.Group()
-  frame: Frame = { center: new T.Vector2(), clock: 0 }
+  frame: Frame = { center: new T.Vector2(), view: new T.Vector3(), clock: 0 }
   trees: Grove[]
   grasses = new Map<number, CoverDetail[]>()
   last: Pos = { x: Infinity, z: Infinity }
@@ -294,7 +301,11 @@ export class Flora {
       grow(pine(),.015),grow(monument()),grow(ash()),
     ]
   }
-  update(pos: Pos, t: number) {
+  update(pos: Pos, t: number, camera?: Pos) {
+    const x = camera ? camera.x - pos.x : 0,
+      z = camera ? camera.z - pos.z : 0
+    const range = Math.hypot(x, z)
+    this.frame.view.set(x / (range || 1), z / (range || 1), range)
     const o = origins[this.id],
       set = this.trees
     this.frame.center.set(pos.x, pos.z)

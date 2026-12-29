@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { Beast } from './beasts'
+import { CameraRig, viewAxes } from './camera'
+import { mountains, PortraitFocus } from './atmosphere'
 import { BeastBatch } from './beastBatch'
 import { Summons } from './spirits'
 import { Companions } from './companions'
@@ -23,6 +25,12 @@ export class Stage {
   private crowd = new BeastBatch(this.scene)
   chest = new T.Group()
   clock = 0
+  readonly view = new CameraRig()
+  private dome = mountains()
+  private focus?: PortraitFocus
+  private close = false
+  private lookAt = new T.Vector3()
+  private sight = new T.Vector3()
   camera = new T.PerspectiveCamera(38, 1, 0.1, 110)
   lens = new T.PerspectiveCamera()
   world: World
@@ -63,7 +71,7 @@ export class Stage {
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFSoftShadowMap
     this.world = new World(id)
-    this.scene.add(this.world.root, this.hero.root,this.above.root)
+    this.scene.add(this.world.root, this.hero.root, this.above.root, this.dome)
     this.scene.background = this.world.fog.color
     this.scene.fog = this.world.fog
     this.resize()
@@ -81,7 +89,49 @@ export class Stage {
     this.camera.aspect = innerWidth / innerHeight
     this.camera.updateProjectionMatrix()
   }
-  face(p: Pos, dt: number, instant = false) {
+  private face(p: Pos, dt: number, instant: boolean, g: Game, trial: boolean) {
+    const hero = g.player
+    const view = this.view.tick(dt, {
+      actor: hero.a,
+      aspect: this.camera.aspect,
+      combat: g.inCombat,
+      hunting: g.autoHunt.active,
+      guided: g.journey.guiding || g.autoHunt.active,
+      seat: this.steeds.current ? Math.max(0.34, this.steeds.current.seat - 1.204) : 0,
+      flying: g.wild.flying,
+    })
+    this.close = this.view.mode !== 'wide' && !trial && !this.conversation
+    this.dome.visible = this.close && !this.above.root.visible
+    const fov = this.close ? view.fov : 38
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov
+      this.camera.updateProjectionMatrix()
+    }
+    if (this.close) {
+      const { x, z } = hero
+      const { pitch, yaw, distance, height, shoulder } = view
+      const at = viewAxes(yaw, shoulder, 0)
+      const eye = viewAxes(yaw, shoulder, Math.cos(pitch) * distance)
+      const y = this.floor(x, z) + this.altitude
+      this.pan.set(x, y, z)
+      this.lookAt.set(x + at.x, y + height, z + at.z)
+      const camera = this.camera
+      camera.position.set(x + eye.x, this.lookAt.y + Math.sin(pitch) * distance, z + eye.z)
+      // Lift above a hillside before it can cover the player.
+      for (let i = 1; i <= 6; i++) {
+        const t = i / 6
+        const ground = this.floor(x + eye.x * t, z + eye.z * t)
+        camera.position.y = Math.max(camera.position.y, this.lookAt.y + (ground + 0.34 - this.lookAt.y) / t)
+      }
+      camera.lookAt(this.lookAt)
+      camera.updateMatrixWorld()
+      const fog = this.scene.fog as T.Fog
+      fog.near = Math.max(8.2, distance + 2.8)
+      fog.far = 42 + distance * 0.5
+      this.dome.material.uniforms.mist.value.copy(fog.color)
+      this.dome.position.copy(camera.position)
+      return
+    }
     this.pan.lerp(
       new T.Vector3(p.x, this.floor(p.x,p.z) + this.altitude * 0.57, p.z),
       instant ? 1 : 1 - Math.exp(-dt * 9)
@@ -102,8 +152,24 @@ export class Stage {
     this.camera.lookAt(this.pan.x, this.pan.y + 0.42 - this.talking * 0.47, this.pan.z - 0.61 + this.talking * 1.11)
     this.camera.updateMatrixWorld()
   }
-  aim(x: number, y: number) {
+  aim(x: number, y: number, steerFrom?: Pos) {
     this.cursor.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2)
+    if (steerFrom && this.close) {
+      // Steer from the character's position on screen. Near the horizon a
+      // ground ray would overshoot, even when clicking just beside the hero.
+      const lens = this.camera
+      const halfHeight = lens.position.distanceTo(this.lookAt) * Math.tan((lens.fov * Math.PI) / 360)
+      const goal = viewAxes(
+        this.view.yaw,
+        this.cursor.x * halfHeight * lens.aspect,
+        -this.cursor.y * halfHeight * 1.6
+      )
+      // Simulation ticks can outnumber renders. Carry the shoulder offset
+      // forward from the last camera update instead of anchoring to that frame.
+      const tx = steerFrom.x + (this.lookAt.x - this.pan.x) + goal.x
+      const tz = steerFrom.z + (this.lookAt.z - this.pan.z) + goal.z
+      return new T.Vector3(tx, this.floor(tx, tz), tz)
+    }
     this.ray.setFromCamera(this.cursor, this.camera)
     const spot = new T.Vector3()
     this.plane.constant = -this.pan.y
@@ -111,10 +177,12 @@ export class Stage {
       if (!this.ray.ray.intersectPlane(this.plane, spot)) return null
       this.plane.constant = -this.floor(spot.x,spot.z)
     }
+    if (this.close && spot.distanceTo(this.pan) > 60) return null
     return spot
   }
   project(p: Pos, h: number) {
-    const v = new T.Vector3(p.x, h + this.floor(p.x,p.z), p.z).project(this.lens)
+    const v = this.sight.set(p.x, h + this.floor(p.x, p.z), p.z).project(this.lens)
+    if (v.z > 1 || v.z < -1 || !Number.isFinite(v.x + v.y)) return { x: -10000, y: -10000 }
     return { x: ((v.x + 1) * innerWidth) / 2, y: ((1 - v.y) * innerHeight) / 2 }
   }
   useHero(hero: PlayerModel) {
@@ -201,12 +269,9 @@ export class Stage {
     this.conversation = speaker
     this.talking += ((speaker ? 1 : 0) - this.talking) * clamp(dt * 5.9)
     const m = speaker ? { x: p.x + (speaker.x - p.x) * 0.5, z: p.z + (speaker.z - p.z) * 0.5 } : p
-    this.landmarks.update(g,this.world.ground.height,this.clock)
-    this.people.draw(g, this.clock, dt,floor)
-    this.face(framing ?? m, dt, (dt === 0 && this.clock === 0) || Math.hypot(p.x - this.pan.x, p.z - this.pan.z) > 20)
-    if(!v.external)this.world.update(dt, p, this.camera.position, this.pan, this.talking,!!v.battle?.home)
-    this.chest.visible = v.active?v.finished:!g.chest.open
-    if(v.finished)this.chest.position.set(0,0,-2.7)
+    this.landmarks.update(g, this.world.ground.height, this.clock)
+    this.chest.visible = v.active ? v.finished : !g.chest.open
+    if (v.finished) this.chest.position.set(0, 0, -2.7)
     else this.chest.position.set(g.chest.x, 0, g.chest.z)
     this.hero.relics.wear(g.save.items)
     const halo = !this.hero.relics.wings.length && !g.save.items[2]
@@ -232,6 +297,16 @@ export class Stage {
         this.clock, p.move && !inAir, p.attack, p.combo, p.dash > 0, p.casting, fx.art, p.contact, inAir, distance
       )
     }
+    this.face(
+      framing ?? m,
+      dt,
+      (dt === 0 && this.clock === 0) || Math.hypot(p.x - this.pan.x, p.z - this.pan.z) > 20,
+      g,
+      !!framing
+    )
+    if (!v.external)
+      this.world.update(dt, p, this.camera.position, this.pan, this.talking, !!v.battle?.home, this.close)
+    this.people.draw(g, this.clock, dt, floor, this.close && this.view.mode === 'portrait')
     const alive = new Set<number>()
     for (const e of g.mobs) if (e.hp > 0) alive.add(e.uid)
     for (const [id, model] of this.actors) {
@@ -288,6 +363,9 @@ export class Stage {
     )
     fx.frame(g, dt, destination, halo)
     this.crowd.draw(this.actors.values(), this.clock, v.run ? -1 - v.run.id : v.realm, this.lens)
-    this.renderer.render(this.scene, this.lens)
+    if (this.close && this.view.mode === 'portrait') {
+      this.focus ??= new PortraitFocus()
+      this.focus.draw(this.renderer, this.scene, this.lens, this.hero.root, this.view.settings.distance)
+    } else this.renderer.render(this.scene, this.lens)
   }
 }

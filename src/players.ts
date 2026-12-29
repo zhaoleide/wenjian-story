@@ -1,4 +1,5 @@
 import * as T from 'three'
+import portraits from '../assets/faces.webp'
 import { Beast } from './beasts'
 import { scout, type Pack } from './bounty'
 import { mobs } from './data'
@@ -11,6 +12,73 @@ import { type Game } from './sim'
 
 const amber = 0xffc55f,
   cream = 0xfff2bc
+// At shoulder height the nearby people are often as tall on screen as the
+// player. Wrap their existing dialogue art around a shaped forehead, nose,
+// cheeks and jaw, leaving the back of the head to the separate hair mesh.
+const likeness = [
+  // Eye line origin, half-width, brow-to-chin scale, roll, horizontal bias.
+  [278, 202, 74, 110, -0.027, 0],
+  [785, 193, 69, 112, 0.124, 0],
+  [1310, 194, 69, 113, -0.022, 0],
+  [313, 709, 66, 114, -0.194, -0.085],
+  [789, 668, 74, 119, -0.115, -0.062],
+  [1299, 645, 70, 112, 0.003, 0],
+]
+const outline = [
+  // Eye-relative height, width, centre and edge depth.
+  [-1, 0.038, 0.151, 0.123],
+  [-0.927, 0.111, 0.177, 0.081],
+  [-0.765, 0.162, 0.187, 0.047],
+  [-0.625, 0.188, 0.194, 0.029],
+  [-0.503, 0.204, 0.188, 0.011],
+  [-0.438, 0.21, 0.219, 0.005],
+  [-0.365, 0.215, 0.221, 0.001],
+  [-0.258, 0.219, 0.203, 0],
+  [-0.113, 0.222, 0.201, 0],
+  [0, 0.223, 0.196, 0],
+  [0.107, 0.223, 0.202, 0],
+  [0.243, 0.224, 0.21, 0],
+  [0.442, 0.222, 0.21, 0],
+  [0.643, 0.212, 0.192, 0],
+  [0.814, 0.192, 0.151, 0],
+  [1.07, 0.062, 0.033, 0],
+]
+let pigment: T.MeshBasicMaterial | undefined
+function features(parent: T.Group, n: number) {
+  if (!pigment) {
+    const map = new T.TextureLoader().load(portraits)
+    map.colorSpace = T.SRGBColorSpace
+    map.anisotropy = 4
+    pigment = new T.MeshBasicMaterial({ map, side: T.DoubleSide })
+  }
+  const [x, y, w, h, roll, shift] = likeness[n] || likeness[[0, 2, 1, 4, 0, 1][n - 6] ?? 0]
+  const pos: number[] = [],
+    uv: number[] = [],
+    index: number[] = []
+  const columns = 24
+  for (const [row, [v, rx, front, edge]] of outline.entries()) {
+    for (let k = 0; k <= columns; k++) {
+      const t = (k * 2) / columns - 1
+      const arch = Math.sqrt(1 - t * t)
+      const lift = 0.033 * Math.exp(-((t / 0.167) ** 2) - ((v + 0.32) / 0.293) ** 2)
+      pos.push(rx * t, 0.026 + v * 0.287, edge + (front - edge) * arch + lift)
+      const dx = w * ((t * rx) / 0.223 + shift * (1 - arch)),
+        dy = -h * v
+      uv.push((x + dx - roll * dy) / 1536, 1 - (y + dy + roll * dx) / 1024)
+      if (k && row) {
+        const p = row * (columns + 1) + k,
+          q = p - columns - 1
+        index.push(q - 1, q, p, p, p - 1, q - 1)
+      }
+    }
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setIndex(index)
+  parent.add(new T.Mesh(geo, pigment))
+}
+
 function actor(face: number, body: T.Group, head: T.Group, tails: T.Group, guest: number) {
   const m = new Model(),
     h = new Model(),
@@ -26,14 +94,20 @@ function actor(face: number, body: T.Group, head: T.Group, tails: T.Group, guest
   const hair = face === 5 || face === 3 ? 0xf1eddf : face === 4 ? 0x56534f : 0x1b1420
   const skin = face === 4 ? 0xba805d : 0xffd4b3
   const woman = [1, 2, 7, 8, 11].includes(face)
+  body.scale.set(woman ? 0.699 : 0.804, woman ? 1.12 : 1.15, 0.745)
+  head.scale.set(woman ? 0.686 : 0.622, 0.515, 0.716)
+  features(head, face)
   m.loft(
     coat,
     [
       [0.09, 0.48, 0.415, -0.02],
       [0.44, 0.428, 0.346],
-      [1.1, 0.214, 0.172],
-      [1.31, 0.293, 0.187],
-      [1.477, 0.31, 0.15],
+      [0.877, 0.286, 0.22],
+      [1.086, 0.199, 0.164],
+      [1.159, 0.201, 0.166],
+      [1.327, 0.274, 0.199],
+      [1.437, 0.301, 0.174],
+      [1.494, 0.26, 0.144],
       [1.54, 0.085, 0.108],
     ],
     22,
@@ -51,31 +125,44 @@ function actor(face: number, body: T.Group, head: T.Group, tails: T.Group, guest
     .loft(
       lining,
       [
-        [1.016, 0.263, 0.209],
-        [1.165, 0.236, 0.193],
+        [1.018, 0.248, 0.206],
+        [1.092, 0.217, 0.189],
+        [1.153, 0.219, 0.19],
       ],
       22
     )
-    .rod(skin, [0, 1.4, 0], [0, 1.64, 0], 0.069)
+    .rod(skin, [0, 1.4, 0], [0, 1.655, 0], 0.089)
   for (const d of [-1, 1]) {
     m.oval(dark, [d * 0.145, 0.068, 0.07], [0.111, 0.069, 0.185])
       .rod(cream, [d * 0.177, 1.528, 0.12], [-d * 0.095, 1.233, 0.19], 0.042, 0.057)
       .tri(lining, [0, 1.036, 0.221], [d * 0.236, 0.13, 0.369], [d * 0.032, 0.205, 0.426])
       .rod(gold, [0.02 * d, 1.031, 0.222], [0.224 * d, 0.17, 0.399], 0.012, 0.023)
-      .oval(coat, [d * 0.31, 1.29, 0.041], [0.175, 0.259, 0.188], [0.14, 0, d * 0.44])
+      .oval(coat, [d * 0.317, 1.303, 0.037], [0.133, 0.205, 0.157], [0.14, 0, d * 0.391])
     const wrist: V = face === 1 && d === -1 ? [d * 0.54, 1.25, 0.36] : [d * 0.125, 1.01, 0.33]
-    m.rod(coat, [d * 0.397, 1.16, 0.06], wrist, 0.184, 0.221, 12)
-      .oval(lining, [wrist[0], wrist[1] - 0.092, wrist[2]], [0.192, 0.282, 0.154])
-      .oval(skin, [wrist[0], wrist[1] + 0.023, wrist[2] + 0.12], [0.088, 0.096, 0.107])
+    m.rod(coat, [d * 0.373, 1.16, 0.044], wrist, 0.138, 0.158, 12)
+      .oval(lining, [wrist[0], wrist[1] - 0.092, wrist[2]], [0.159, 0.244, 0.139])
+      .oval(skin, [wrist[0], wrist[1] + 0.023, wrist[2] + 0.12], [0.064, 0.043, 0.078])
     if (face !== 4) {
-      const size = face === 5 || face === 2 ? 0.16 : 0.09
+      const size = face === 5 || face === 2 ? 0.117 : 0.054
       const xx = 0.34 * d
-      m.gem(gold, [xx, 1.438, 0.062], [size, 0.146, 0.147], [0.06, 0.12, -d * 0.6])
+      m.gem(gold, [xx, 1.412, 0.103], [size, 0.081, 0.102], [0.06, 0.12, -d * 0.6])
     }
-    h.oval(hair, [d * 0.211, 0.064, 0.025], [0.069, 0.206, 0.108])
-      .oval(0x2e1a1b, [d * 0.087, 0.031, 0.194], [0.036, 0.026, 0.017], [0, 0, d * 0.14])
-      .rod(hair, [d * 0.041, 0.086, 0.201], [d * 0.148, 0.106, 0.159], 0.012, 0.01)
-      .rod(hair, [d * 0.035, 0.21, 0.11], [d * 0.199, -0.065, 0.126], 0.093, 0.012)
+    for (let j = 0; j < 4; j++) {
+      const z = 0.034 + j * 0.031
+      h.path(
+        hair,
+        [
+          [d * (0.116 + j * 0.008), 0.313, 0.036],
+          [d * (0.214 - j * 0.018), 0.21, z + 0.064],
+          [d * (0.231 - 0.006 * j), 0.086, z * 0.84],
+          [d * 0.222, -0.044, z * 0.62],
+          [d * (0.159 + j * 0.015), -0.135 - j * 0.054, -0.058 + j * 0.016],
+        ],
+        [0.051, 0.04, 0.027, 0.016, 0.002],
+        6
+      )
+    }
+    h.oval(skin, [d * 0.216, -0.043, 0.005], [0.04, 0.08, 0.037])
     if (woman) h.gem(gold, [d * 0.223, -0.12, 0.053], [0.026, 0.087, 0.031])
     if (face === 3) {
       h.rod(hair, [d * 0.135, 0.194, 0], [d * 0.26, 0.55, -0.044], 0.151, 0.003, 5).tri(
@@ -98,9 +185,9 @@ function actor(face: number, body: T.Group, head: T.Group, tails: T.Group, guest
       ribbon.mesh(tails)
     }
   }
-  h.oval(skin, [0, 0, 0], [0.23, 0.283, 0.211], [0, 0, 0], 18).oval(hair, [0, 0.139, -0.078], [0.268, 0.274, 0.252])
-  h.rod(0xae4b36, [-0.048, -0.113, 0.192], [0.049, -0.113, 0.192], 0.012)
-  h.gem(skin, [0, -0.026, 0.202], [0.028, 0.037, 0.024])
+  h.oval(skin, [0, -0.029, -0.051], [0.217, 0.233, 0.174], [0, 0, 0], 18)
+    .oval(hair, [0, 0.088, -0.111], [0.25, 0.299, 0.213], [0, 0, 0], 18)
+    .oval(hair, [0, 0.253, 0.002], [0.232, 0.157, 0.194], [0, 0, 0], 18)
   if (face !== 4) {
     h.oval(hair, [0, 0.351, -0.093], [0.151, 0.153, 0.16]).rod(gold, [0, 0.313, -0.088], [0, 0.34, -0.088], 0.153)
     if (woman || face === 3 || face === 5)
@@ -343,10 +430,13 @@ export class Players {
     this.crowd = []
   }
   constructor(public stage: T.Scene) {}
-  draw(g: Game, t: number, dt: number,floor:(x:number,z:number)=>number) {
+  draw(g: Game, t: number, dt: number, floor: (x: number, z: number) => number, portrait = false) {
+    // Keep nearby bystanders out of the entire portrait orbit. They still
+    // animate in place and reappear as soon as the player leaves the camera.
+    const inFrame = (v: Pos) => !portrait || dist(g.player, v) > 10
     const j = g.journey,
       town = j.route.sites[0]
-    if (!g.voyage.external&&!this.crowd.length && g.index !== 7) {
+    if (!g.voyage.external && !this.crowd.length && g.index !== 7) {
       for (const [k, [x, z]] of [
         [-4.82, -1.88],
         [-6.37, 4.3],
@@ -377,13 +467,14 @@ export class Players {
     }
     this.crowd.forEach((actor, k) => {
       const v = actor.root.position
-      actor.root.visible = !g.voyage.external&&dist(g.player, v) < 24
+      actor.root.visible = !g.voyage.external && dist(g.player, v) < 24
       if (!actor.root.visible) return
       if (k === 1 || k === 2) {
         v.z = actor.point.z + Math.sin(t * 0.49 + k * 2.6) * 2.29
         actor.pose(t + k, { x: v.x, z: v.z + Math.cos(t * 0.49 + k * 2.6) }, dt)
         actor.body.position.y += Math.abs(Math.cos(t * 5.2)) * 0.044
       } else actor.pose(t + k, dist(v, g.player) < 3 ? g.player : { x: town.x, z: v.z + 0.36 }, dt)
+      actor.root.visible = inFrame(v)
     })
     const markers = j.markers()
     const next = j.path[0]
@@ -416,7 +507,8 @@ export class Players {
           ? 0
           : angle(pt, g.player)
       }
-      a.root.position.set(pt.x, floor(pt.x,pt.z)+g.voyage.markerHeight(pt.high), pt.z)
+      a.root.position.set(pt.x, floor(pt.x, pt.z) + g.voyage.markerHeight(pt.high), pt.z)
+      a.root.visible = pt.prop !== 'person' || inFrame(pt)
       a.pose(pt.prop === 'beast' ? g.time : t, g.player, dt)
       if (pt.id === 'guide' || pt.id === 'escort') {
         a.root.rotation.y = pt.id === 'guide' ? angle(g.player, next) : angle(pt, j.target)

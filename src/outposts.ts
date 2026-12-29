@@ -4,6 +4,7 @@ import { Model, lit, unlit, gold, dark, type V } from './geometry'
 import { fromGlobal, lands, places, structures, type Place } from './land'
 import { landmark } from './landmarks'
 import { home } from './settlement'
+import { blocksView, type Obstacle } from './camera'
 import type { Relief } from './terrain'
 
 const wood = 0x683e2e
@@ -47,6 +48,7 @@ function coffer(m: Model, b: Model) {
 }
 function build(s: Place, origin: number, floor: Relief) {
   const root = new T.Group()
+  const obstacles: { mesh: T.Mesh; box: Obstacle }[] = []
   for (const marker of structures[s.id]) {
     const { form } = marker,
       p = fromGlobal(origin, marker),
@@ -74,6 +76,17 @@ function build(s: Place, origin: number, floor: Relief) {
       const body = data.mesh(root, mat.clone())
       body.material.transparent = true
       body.position.set(p.x, h, p.z)
+      const radius = form === 'house' ? 3.09 : form === 'camp' ? 1.92 : marker.r + 0.44
+      obstacles.push({
+        mesh: body,
+        box: {
+          x: p.x,
+          z: p.z,
+          width: radius,
+          depth: form === 'house' ? 2.56 : radius,
+          top: h + (form === 'house' ? 5.2 : 3.6),
+        },
+      })
     }
   }
   const chest = new T.Group()
@@ -87,7 +100,7 @@ function build(s: Place, origin: number, floor: Relief) {
     chest.position.set(p.x, floor.height(p.x, p.z), p.z)
     root.add(chest)
   }
-  return { root, chest }
+  return { root, chest, obstacles }
 }
 
 export class Outposts {
@@ -97,7 +110,7 @@ export class Outposts {
     private id: number,
     private floor: Relief
   ) {}
-  update(at: Pos, player: Pos, claimed: number[]) {
+  update(at: Pos, claimed: number[]) {
     for (const s of places) {
       const d = dist(at, s)
       if (s.kind === 'town' && s.zone !== 8) continue
@@ -119,14 +132,19 @@ export class Outposts {
         this.active.set(s.id, prop)
       }
       prop.chest.visible = !claimed[s.id]
-      for (const node of prop.root.children) {
-        if (!(node instanceof T.Mesh)) continue
+    }
+  }
+
+  fade(player: T.Vector3, eye?: T.Vector3) {
+    for (const prop of this.active.values()) {
+      for (const { mesh: node, box } of prop.obstacles) {
+        const material = node.material as T.Material
         const x = Math.abs(node.position.x - player.x),
           z = node.position.z - player.z
         const blocking = z > -0.22 && z < 5.3 && x < 2
         const alpha = clamp(Math.max(x - 1, Math.abs(z - 2.4) - 1.6), 0.16, 1)
-        node.material.opacity = blocking ? alpha : 1
-        node.material.depthWrite = node.material.opacity > 0.79
+        material.opacity = eye ? (blocksView(player, eye, box) ? 0 : 1) : blocking ? alpha : 1
+        material.depthWrite = material.opacity > 0.79
       }
     }
   }

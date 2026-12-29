@@ -9,6 +9,8 @@ import { MountGallery } from './mountGallery'
 import { stages } from './regalia'
 import { mounts } from './mounts'
 import { Stage } from './scene'
+import { viewAxes } from './camera'
+import { CameraPointer } from './cameraPointer'
 import { loadFloors } from './world'
 import {loadSurfaces} from './realmSurfaces'
 import { AudioScene } from './audio'
@@ -49,6 +51,8 @@ async function boot() {
       String(clamp(Math.min(innerWidth / 1320, innerHeight / 823), 0.66, 1.29))
     )
   const keys = new Set<string>()
+  const cameraPointer = new CameraPointer()
+  const overheadKey = 'wenjian.guideng.overhead'
   const input = idle()
   const panels = new Panels(g, hud, {
     redraw: () => step(0, true),
@@ -68,6 +72,7 @@ async function boot() {
   })
   function release() {
     keys.clear()
+    cameraPointer.clear()
     joy = null
     axis.x = axis.y = 0
     press = -1
@@ -148,6 +153,7 @@ async function boot() {
     panels.open('')
     hud.reset()
     stage.reset(i)
+    stage.view.reset()
     $('app').classList.add('playing')
     $('cover').hidden = true
     $('hud').hidden = false
@@ -180,8 +186,14 @@ async function boot() {
     sound.start()
     try {
       const [, hero] = await Promise.all([floors, characters.prepare(g.appearance)])
-      if (!stage) stage = new Stage(cover.renderer, g.index, hero)
-      else stage.useHero(hero)
+      if (!stage) {
+        stage = new Stage(cover.renderer, g.index, hero)
+        try {
+          if (localStorage.getItem(overheadKey) === '1') stage.view.toggle()
+        } catch {
+          /* Camera preferences are optional for local files. */
+        }
+      } else stage.useHero(hero)
       if (gallery) gallery.useHero(characters.preview(g.appearance))
       enter(g.snapshot().stage, g.save.cycle, true)
       store.remember()
@@ -301,6 +313,32 @@ async function boot() {
         step(0, true)
         return
       }
+      if (stage && ['camera', 'portrait', 'recenter', 'full-body', 'dolly-in', 'dolly-out'].includes(k)) {
+        const view = stage.view
+        if (k === 'camera') {
+          release()
+          mouse = null
+          view.toggle()
+          try {
+            localStorage.setItem(overheadKey, view.mode === 'wide' ? '1' : '0')
+          } catch {
+            /* Keep the choice in memory. */
+          }
+        } else if (k === 'portrait' || k === 'recenter') {
+          if (g.inCombat || g.journey.guiding || g.autoHunt.active) {
+            hud.toast('战斗、引路或挂机结束后可看正脸')
+            return
+          }
+          release()
+          mouse = null
+          if (k === 'portrait' && view.mode === 'portrait') view.restore()
+          else view.inspect(g.player.a)
+        } else if (k === 'full-body') view.fullBody()
+        else view.dolly(k === 'dolly-in' ? -0.205 : 0.205)
+        step(0, true)
+        return
+      }
+      if (stage?.view.mode === 'portrait') stage.view.restore()
       if (k === 'auto-hunt') {
         release()
         if (g.autoHunt.active) g.autoHunt.stop()
@@ -373,8 +411,17 @@ async function boot() {
       Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')) + axis.x
     input.dz =
       Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp')) + axis.y
+    if (stage) {
+      const view = stage.view
+      if (input.dx || input.dz) view.restore()
+      if (view.mode === 'follow') {
+        const direction = viewAxes(view.yaw, input.dx, input.dz)
+        input.dx = direction.x
+        input.dz = direction.z
+      }
+    }
     input.attack = keys.has('KeyJ') || press !== -1
-    input.aim = mouse && stage ? stage.aim(mouse.x, mouse.y) : null
+    input.aim = mouse && stage ? stage.aim(mouse.x, mouse.y, travel ? g.player : undefined) : null
     if (input.dx || input.dz) {
       destination = null
       travel = false
@@ -550,6 +597,23 @@ async function boot() {
         return
       }
     }
+    if (playing && !panels.menu && stage) {
+      if (e.code === 'KeyO' || e.code === 'KeyT' || (e.code === 'Escape' && stage.view.mode === 'portrait')) {
+        action(e.code === 'KeyO' ? 'camera' : 'portrait')
+        return
+      }
+      if (['Minus', 'Equal', 'BracketLeft', 'BracketRight'].includes(e.code)) {
+        const view = stage.view
+        if (e.code === 'Minus' || e.code === 'Equal') {
+          const dz = e.code === 'Minus' ? 0.15 : -0.15
+          if (view.mode === 'wide') stage.zoom = clamp(stage.zoom + dz, 0.82, 2.08)
+          else view.dolly(dz)
+        } else view.orbit(e.code === 'BracketLeft' ? -0.36 : 0.36, 0)
+        step(0, true)
+        return
+      }
+      if (stage.view.mode === 'portrait' && !e.code.startsWith('Shift')) stage.view.restore()
+    }
     if (e.code === 'Escape') {
       if (panels.menu === 'stable' || panels.menu === 'mirror') action('close')
       else if (panels.menu) panels.close()
@@ -640,9 +704,13 @@ async function boot() {
   }
   $('game').addEventListener('pointerdown', e => {
     if (!playing || drill || panels.menu || g.journey.scene || g.journey.newArt) return
-    g.autoHunt.stop()
     $('game').setPointerCapture(e.pointerId)
     sound.start()
+    if (stage && cameraPointer.begin(e, stage.view)) {
+      mouse = null
+      return
+    }
+    g.autoHunt.stop()
     if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.46 && !joy) {
       joy = { id: e.pointerId, x: e.clientX, y: e.clientY }
       const node = $('stick')
@@ -661,6 +729,7 @@ async function boot() {
   })
   window.addEventListener('pointermove', e => {
     if (!playing || drill || panels.menu || g.journey.scene || g.journey.newArt) return
+    if (stage && cameraPointer.move(e, stage.view)) return
     if (e.pointerId === joy?.id) {
       const vx = e.clientX - joy.x,
         vy = e.clientY - joy.y,
@@ -676,6 +745,10 @@ async function boot() {
     }
   })
   function end(e: PointerEvent) {
+    if (cameraPointer.end(e) && playing && !drill && !panels.menu && !g.journey.scene && !g.journey.newArt) {
+      mouse = { x: e.clientX, y: e.clientY }
+      cast(0)
+    }
     if (press === e.pointerId) press = -1
     if (e.pointerId === joy?.id) {
       joy = null
@@ -690,8 +763,10 @@ async function boot() {
   $('game').addEventListener(
     'wheel',
     e => {
-      if (playing && stage && !panels.menu && !g.journey.scene && !g.journey.newArt)
-        stage.zoom = clamp(stage.zoom + e.deltaY * 0.00091, 0.82, 2.08)
+      if (playing && stage && !drill && !panels.menu && !g.journey.scene && !g.journey.newArt) {
+        if (stage.view.mode === 'wide') stage.zoom = clamp(stage.zoom + e.deltaY * 0.00091, 0.82, 2.08)
+        else stage.view.dolly(clamp(e.deltaY * 0.00134 * (e.deltaMode === 1 ? 16 : 1), -0.82, 0.82))
+      }
     },
     { passive: true }
   )
@@ -754,6 +829,12 @@ async function boot() {
       }
       acc += dt
       while (acc >= 1 / 60 - 1e-9) {
+        const held = cameraPointer.hold(1 / 60)
+        if (held) {
+          g.autoHunt.stop()
+          press = held.id
+          mouse = { x: held.x, y: held.y }
+        }
         controls()
         travelTime += 1 / 60
         g.step(1 / 60, input)
@@ -786,6 +867,16 @@ async function boot() {
           ? g.state()
           : { mode: 'title', canResume: store.active || temporary, level: g.save.level, rank: rank(g.save.level) }),
         appearance: g.appearance,
+        camera:
+          playing && stage
+            ? {
+                mode: drill ? 'trial' : stage.view.mode,
+                yaw: stage.view.yaw,
+                pitch: stage.view.settings.pitch,
+                distance: stage.camera.position.distanceTo(stage.hero.root.position),
+                fov: stage.camera.fov,
+              }
+            : undefined,
         panel: drill ? 'preview' : panels.menu,
         trial: drill?.state(),
         realms:panels.menu==='realm'?panels.realmUI.describe():undefined,

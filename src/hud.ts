@@ -115,6 +115,17 @@ export class Hud {
         )
       )
       .join('')}</nav>
+    <nav id="camera-tools" aria-label="镜头">
+      <button data-do="camera" aria-keyshortcuts="O" title="切换跟随与俯视 O">${icon('orbit', 17)}<span id="view-label">俯视</span><kbd>O</kbd></button>
+      <button data-do="portrait" aria-keyshortcuts="T" id="portrait" title="近看角色 T">${icon('camera', 16)}正脸<kbd>T</kbd></button>
+    </nav>
+    <nav id="portrait-tools" aria-label="近看角色" hidden>
+      <span id="photo-guide">拖动旋转 · 滚轮缩放</span>
+      ${button('dolly-out', '拉远', '−')}${button('dolly-in', '拉近', '＋')}
+      ${button('full-body', '查看全身', '全身')}
+      ${button('recenter', '回到正脸', '正脸')}
+      ${button('portrait', '退出近照 T', '返回 <kbd>T</kbd>')}
+    </nav>
     <div id="stick"><i></i></div>
     `
     this.reset()
@@ -303,6 +314,15 @@ export class Hud {
     write('fly-label', w.flying ? '落地' : g.stable.riding ? '升空' : '御剑')
     $('fly-btn').classList.toggle('soaring', w.flying)
     $<HTMLButtonElement>('fly-btn').disabled = !w.canRide
+    const portrait = stage.view.mode === 'portrait'
+    const tools = $('portrait-tools')
+    if (tools.hidden === portrait) {
+      tools.hidden = !portrait
+      $('hud').classList.toggle('inspecting', portrait)
+      write('photo-guide', matchMedia('(pointer:coarse)').matches ? '拖动旋转 · 双指缩放' : '拖动旋转 · 滚轮缩放')
+    }
+    write('view-label', stage.view.mode === 'wide' ? '近景' : '俯视')
+    $('portrait').hidden = g.inCombat || g.autoHunt.active || !!g.journey.guiding
     this.story.update(stage)
     this.hunt()
     const boss = g.bossAlive ?? w.lord

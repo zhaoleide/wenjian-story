@@ -1,4 +1,6 @@
 const line: Record<string, string> = {
+  camera: '<path d="M3 6h4l2-3h6l2 3h4v14H3Z"/><circle cx="12" cy="13" r="4.3"/>',
+  orbit: '<path d="M5 9q-4 1-4 4c0 5 22 5 22 0q0-3-4-4M6 14l-3 2 1 4"/><circle cx="12" cy="9" r="4"/>',
   mirror:
     '<path d="M12 2l7 3 2 7-3 6-6 3-6-3-3-6 2-7zM12 5a6 7 0 1 0 0 14 6 7 0 0 0 0-14M4 22h16M10 12l3-4m-2 7 4-5"/>',
   horse: '<path d="M3 20Q3 10 10 6L9 2l4 2 4-2v5l5 7-2 4-4-1-3-3q1 5-2 8H2m7-12-5 4m11-5 1 .4M17 12l-3 3"/>',

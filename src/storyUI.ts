@@ -1,5 +1,6 @@
 import { spiritTide } from './otherworld'
 import { $, dist } from './common'
+import { bearing } from './camera'
 import { castKeys, skills, nextArt, threshold } from './data'
 import { wishesDone } from './gear'
 import { button, icon, tile } from './icons'
@@ -159,6 +160,17 @@ export class StoryUI {
           : '功法已尽数领悟'
     )
     const visible = new Set<string>()
+    // Keep projected names and quest buttons from covering one another.
+    // If a marker leaves the usable area, the compass and guide still lead to it.
+    const reserved =
+      stage.view.mode === 'follow' && markers.length && !active
+        ? Array.from(
+            document.querySelectorAll<HTMLElement>(
+              '#hud .corner, #hud .radar, #hud .sky-tools, #camera-tools, #system'
+            ),
+            el => el.getBoundingClientRect()
+          ).filter(box => box.width > 0)
+        : []
     for (const m of markers) {
       if (dist(m, p) > 16 || m.prop === 'none') continue
       const pt = stage.project(
@@ -166,6 +178,9 @@ export class StoryUI {
         g.voyage.markerHeight(m.high) + (m.prop === 'beast' ? 3.08 : m.prop === 'person' ? 2.57 : m.prop === 'gate' ? 3.02 : 2.32)
       )
       if (pt.x < 20 || pt.x > innerWidth - 20 || pt.y < 20 || pt.y > innerHeight - 18) continue
+      const span = 37 + m.label.length * 8
+      if (reserved.some(b => pt.x + span > b.left && pt.x - span < b.right && pt.y > b.top && pt.y - 39 < b.bottom))
+        continue
       visible.add(m.id)
       let label = this.labels.get(m.id)
       if (!label) {
@@ -202,8 +217,10 @@ export class StoryUI {
       const waypoint = pin ? w.local(pin) : j.path[0] || (free ? target : routeTo(j.route, p, target)[0]) || target
       const projected = stage.project(waypoint, 0.35),
         center = stage.project(p, 0.42)
-      const a =
-          free || pin
+      const orbit = stage.view.mode !== 'wide'
+      const a = orbit
+          ? bearing(stage.view.yaw, waypoint.x - p.x, waypoint.z - p.z)
+          : free || pin
             ? Math.atan2((waypoint.z - p.z) * 0.75, waypoint.x - p.x)
             : Math.atan2(projected.y - center.y, projected.x - center.x),
         r = Math.min(150, innerHeight * 0.155, innerWidth * 0.24)
@@ -212,8 +229,15 @@ export class StoryUI {
       const above = mounted ? 3.75 : relics.crest ? 4.57 : relics.wings.length ? 3.51 : 2.74
       const clearance = stage.project(p, stage.altitude + above)
       const reach = Math.sin(a) < -0.58 ? Math.min(center.y - 35, Math.max(r, center.y - clearance.y + 43)) : r
-      way.style.left = center.x + Math.cos(a) * r + 'px'
-      way.style.top = center.y + Math.sin(a) * reach + 'px'
+      if (orbit) {
+        // Anchor the compass on screen when a shallow angle puts the player's
+        // feet off-screen. Never project a target through the back of the lens.
+        way.style.left = innerWidth * 0.5 + Math.cos(a) * Math.min(269, innerWidth * 0.22) + 'px'
+        way.style.top = innerHeight * 0.445 + Math.sin(a) * innerHeight * 0.235 + 'px'
+      } else {
+        way.style.left = center.x + Math.cos(a) * r + 'px'
+        way.style.top = center.y + Math.sin(a) * reach + 'px'
+      }
       way.style.setProperty('--heading', a + 'rad')
       way.classList.toggle('aqua', !!(opt || pin))
       if (way.dataset.do !== (pin ? 'fly-pin' : 'guide')) {
@@ -292,13 +316,15 @@ export class StoryUI {
     const prompt = matchMedia('(pointer:coarse)').matches
       ? active
         ? '长按普攻，点踏云步闪避，伤重时服丹'
-        : '左手拖动移动，点坐骑换乘或点大地图选历练'
+        : '左手移动，右手拖动转镜，点正脸近看角色'
       : active
         ? '按住 J 连斩　　空格闪避　　Q 服丹　　战后按 B 换装'
         : mounted
           ? 'WASD 移动　　X 下骑　　Z 换乘　　Shift 升空　　C 坐骑谱'
           : s.level < skills[2].lv
-            ? 'WASD 移动　　C 坐骑　　G 推荐历练　　2 借雷　　按住 J 连斩　　V 主线引路'
+            ? stage.view.mode === 'follow'
+              ? 'WASD 移动　　拖动转镜　　T 近看　　按住 J 连斩　　U 挂机　　V 引路'
+              : 'WASD 移动　　C 坐骑　　G 推荐历练　　2 借雷　　按住 J 连斩　　V 主线引路'
             : 'WASD 移动　　K 装配雷法　　C 坐骑　　Shift 御剑　　G 大地图　　V 引路'
     tip.hidden = !show
     if (show) text('hint', prompt)
