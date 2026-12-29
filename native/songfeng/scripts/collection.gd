@@ -16,6 +16,7 @@ var part = 0
 var grade = 0
 var family = 0
 var tuning = false
+var inscribing = false
 var order = []
 var look = 0
 var set_preview = false
@@ -54,6 +55,7 @@ func select(tab):
 		journal.close(h.app)
 	page = tab
 	tuning = false
+	inscribing = false
 	if tab == "journal":
 		journal.open(h.app)
 	if tab == "realm":
@@ -133,6 +135,23 @@ func receive(id: String) -> bool:
 		return training.receive(self, id)
 	elif page == "journal":
 		return journal.receive(self, id)
+	elif page == "gear" and id == "runes":
+		inscribing = true
+		hold = .0
+	elif page == "gear" and inscribing:
+		if id == "done":
+			inscribing = false
+			hold = .0
+		elif id.begins_with("unseal"):
+			var i = int(id.right(1))
+			if not g.runes.toggle(i):
+				flash("击败精英、稀有妖灵或首领可获得雷纹")
+			else:
+				app.profile.write(g)
+				app.song.play("prize", .197)
+				flash("四纹齐聚    ·    雷神降临" if g.runes.full(g) else "雷纹随部位保留，换装无需重置")
+		else:
+			return false
 	elif page == "gear" and id.begins_with("inlay"):
 		part = int(id.right(1))
 		tuning = g.gear[part] > 0
@@ -353,6 +372,9 @@ func draw():
 
 
 func gear():
+	if inscribing:
+		inscriptions()
+		return
 	if tuning:
 		inlay()
 		return
@@ -431,7 +453,63 @@ func gear():
 		17,
 		h.JADE if matches >= 4 else h.DIM
 	)
-	h.words("点装备试穿或锁定。淬炼与宝石随部位保留，铭刻随装备。", mid, top + 773, 16, h.DIM)
+	h.words("点装备可试穿或锁定。淬炼、宝石和雷纹随部位保留。", left, top + 775, 16, h.DIM, h.TEXT, -1)
+	h.button(
+		"runes",
+		"雷纹   %d / 4" % g.runes.active_count(g),
+		Rect2(right - 171, top + 751, 171, 45),
+		g.runes.lit > 0,
+		"",
+		18
+	)
+
+
+func inscriptions():
+	var runes = g.runes
+	var count = runes.active_count(g)
+	var full = count == 4
+	var cap = runes.ranks.min() == 3
+	var tone = h.CHARGE if full else h.GOLD
+	h.words("雷纹    %d / 4" % count, left, top + 193, 23, tone, h.BRUSH, -1)
+	h.button("done", "回到随身", Rect2(right - 132, top + 173, 132, 40), false, "", 17)
+	h.stroke(left, top + 226, right, top + 226, Color(h.GOLD, .42))
+	for i in 4:
+		var y = top + 286 + i * 92
+		var rank = runes.ranks[i]
+		var unlocked = rank > 0
+		var lit = (runes.lit & (1 << i)) != 0
+		var equipped = runes.active(g, i)
+		var color = h.CHARGE if equipped else h.GOLD if unlocked else h.DIM
+		var icon = Vector2(left + 44, y)
+		h.slot(Rect2(left, y - 41, WIDTH, 82), Color("#0c2834"), Color(color, .408 if lit else .177))
+		h.medallion(icon, 28, h.STORM_ARTS, i, 1. if equipped else .514)
+		h.draw_arc(icon, 29., .0, TAU, 48, Color(color, .78), 1.4, true)
+		h.words(runes.NAMES[i] + "  ·  " + g.EQUIPMENT[i], left + 91, y - 15, 21, color, h.BRUSH, -1)
+		for k in 3:
+			h.diamond(left + 205 + k * 17, y - 14, 4.9, h.GOLD if k < rank else Color(h.DIM, .216), 1.331)
+		var detail = [
+			"普攻有 %d%% 概率引雷，范围附印" % (22 + maxi(rank, 1) * 8),
+			"奔雷链再弹三次" + ("，伤害 +%d%%" % ((rank - 1) * 8) if rank > 1 else ""),
+			"受伤时唤环形雷暴，间隔 %.1f 秒" % (7.5 - maxi(rank, 1)),
+			"引爆回气血 4.5%%、剑意 12，间隔 %.1f 秒" % (4. - maxi(rank, 1) * .5)
+		][i]
+		h.words(detail, left + 91, y + 17, 16, h.WHITE if unlocked else h.DIM, h.TEXT, -1)
+		if lit and not equipped:
+			h.words("待装备", right - 156, y - 14, 16, h.GOLD, h.TEXT, 1)
+		h.button(
+			"unseal" + str(i),
+			"停用" if lit else "启用" if unlocked else "未寻得",
+			Rect2(right - 117, y - 21, 101, 42),
+			lit,
+			"",
+			17
+		)
+	h.studs(mid, top + 622, WIDTH * .5, 118.)
+	h.words("雷神降临" if full else "四纹共鸣  ·  雷神降临", mid, top + 622, 22, tone, h.BRUSH)
+	h.words("四个部位同时生效时，战斗中每 2.67 秒震击周围的妖灵。", mid, top + 658, 17, h.WHITE)
+	h.words("精英、稀有妖灵与首领可掉落。先集齐四纹，再逐阶强化。", mid, top + 700, 16, h.DIM)
+	var hint = "四纹均已圆满" if cap else "再击败 %d 位此类妖灵，必获雷纹" % (runes.LIMIT - runes.dry)
+	h.words(hint, mid, top + 752, 19, h.JADE, h.HEAVY)
 
 
 func inlay():

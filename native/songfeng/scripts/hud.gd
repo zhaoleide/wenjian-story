@@ -343,6 +343,29 @@ func handle(e: Dictionary):
 				damage_text(e.at, 2.23, "衔枝 +" + str(e.restored), JADE, 22, .937, -41.)
 		"reaction":
 			damage_text(e.at, 1.82, "雷公印", GRADES[2], 19, .617, 43.)
+		"rune":
+			var name0 = g.Runes.NAMES[e.rune] + " · " + g.EQUIPMENT[e.rune]
+			prize("雷纹   %s   %d 阶    B 随身" % [name0, e.grade], CHARGE)
+			if e.grade == 1:
+				notice(
+					(
+						"四纹共鸣    ·    雷神降临"
+						if g.runes.lit == 15 and g.gear.min() > 0
+						else "寻得雷纹    " + name0 + "    ·    B 查看"
+					),
+					2.73
+				)
+		"sunder", "interrupt":
+			var blow = e.kind == "sunder"
+			damage_text(
+				e.at,
+				e.height + 1.144,
+				"破防" if blow else "打断",
+				GOLD if blow else CHARGE,
+				36 if blow else 26,
+				.951,
+				-38.
+			)
 		"fury":
 			notice(g.title(2).get_slice(" ", 0) + "震怒    留意地面预警", 2.04)
 		"ward":
@@ -817,21 +840,33 @@ func target_bar():
 	if not s:
 		return
 	gradient(Rect2(cx - 296, 0, 592, 122), Color("#0a1923b9"), Color("#04151b00"), true)
-	words(g.title(2), cx, 45, 26, WHITE, BRUSH)
+	words(("怒  ·  " if s.phase_two else "") + g.title(2), cx, 45, 26, ROSE if s.phase_two else WHITE, BRUSH)
 	studs(cx, 44, 215, 146, GOLD)
 	gauge(cx - 223, 72, 446, 10, float(s.hp) / s.maximum, Color("#aa4433"), Color("#ff9769"))
 	diamond(cx - 231, 77, 6, GOLD)
 	diamond(cx + 231, 77, 6, GOLD)
+	var open = s.broken > .0
+	gauge(
+		cx - 222,
+		85,
+		444,
+		4.9,
+		s.broken / g.Pressure.OPEN if open else s.guard / 100.,
+		MINT if open else FAWN,
+		JADE if open else GOLD,
+		false
+	)
+	words(str(s.hp) + " / " + str(s.maximum), cx - 134, 105, 15, WHITE, HEAVY)
 	if g.hazards.is_empty():
-		words(str(s.hp) + " / " + str(s.maximum), cx, 96, 15, WHITE, HEAVY)
+		var label = "破防  +44%%    %.1f 秒" % s.broken if open else ("护甲    %d  ·  连击可破" % ceili(s.guard))
+		words(label, cx + 121, 105, 16, JADE if open else GOLD, HEAVY)
 	else:
-		words(str(s.hp) + " / " + str(s.maximum), cx - 134, 97, 15, WHITE, HEAVY)
 		var active = g.hazards[0]
 		for h in g.hazards:
 			if h.warning < active.warning:
 				active = h
-		slot(Rect2(cx + 24, 86, 194, 29), Color("#40171ee0"), ROSE, 6)
-		words(g.INVOCATIONS[g.zone] + "   %.1f 秒" % active.warning, cx + 121, 100, 17, WHITE, HEAVY)
+		slot(Rect2(cx + 24, 93, 194, 29), Color("#40171ee0"), ROSE, 6)
+		words(g.INVOCATIONS[g.zone] + "   %.1f 秒" % active.warning, cx + 121, 107, 17, WHITE, HEAVY)
 
 
 func arts():
@@ -1073,7 +1108,7 @@ func world_labels():
 	for s in order:
 		if s.age < .329 or s.species == 2:
 			continue
-		var center = Atlas.world(g.zone, s.pos, s.label_height())
+		var center = Atlas.world(g.zone, s.pos, s.label_height() + s.lift())
 		if camera.is_position_behind(center):
 			continue
 		var p = camera.unproject_position(center)
@@ -1094,7 +1129,7 @@ func world_labels():
 			continue
 		var focused = s == g.selected
 		var special = s.species in [3, 4]
-		var w = 128 if special else 91 if focused else 73
+		var w = 175 if s.affix else 139 if special else 91 if focused else 73
 		if p.x < w * .5 + 12 or p.x > width - w * .5 - 12:
 			continue
 		var rect = Rect2(p.x - w * .5 - 3, p.y - 34, w + 6, 39)
@@ -1104,10 +1139,10 @@ func world_labels():
 		if focused or not g.auto_hunt or s.hp == s.maximum or special:
 			var label = g.title(s.species)
 			if special:
-				label = ("精英 · " if s.species == 3 else "稀有 · ") + label
-				slot(Rect2(p.x - 71, p.y - 34, 142, 26), Color(VOID, .671), Color(GOLD, .389), 4.)
+				label = g.Pressure.NAMES[s.affix] + ("精英 · " if s.species == 3 else "稀有 · ") + label
+				slot(Rect2(p.x - w * .5 - 2, p.y - 34, w + 4, 26), Color(VOID, .761), Color(GOLD, .389), 4.)
 			var tone = GRADES[2] if s.species == 3 else GOLD if focused or special else WHITE
-			words(label, p.x, p.y - 20, 16, tone, HEAVY)
+			words(label, p.x, p.y - 20, 16, g.Pressure.TONES[s.affix] if s.affix else tone, HEAVY)
 		gauge(
 			p.x - w / 2.,
 			p.y - 4,
@@ -1118,6 +1153,8 @@ func world_labels():
 			Color("#fa7452"),
 			false
 		)
+		if s.guard > 0.:
+			stroke(p.x - w * .5, p.y + 7., p.x - w * .5 + w * s.guard / 32., p.y + 7., GOLD, 2.7)
 		if s.conductive > .0:
 			stroke(p.x - w * .5, p.y + 3., p.x - w * .5 + w * s.conductive / 6., p.y + 3., CHARGE, 2.7)
 			diamond(p.x + w * .5 + 6, p.y - 15., 4.7, CHARGE)

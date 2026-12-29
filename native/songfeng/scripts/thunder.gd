@@ -17,6 +17,7 @@ var previous_height = .0
 var primary = -1
 var visited = []
 var next_arc = .0
+var extra = 0
 var center = Vector2.ZERO
 var next_pulse = .0
 var pulses = 0
@@ -56,6 +57,7 @@ func begin(g, slot: int, target):
 	start = g.pos
 	primary = target.id if target else -1
 	if slot == CHAIN:
+		extra = g.runes.ranks[1] if g.runes.active(g, 1) else 0
 		visited.clear()
 		next_arc = .0
 		previous = start
@@ -167,7 +169,7 @@ func jump(g):
 	var chest = neighbor.chest_height()
 	effect(g, CHAIN, path, previous, dest, beat, .0, previous_height, chest)
 	visited.append(neighbor.id)
-	var multiplier = [1.639, 1.293, 2.287][path] * pow(.959, beat)
+	var multiplier = [1.639, 1.293, 2.287][path] * pow(.959, beat) * (1. + .08 * maxi(0, extra - 1))
 	var detonate = neighbor.conductive > .0
 	if detonate:
 		neighbor.conductive = .0
@@ -176,8 +178,9 @@ func jump(g):
 	g.confirm(CHAIN, 1, beat == 0)
 	previous = dest
 	previous_height = chest
-	if visited.size() < [4, 6, 2][path]:
-		next_arc = g.elapsed + LEAP
+	if visited.size() < [4, 6, 2][path] + (3 if extra else 0):
+		# Keep all nine hops inside Relay, even with uneven frame boundaries.
+		next_arc = g.span * g.MIDPOINT[CHAIN] + visited.size() * .054 if extra else g.elapsed + LEAP
 
 
 func area(g, slot: int, point: Vector2, beat: int):

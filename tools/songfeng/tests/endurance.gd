@@ -26,7 +26,13 @@ func _initialize():
 				if e.kind == "drop":
 					drops += 1
 			g.events.clear()
-			if g.foes.size() > 7 or g.returns.size() > 6 or g.pickups.size() > 9 or g.last_items.size() > 6:
+			if (
+				g.population() != 10
+				or g.foes.size() > 11
+				or g.returns.size() > 10
+				or g.pickups.size() > 11
+				or g.last_items.size() > 6
+			):
 				print("FAIL unbounded state")
 				quit(1)
 				return

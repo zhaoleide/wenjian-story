@@ -24,7 +24,9 @@ const FOLEY = [
 	"arc",
 	"clap",
 	"gather",
-	"roll"
+	"roll",
+	"prize",
+	"splinter"
 ]
 var day: AudioStreamPlayer
 var battle: AudioStreamPlayer
@@ -202,6 +204,23 @@ func handle(e: Dictionary):
 				play("edge2", .309, .873)
 		"hit":
 			contact(e)
+		"sunder":
+			play("splinter", .539 if e.boss else .323, .84 if e.boss else 1.14)
+		"interrupt":
+			play("shatter", .223, 1.31)
+		"land":
+			play("body", .206, .769)
+		"fury":
+			play("roll", .389, .71)
+			play("heavy", .281, .83)
+		"drop":
+			if e.rank >= 3:
+				play("prize", .357 if e.rank == 4 else .23, 1.04 if e.rank == 4 else 1.32)
+		"rune":
+			play("prize", .354, .93)
+		"proc":
+			if e.rune != 3:
+				play("arc", .152 if e.rune == 4 else .241, .976 if e.rune == 0 else .839)
 		"wound":
 			play("strike", .329, .68)
 		"gear":

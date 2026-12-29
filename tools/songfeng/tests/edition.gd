@@ -2,7 +2,7 @@ extends "controls.gd"
 
 
 func run():
-	check(ProjectSettings.get_setting("application/config/version") == "0.6.0", "release version")
+	check(ProjectSettings.get_setting("application/config/version") == "0.7.0", "release version")
 	check(ProjectSettings.get_setting("rendering/rendering_device/driver.macos") == "metal", "Mac driver")
 	for path in [
 		"art/Travellers.glb",
@@ -16,6 +16,12 @@ func run():
 		"scripts/cinema.gd",
 		"art/StormArts.png",
 		"scripts/thunder.gd",
+		"scripts/pressure.gd",
+		"scripts/offerings.gd",
+		"scripts/runes.gd",
+		"shaders/corona.gdshader",
+		"sound/splinter.wav",
+		"sound/prize.wav",
 		"scripts/tempest.gd",
 		"scripts/filament.gd",
 		"sound/gather.wav",

@@ -20,6 +20,8 @@ const Patrol = preload("res://scripts/patrol.gd")
 var patrol = Patrol.new()
 const Cultivation = preload("res://scripts/cultivation.gd")
 var arts = Cultivation.new()
+const Runes = preload("res://scripts/runes.gd")
+var runes = Runes.new()
 var hp: int
 var level = 1
 var xp = 0
@@ -386,6 +388,7 @@ func snapshot() -> Dictionary:
 		"journal": journal.snapshot(),
 		"patrol": patrol.snapshot(),
 		"arts": arts.snapshot(),
+		"runes": runes.snapshot(),
 		"families": styles,
 		"marks": traits,
 		"seals": seals.duplicate(),
@@ -497,6 +500,10 @@ func restore(data: Dictionary) -> bool:
 	var circuit = Patrol.new()
 	if not circuit.read(data, self, chapter):
 		return false
+	var engravings = Runes.new()
+	if not engravings.read(data, self):
+		return false
+	runes = engravings
 	patrol = circuit
 	arts = training
 	journal = chapter

@@ -14,6 +14,7 @@ const GRADES = preload("res://scripts/wardrobe.gd").GLEAM
 
 const Tempest = preload("res://scripts/tempest.gd")
 var tempest = Tempest.new()
+var extras = preload("res://scripts/offerings.gd").new()
 var rng = RandomNumberGenerator.new()
 var trace = shader(TRACE)
 var emblem = shader(EMBLEM)
@@ -83,6 +84,7 @@ func _ready():
 	crescent = sweep_mesh(3.514, 32, 1.4)
 	wheel = sweep_mesh(6.199, 64, .694)
 	add_child(arts)
+	extras.ready(self)
 	spark = ray_mesh()
 	crystal = PrismMesh.new()
 	crystal.size = Vector3(.193, .361, .195)
@@ -312,6 +314,8 @@ func show_drop(e: Dictionary):
 	}
 	pillar(point(e.at), Color(color, .789), 3.96 if trophy else 2.32, .817 if trophy else .55, span * .927)
 	circle(point(e.at), 1.31 if trophy else .614, color, span * .879)
+	if e.rank >= 3:
+		extras.rare_drop(self, point(e.at), e, span)
 	if trophy or e.rank >= 3:
 		arts.flecks(node.position, color, 1., 1.82, 2.55, .905, span * .836, .085)
 		circle(point(e.at), .837, FILIGREE, span * .69, .178, 2.)
@@ -327,6 +331,8 @@ func handle(e: Dictionary):
 	arts.simple = simple
 	var p = point(e.get("at", Vector2.ZERO))
 	match e.kind:
+		"proc", "rune", "sunder", "fury", "stun", "land":
+			extras.handle(self, p, e)
 		"down", "verdict", "round":
 			clear_storm()
 		"spawn":
@@ -468,6 +474,7 @@ func stream(dt: float, rig: Skeleton3D, bone: int, attack: int):
 func cycle(dt: float, g, cam: Camera3D):
 	time += dt
 	arts.advance(dt, cam)
+	extras.step(self, g)
 	for i in petals.size():
 		var petal = petals[i]
 		petal.visible = g.shield > 0
@@ -538,6 +545,11 @@ func cycle(dt: float, g, cam: Camera3D):
 			"spark":
 				f.node.position = f.a.lerp(f.b, ease) + Vector3.UP * (f.curve * sin(t * PI) - .217 * t * t)
 				f.node.scale = f.scale * (1. - t * .821)
+			"crown":
+				f.node.rotation.y += dt * 4.47 * f.spin
+				f.node.position.y = f.a.y + 1.74 * t * t
+				f.node.scale = f.scale * (.654 + .573 * ease)
+				f.node.set_instance_shader_parameter("beat", t * 3.)
 			"pillar":
 				f.node.scale = f.scale * Vector3(.733 + .39 * ease, 1., 1.)
 		f.node.set_instance_shader_parameter("tint", Color(f.ink, f.ink.a * a))
@@ -545,6 +557,7 @@ func cycle(dt: float, g, cam: Camera3D):
 
 func wipe():
 	arts.wipe()
+	extras.wipe()
 	for petal in petals:
 		petal.visible = false
 	reticle.visible = false

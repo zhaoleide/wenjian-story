@@ -19,6 +19,8 @@ var wins = 0
 var grades = [0, 0, 0, 0, 0]
 var recent = []
 var top_item = {}
+var runes = 0
+var shattered = 0
 
 
 func account(e: Dictionary, z: int):
@@ -51,6 +53,10 @@ func account(e: Dictionary, z: int):
 			recent.push_front(item)
 			if recent.size() > 5:
 				recent.pop_back()
+		"rune":
+			runes += 1
+		"sunder":
+			shattered += 1
 		"resource", "first", "cache":
 			jade += e.get("jade", 0)
 			seals += e.seals
@@ -105,6 +111,7 @@ func draw(h):
 	h.stroke(x + 402, y + 248, x + 402, y + 588, Color(h.GOLD, .338))
 	var edge = x + 439.
 	h.words("最近拾取", edge, y + 256, 21, h.GOLD, h.BRUSH, -1)
+	h.words("破防 %d 次    雷纹 +%d" % [shattered, runes], x + 1006, y + 256, 17, h.CHARGE, h.TEXT, 1)
 	if recent.is_empty():
 		h.words("按 U 自动修行，拾取后在此查看", edge + 285, y + 403, 18, h.DIM, h.TEXT)
 	for j in recent.size():

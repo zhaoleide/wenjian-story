@@ -98,7 +98,11 @@ func endurance():
 				gap += 1
 				worst = maxi(gap, worst)
 				check(
-					g.foes.size() <= 10 and g.hazards.size() <= 5 and g.pickups.size() <= 10,
+					(
+						g.foes.size() <= (15 if k != 3 else 10)
+						and g.hazards.size() <= 5
+						and g.pickups.size() <= 15
+					),
 					"bounded battle"
 				)
 				for e in g.events:

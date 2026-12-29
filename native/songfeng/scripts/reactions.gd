@@ -13,6 +13,7 @@ var hinges = []
 var collapse = Transform3D.IDENTITY
 var drift = .0
 var dissolve_only = false
+var finishing = false
 
 
 func strike(hit: Dictionary, role: int, family: String):
@@ -28,6 +29,7 @@ func strike(hit: Dictionary, role: int, family: String):
 	)
 	var launch = slot in [2, 3, 5, 8, 9, 11] or finisher or hit.get("discharge", false)
 	var light = slot < 0 or hit.get("beat", 0) < 0
+	finishing = role != 2 and hit.get("lethal", false) and (launch or (slot >= 9 and hit.critical))
 	var force = .39 if light else 1.
 	if hit.critical:
 		force *= 1.25
@@ -159,7 +161,7 @@ func fall(family: String, joints: Dictionary, radius: float, vanished: bool):
 			hinge(joints, "Tail", Vector3(.0, -.598 * side, .121))
 			hinge(joints, "Jaw", Vector3(.539, .0, .0))
 			hinge(joints, "Chest", Vector3(.348, .0, .132 * side))
-	var rest = local * distance * .611
+	var rest = local * (maxf(.878, distance * 2.7) if finishing else distance * .611)
 	rest.y = sink * radius
 	collapse = Transform3D(Basis.from_euler(Vector3(pitch, side * drift, roll)), rest)
 
@@ -172,6 +174,10 @@ func release(t: float):
 	# Give a defeating blow time to read before the creature hits the floor.
 	var flight = sin(PI * smoothstep(.0, .566, t))
 	position += get_parent().basis.inverse() * direction * flight * distance
-	position.y += flight * (.11 + .64 * height)
+	if finishing:
+		var u = clampf(t / .728, .0, 1.)
+		position.y += 4. * u * (1. - u) * (.476 + height)
+	else:
+		position.y += flight * (.11 + .64 * height)
 	for row in hinges:
 		row[0].quaternion = row[1].slerp(row[2], smoothstep(.074, .687, t))

@@ -253,4 +253,28 @@ for start in [0.102, 0.253, 0.371, 0.616, 0.67, 0.92, 1.203]:
     roll += noise(t, 89, 797) * arc(t, start, 0.035 + start * 0.061) * np.exp(-1.967 * start) * 0.851
 save("roll", roll, 0.559)
 
+# Ivory pieces skitter inside a lacquer chest. Surface modes are inharmonic,
+# with small delayed reflections so a rare drop reads above busy combat.
+t = clock(1.297)
+chest = noise(t, 595, 7801) * np.exp(-69 * t) * 0.86 + thud(t, 431, 107, 35) * np.exp(-35 * t)
+for start in [0.0, 0.034, 0.121, 0.158, 0.213, 0.259, 0.387]:
+    lag = np.maximum(0.0, t - start)
+    hz = rng.uniform(1146, 2052)
+    for ratio, tail in [(1.0, 0.241), (1.72, 0.377), (2.291, 0.199), (3.113, 0.099)]:
+        chest += ring(lag, hz * ratio, tail) * np.exp(-5.91 * start) * 0.47 / ratio
+    chest += noise(t, 1180, 7263) * arc(t, start, 0.005) * np.exp(-3.0 * start)
+chest += noise(t, 1602, 10377) * arc(t, 0.234, 0.192) * 0.162
+save("prize", chest, 0.317)
+
+# Fracturing stone plate with a deeper impact and a loose metallic rattle.
+t = clock(0.948)
+plate = 2.16 * thud(t, 317, 68, 37) * np.exp(-12 * t) + noise(t, 82, 348) * arc(t, 0.103, 0.117) * 1.36
+plate += noise(t, 420, 7692) * np.exp(-24 * t) * 1.79
+for start in [0.0, 0.028, 0.065, *rng.uniform(0.085, 0.459, 20)]:
+    lag = np.maximum(0.0, t - start)
+    plate += (
+        ring(lag, rng.uniform(796, 5703), 0.069) * 0.568 + noise(t, 404, 8397) * arc(t, start, 0.006)
+    ) * np.exp(-4 * start)
+save("splinter", plate, 0.352)
+
 print("Foley", len(list(DEST.glob("*.wav"))), "sounds")

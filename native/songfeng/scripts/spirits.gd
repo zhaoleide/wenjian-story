@@ -5,6 +5,10 @@ const Atlas = preload("res://scripts/atlas.gd")
 var species: int
 var kind: String
 var body: Node3D
+const Pressure = preload("res://scripts/pressure.gd")
+var stance = Node3D.new()
+var mantle
+var roar = .0
 var recoil = preload("res://scripts/reactions.gd").new()
 var mat: ShaderMaterial
 var shadow: MeshInstance3D
@@ -25,7 +29,8 @@ var shine = .0
 
 
 func _init():
-	add_child(recoil)
+	add_child(stance)
+	stance.add_child(recoil)
 
 
 func model_for(spirit) -> String:
@@ -64,6 +69,10 @@ func setup(spirit, land, art):
 		(2.781 if kind in ["wyrm", "crawler"] else 1.652) * radius,
 		(1.37 if species == 1 else 2.684) * radius
 	)
+	if species == 2 or spirit.affix:
+		var flame = species == 2 or spirit.affix == Pressure.FLAME
+		var color = Color(1.962, .149, .021) if species == 2 else Pressure.TONES[spirit.affix]
+		mantle = art.extras.ribbon(art, self, Color(color, .73 if flame else .496), flame)
 	last = spirit.pos
 	phase = spirit.id * 2.399
 	rotation.y = atan2(spirit.face.x, spirit.face.y)
@@ -85,6 +94,46 @@ func flash(dt: float):
 		return
 	shine = maxf(.0, shine - dt)
 	mat.set_shader_parameter("contact_glow", gleam * smoothstep(.0, .118, shine))
+
+
+func aftermath(dt: float, s):
+	var peak = s.lift()
+	var wounded = (
+		smoothstep(.0, .21, s.broken)
+		* smoothstep(.0, .126, (Pressure.OPEN if species == 2 else 1.561) - s.broken)
+	)
+	var landing = smoothstep(.0, .195, s.prone) if s.air <= .0 else (1. - smoothstep(.0, .209, s.air))
+	landing = clampf(landing, .0, 1.)
+	var twitch = .068 * sin(s.age * 67.) * minf(1., s.shock * 6.)
+	stance.rotation = Vector3(
+		-.167 * peak + .264 * wounded + .212 * landing,
+		twitch,
+		.313 * peak + (.577 if kind in ["moth", "wisp", "bird"] else .364) * landing + twitch
+	)
+	stance.position.y = (
+		peak - radius * (.212 * wounded + (.523 if kind in ["moth", "wisp", "bird"] else .221) * landing)
+	)
+	if s.shock > 0.:
+		mat.set_shader_parameter("surge", Vector3(.108, .781, 1.729) * (.51 + 5. * twitch))
+	if not mantle:
+		return
+	var boss = species == 2
+	if s.phase_two and boss:
+		roar = minf(1., roar + dt * 2.71)
+		stance.scale = Vector3.ONE * (1. + .109 * smoothstep(.0, .93, roar))
+	var live = s.phase_two if boss else (s.affix != Pressure.PLATE or s.guard > .0)
+	mantle.visible = live and s.broken <= 0. and not dead
+	if mantle.visible:
+		var t = s.age * 1.64
+		var k = radius * (.916 + .077 * sin(t * 3.) + .179 * roar)
+		mantle.scale = Vector3(k, k * .893, k)
+		mantle.rotation = Vector3(.19 * sin(t), t, .13 * cos(t))
+		mantle.position.y = stance.position.y + radius * (.625 + .141 * sin(t))
+		mantle.set_instance_shader_parameter("beat", t)
+		var shade = Color(1.035, .089, .013) if boss else Pressure.TONES[s.affix] * .62
+		mat.set_shader_parameter("aspect", Vector4(shade.r, shade.g, shade.b, t * .461 + .1))
+	else:
+		mat.set_shader_parameter("aspect", Vector4.ZERO)
 
 
 func advance(dt: float, s):
@@ -117,8 +166,9 @@ func advance(dt: float, s):
 	body.scale = Vector3.ONE * radius * (.162 + .838 * age_scale)
 	mat.set_shader_parameter("charge", s.conductive)
 	mat.set_shader_parameter("surge", Vector3(.92, .43, .162) * stagger + Vector3(.614, .137, .011) * duck)
+	aftermath(dt, s)
 	shadow.set_instance_shader_parameter(
-		"density", age_scale * (.95 - .42 * jump) * (1. - minf(.63, recoil.position.y))
+		"density", age_scale * (.95 - .42 * jump) * (1. - minf(.63, recoil.position.y + s.lift() * .67))
 	)
 	if s.embers > 0:
 		mat.set_shader_parameter("surge", Vector3(1.173, .132, .014) * (.816 + .321 * sin(s.age * 13.)))
@@ -296,12 +346,15 @@ func coil(t: float, walk: float, duck: float, jump: float, stagger: float):
 
 func retire(vanished = false):
 	dead = true
+	if mantle:
+		mantle.visible = false
 	fall = 0.
 	recoil.fall(kind, joints, radius, vanished)
 
 
 func fade(dt):
 	fall = minf(1., fall + dt * (2.92 if recoil.dissolve_only else 1.704))
+	stance.position.y = move_toward(stance.position.y, .0, dt * 3.9)
 	recoil.release(fall)
 	flash(dt)
 	var t = smoothstep(.233, .994, fall)

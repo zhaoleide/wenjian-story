@@ -13,6 +13,7 @@ uniform vec3 spirit_light=vec3(0.);
 uniform vec3 surge=vec3(0.);
 uniform vec3 contact_glow=vec3(0.);
 uniform float charge=0.;
+uniform vec4 aspect=vec4(0.);
 uniform bool creature=false;
 uniform bool practice=false;
 uniform float dissolve=0.;
@@ -189,6 +190,12 @@ void fragment(){
         amb*=mix(vec3(.73,.797,.904),vec3(1.014,1.036,1.071),sky);
         amb+=vec3(.081,.164,.225)*rim*(1.-sky*.56);
         amb+=vec3(.39,.16,.084)*metal*pow(max(0.,dot(normal,normalize(eye+vec3(-.712,.145,.192)))),29.);
+    }
+    if(creature && aspect.a>0.){
+        float runs=pos.y*1.35+.176*sin(pos.x*4.61+pos.z*2.91)-aspect.w;
+        float edge=1.-smoothstep(.012,.049+min(.1,fwidth(runs)),abs(fract(runs)-.5));
+        amb+=aspect.rgb*(.084+.737*rim+edge*.129);
+        c=mix(c,c*vec3(.57,.58,.63)+aspect.rgb*.156,.596);
     }
     if(practice){
         c=mix(c,vec3(.13,.35,.44),.287);

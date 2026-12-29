@@ -663,7 +663,7 @@ func select(p: Vector2):
 		# anchor remains selectable throughout the same reaction.
 		var centers = [Atlas.world(game.zone, s.pos, s.chest_height())]
 		var model = living.get(s.id)
-		if model and model.recoil.duration > .0:
+		if model and (model.recoil.duration > .0 or s.air > 0. or s.prone > 0. or s.broken > 0.):
 			centers.append(model.recoil.to_global(Vector3.UP * s.chest_height()))
 		for center in centers:
 			if camera.is_position_behind(center):
