@@ -4,6 +4,7 @@
 
 | 用途 | 原图 | 完整提示词 | 游戏实际使用 |
 | --- | --- | --- | --- |
+| 女剑仙造型与五幅剧情图 | [制作说明](jianxian/README.md) | [设定](jianxian/design.txt) | [骨骼模型](../assets/jianxian.glb)、[肖像](../assets/jianxian.webp)、[灯市](../assets/river-jianxian.webp) |
 | 上元夜主视觉 | [river.png](river.png) | [river.txt](river.txt) | [river.webp](../assets/river.webp) |
 | 云行舟、唐梨、沈照夜、白芥、周伯、闻栖白 | [faces.png](faces.png) | [faces.txt](faces.txt) | [faces.webp](../assets/faces.webp) |
 | 第一至四章插图 | [scrollA.png](scrollA.png) | [scrollA.txt](scrollA.txt) | [一](../assets/ink-0.webp)　[二](../assets/ink-1.webp)　[三](../assets/ink-2.webp)　[四](../assets/ink-3.webp) |
