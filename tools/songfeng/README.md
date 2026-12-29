@@ -1,36 +1,84 @@
 # 松风台美术工具
 
-[Godot 工程与操作](../../native/README.md)里的模型已可直接运行。这里的工具供编辑模型、构建关卡和发行测试使用。命令从仓库根目录执行。
+[Godot 试玩工程](../../native/README.md)已包含可直接运行的模型、音频和贴图。要编辑和重建，以下命令从仓库根目录执行。创作工程 ZIP 内的根目录名为 `Songfeng`。
 
-## 还原场景
+## 角色与转职
 
-建模使用 Blender 4.3.2 和 Python 3。门匾从 `/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc` 生成轮廓，Linux 可安装 `fonts-noto-cjk`。模型工具会调用 [weave.py](../jianxian/weave.py) 和 [pack.py](../jianxian/pack.py)。仅重建山石和植被原型时需要取得外部几何数据，游戏运行和导出都无需下载。
+[wardrobe.py](wardrobe.py) 使用云行舟的 57 根骨骼制作 20 件装备与 4 个突破部件，沿用原角色的绑定姿势。游戏在 [wardrobe.gd](../../native/songfeng/scripts/wardrobe.gd) 中选择部件、同步动作与染色。炼气保留角色基础轮廓。境界、装备和淬炼数据分别保存。
 
 ```bash
-python3 tools/songfeng/polyhaven.py
-python3 tools/songfeng/layout.py
-blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/build.py
-blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemble.py
-python3 tools/songfeng/check_models.py output/songfeng/models/*.glb
+blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/wardrobe.py
+python3 tools/songfeng/check_models.py output/songfeng/Regalia.glb
+blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/fitting_room.py
+blender -b output/songfeng/YunWardrobe.blend --python-exit-code 1 --python tools/songfeng/check_blend.py
 ```
 
-输出写在 `output/songfeng/`。其中 `Songfeng.blend` 将 305 个静态摆件按关卡坐标放在同一场景，重复物件共用网格。材质预览或渲染视图可查看贴图。Blender 文件使用辅助灯光和材质。游戏中的日夜、薄雾、水面反射、动画和技能由 Godot 实时计算。若要在重建后额外渲染总览，可给 `assemble.py` 的命令加上 `-- --proof`。
+- `fitting_room.py` 需要 `output/jianxian/yun-xingzhou.blend`。从 Git 开始时，先按[女剑仙制作说明](../../art/jianxian/README.md)安装依赖并运行 `npm run model:build`。创作工程 ZIP 已含这个文件和四张转换好的贴图，可直接运行上面的命令。
+- 打开 `output/songfeng/YunWardrobe.blend`，展开「境界」「装备」集合，同时切换显示器和相机图标。默认化神配仙品。隐藏全部境界集合可查看炼气。每组装备保留一套，也可单独显隐具体部件。切换初始长剑时先隐藏另一把剑。
+- 选中 `YunXingzhou` 骨架，在动作编辑器切换 12 个动作。检查脚本在每个动作的 5 个时间点计算所有部件的变形范围，能发现错绑和异常位移。衣料交叠还需目视检查。
+- 游戏使用 `native/songfeng/art/Regalia.glb` 和 `jianxian.glb`。重建后从 `output/songfeng/Regalia.glb` 和 `assets/jianxian.glb` 复制相应文件。保留骨骼名、动作名、形态键与同名 `.import` 设置。实时发色、衣料、剑光、日夜与技能以 Godot 为准。
 
-只改一个模型时，可以在 `build.py` 的命令末尾加上 `-- Tower`。确认效果后，把需要的 GLB 从 `output/songfeng/models/` 复制到 `native/songfeng/art/Stage/`。修改布局后还需把 `output/songfeng/Terrace.json` 复制到 `native/songfeng/art/`。已有的同名 `.import` 文件包含关节、网格和细节层级设置，请一并保留。完成后运行 `python3 tools/songfeng/test.py`。
+## 地图与生物
 
-| 源文件 | 用途 |
+建模环境为 Blender 4.3.2 和 Python 3。门匾轮廓使用 `/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc`，Linux 可安装 `fonts-noto-cjk`。首次从仓库还原山石和植物时运行 `python3 tools/songfeng/polyhaven.py` 获取缺少的几何文件。创作工程 ZIP 已包含这些输入，下面只做离线校验。
+
+```bash
+python3 tools/songfeng/polyhaven.py --offline
+python3 tools/songfeng/layout.py
+blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/build.py
+python3 tools/songfeng/check_models.py output/songfeng/models/*.glb
+blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemble.py
+```
+
+`output/songfeng/Songfeng.blend` 含松风台及周边 305 个静态摆件。只重建单个模型可在 `build.py` 命令末尾加 `-- Tower`。将确认后的 GLB 从 `output/songfeng/models/` 复制到 `native/songfeng/art/Stage/`。修改中心布局时还需把 `output/songfeng/Terrace.json` 复制到 `native/songfeng/art/`。保留同名导入设置。
+
+### 生成全景
+
+[world_layout.gd](world_layout.gd) 从 Godot 运行时读取各地摆件、地形与花草位置。导出坐标时使用有显示设备的渲染器，避免无图形模式下读取不到 MultiMesh 矩阵。创作工程可直接从已有 `Regions.json` 组装。
+
+```bash
+godot --headless --editor --path native/songfeng --import
+godot --path native/songfeng --script "$PWD/tools/songfeng/world_layout.gd" -- "$PWD/output/songfeng/Regions.json"
+blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemble.py -- --world
+blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/songfeng/check_blend.py
+```
+
+0.3.0 完整的 `Shanhai.blend` 包含 3,234 个静态摆件与三处地形，重复物件共享网格。材质预览或渲染视图可查看打包的贴图。角色、天气、水面特效、动态草叶与战斗由游戏实时绘制。无图形模式导出会省略花草实例。给 `assemble.py` 加 `-- --world --proof` 可额外渲染一张全景。
+
+| 工具 | 用途 |
 | --- | --- |
 | [terrace.py](terrace.py)、[timbers.py](timbers.py) | 鹤纹石台、栏杆、牌楼、廊桥、灯与塔楼 |
-| [garden.py](garden.py)、[natural.py](natural.py) | 枫树、山松、花草、湖岸与远山 |
-| [spirits.py](spirits.py)、[crane.py](crane.py)、[sword.py](sword.py) | 妖灵、丹顶鹤与御剑 |
-| [forge.py](forge.py)、[layout.py](layout.py) | 几何工具、可复用场景坐标 |
-| [check_models.py](check_models.py) | 检查 23 个模型的网格、UV、法线、顶点色与关键部件名称 |
-| [test.py](test.py)、[package_mac.py](package_mac.py) | 验证游戏行为、导出 Mac 本地临时签名试玩包 |
+| [garden.py](garden.py)、[natural.py](natural.py)、[grove.py](grove.py) | 枫树、山松、竹林、紫藤、花草、湖岸与远山 |
+| [settlement.py](settlement.py)、[artisan.py](artisan.py) | 民居、摊位、匠人、熔炉、问道碑与凌霄剑柱 |
+| [spirits.py](spirits.py)、[bestiary.py](bestiary.py)、[crane.py](crane.py)、[sword.py](sword.py) | 妖灵、首领、丹顶鹤与御剑 |
+| [forge.py](forge.py)、[layout.py](layout.py) | 几何工具、场景坐标 |
+| [check_models.py](check_models.py) | 默认检查 43 个场景和生物模型，再校验换装文件的 24 个部件、骨骼顺序与权重 |
+| [test.py](test.py)、[package_mac.py](package_mac.py) | 14 组行为测试及 Mac 试玩包导出 |
 
-## 资源约定
+空间以米计，glTF 使用 Y 轴向上、角色面向 +Z 的局部坐标。Blender 源文件中对应 `(x, -z, y)`。每件摆件的角度以度为单位，围绕竖轴旋转，`vertical` 指定额外的高度缩放。场景网格的 `COLOR_0` 保存顶点颜色，第一套 UV 对应贴图。导出后用 `round(UV2.x * 16)` 选择表面类型，用 `1 - UV2.y` 还原顶点遮蔽。[land.gd](../../native/songfeng/scripts/land.gd) 按部件名分配材质。
 
-- 空间以米计，使用 glTF 的 Y 轴向上、角色面向 +Z 的局部坐标。Blender 源文件中对应 `(x, -z, y)`。每件摆件的角度以度为单位，围绕竖轴旋转，`vertical` 指定额外的高度缩放。
-- 场景网格的 `COLOR_0` 保存顶点颜色，第一套 UV 对应贴图。导出 GLB 后用 `round(UV2.x * 16)` 选择表面类型，用 `1 - UV2.y` 还原顶点遮蔽。材质由 [land.gd](../../native/songfeng/scripts/land.gd) 按部件名分配。
-- 云行舟的骨骼、表情与动作制作见[女剑仙说明](../../art/jianxian/README.md)。角色 GLB 与网页端共用同一份导出结果。替换后需保留所用的骨骼、眨眼形态键和动作名。
-- 山石、蕨草和酢浆草来自 Poly Haven 的六组 CC0 模型。另使用 Pine Tree 01 的松针颜色及遮罩贴图。完整署名、用途和授权链接见 [CREDITS.txt](../../native/songfeng/art/Nature/CREDITS.txt)。[下载清单](polyhaven.json)记录了资源地址和 SHA-256。下载程序只获取指定几何与贴图，`--offline` 可校验本地副本。
+## 离线衣录与工程包
+
+[衣录脚本](capture/catalogue.gd) 按相同光照和动作截取五境与六组装备状态的正背面，共 60 张图。在「五境同览」中可固定初装或任意品质并排比较，切换「逐境换装」则从凡品排到仙品。点击单人图可返回详情。用安装好项目 Node 依赖和 Chrome 的环境运行网页检查，也可用环境变量 `CHROMIUM` 指定本机 Chromium 路径。测试会断网，逐一解码图片并验证桌面、手机尺寸、键盘和按住对比。
+
+```bash
+CAPTURE_DIR="$PWD/output/songfeng/catalogue" godot --path native/songfeng --resolution 1260x1296 \
+  --script "$PWD/tools/songfeng/capture/catalogue.gd" -- --probe
+python3 tools/songfeng/catalogue/build.py output/songfeng/catalogue preview/松风台-五境衣录.html
+node tools/songfeng/catalogue/test.mjs
+```
+
+在 Git 仓库中生成上述文件、[打好 Mac 版](../../native/README.md#开发与打包)并将新增源文件加入 Git 后，可以生成附有引擎和第三方许可的创作工程。该命令只读取指定的源码目录、模型、贴图与场景数据。
+
+```bash
+python3 tools/songfeng/check_models.py
+python3 tools/songfeng/test.py
+python3 tools/songfeng/package_art.py preview/问剑山海-松风台-0.3.0-工程.zip \
+  --mac output/songfeng/问剑山海-松风台-Mac.zip
+```
+
+## 素材与辅助工具
+
+- [Poly Haven 的 14 组 CC0 环境素材](../../native/songfeng/art/Nature/CREDITS.txt)包含山石、植物和地表贴图。[下载清单](polyhaven.json)记录资源地址及 SHA-256。
+- [filigree.py](filigree.py) 生成两张法阵遮罩，[scroll.py](scroll.py) 生成地图底图。动态标记、路径与色彩由游戏绘制。
 - 修改中文字后，在装有 `fonttools`、`fonts-noto-cjk` 的 Linux 上执行 `python3 tools/songfeng/typefaces.py`。重建环境及战斗音效需要 NumPy 和 SciPy，执行 `python3 tools/songfeng/foley.py`，再从 `output/songfeng/audio` 选取 WAV 更新到 `native/songfeng/sound`。

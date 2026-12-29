@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>云行舟 · 五境衣录 | 问剑山海</title>
+<style>
+:root {
+  --jade:#8fe2ce; --paper:#fff5de; --gold:#efd39a; --line:#b5a5785c; --ink:#0a2228; --muted:#a9c2be;
+  --pen:"Songti SC", "STSong","Noto Serif CJK SC","Source Han Serif SC",serif;
+}
+* {box-sizing:border-box}
+body {margin:0; color:var(--paper);background:#06161b; font:16px/1.45 "PingFang SC","Microsoft Yahei","Noto Sans CJK SC",sans-serif}
+main {min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 35% 18%,#173f42,#07181c 78%)}
+section {display:grid;grid-template-columns:minmax(0,1fr) clamp(440px,38vw,540px);width:min(1430px,100%);min-height:660px;height:min(934px,100svh);overflow:hidden;position:relative;box-shadow:0 0 56px #0005}
+button {cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation; color:inherit;border:0; padding:0; background:none; font:inherit}
+button:focus-visible {outline:2px solid var(--jade);outline-offset:3px}
+button:active {filter:brightness(1.25)}
+figure {position:relative;min-width:0;margin:0;overflow:hidden;isolation:isolate;background:var(--ink);touch-action:pan-y}
+figure::after {content:"";z-index:1;position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#06151b7d,transparent 22%, transparent 65%,#06151bc9),linear-gradient(90deg,transparent 80%,#09232a52)}
+#look {display:block;position:absolute;height:100%;width:100%;object-fit:cover;object-position:center;user-select:none;-webkit-user-drag:none}
+#brand {position:absolute;top:5.5%;left:6%;z-index:2;width:clamp(136px,22%,220px);filter:brightness(0) invert(89%) sepia(23%) saturate(648%) hue-rotate(341deg) brightness(108%) drop-shadow(0 2px 5px #130905df)}
+figcaption {position:absolute;bottom:6.5%;left:6%;z-index:2;text-shadow:0 2px 5px #000a}
+figcaption strong {font:600 clamp(29px,3.2vw,53px)/1.35 var(--pen);letter-spacing:.1em}
+figcaption span {display:block;color:#ffeece;font-size:16px;letter-spacing:.12em;margin-top:7px}
+#swap {position:absolute;z-index:3;top:5.4%;right:6%;background:#081d24cf;border:1px solid #ead9acb8;display:flex;align-items:center;gap:8px;padding:9px 18px;border-radius:30px;font:16px var(--pen);box-shadow:0 4px 12px #0813183b}
+#swap:hover {background:#124442}
+svg {width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+aside {background:linear-gradient(137deg,#12343a 0%,#0a242b 55%,#071a21);display:flex;flex-direction:column;justify-content:space-evenly;gap:13px;position:relative;padding:clamp(26px,4.5vh,58px) clamp(27px,3vw,48px);border-left:1px solid #bdaa76c9}
+aside::before {content:"";pointer-events:none;position:absolute;border:1px solid #d2b46740;inset:10px}
+header {display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1,h2,p {margin:0}
+h1 {font:600 33px/1.3 var(--pen);letter-spacing:.11em;color:var(--gold)}
+#showall,dialog select,dialog header button {font:16px/1.45 var(--pen);color:var(--paper);padding:8px 15px;border:1px solid var(--line);border-radius:6px;background:var(--ink)}
+#showall {display:flex;gap:9px;align-items:center}
+#showall:hover,dialog header button:hover {border-color:var(--gold);color:var(--gold)}
+h2 {display:flex;align-items:center;gap:10px;font:600 17px/1.3 var(--pen);color:var(--paper);letter-spacing:.1em}
+h2::after {content:"";height:1px;background:linear-gradient(90deg,var(--line),transparent);flex:1}
+h2 small {font:13px/1.5 sans-serif;letter-spacing:.02em;order:3;color:var(--muted)}
+fieldset {border:0;min-width:0;padding:0;margin:0}
+#realms,#grades {display:flex;align-items:center;justify-content:space-between;margin:16px 0 0;position:relative}
+#realms::before {content:"";height:1px;background:var(--line);position:absolute;inset:28px 12px auto}
+#realms button {display:grid;position:relative;place-items:center;gap:8px;color:var(--muted)}
+#realms b {font:17px var(--pen);display:grid;place-items:center;width:56px;height:56px;border:1px solid #b7b89975;border-radius:50%;background:#0a262e;color:#f8eddb}
+#realms small {font-size:14px}
+#realms button[aria-pressed=true] b {background:radial-gradient(circle,#25665a,#134242);color:#fff6da;border-color:var(--gold);box-shadow:0 0 0 3px #0d3033,0 0 0 4px #e5c27c9d}
+#realms button[aria-pressed=true] {color:var(--gold)}
+#realms button[aria-pressed=true]::after {content:"";width:8px;height:8px;background:var(--gold);transform:rotate(45deg);position:absolute;top:-7px;left:calc(50% - 4px)}
+#realms button:hover b {border-color:var(--jade)}
+#piece {display:flex;align-items:center;gap:15px;background:#05212687;padding:15px;border-block:1px solid #aec6b11d;min-height:95px}
+#seal {width:55px;height:55px;flex:none;background-image:url("__SPELLS__");background-size:400% 400%;border-radius:50%;box-shadow:0 0 0 1px var(--gold),0 0 0 4px #b3985c24}
+#skill {font:600 20px/1.35 var(--pen); color:var(--jade);display:flex;gap:10px;align-items:center}
+kbd {color:var(--gold);font:14px/21px ui-sans-serif,sans-serif;text-align:center;min-width:24px;border:1px solid #e4ce9088;border-radius:5px}
+#quest {font-size:14px;color:#d0d8cf;margin-top:5px}
+#grades {gap:6px;margin-top:13px}
+#grades button {flex:1;min-height:65px;display:grid;align-content:center;justify-items:center;gap:8px;font-size:14px;color:#c6d6d2;border:1px solid transparent;border-radius:6px}
+#grades i {width:15px;height:15px;background:var(--gem);border:1px solid #fff6bb96;transform:rotate(45deg);outline:1px solid #ffefa954;outline-offset:3px;box-shadow:0 0 14px var(--gem);border-radius:3px 0}
+#grades button[aria-pressed=true] {background:#d0b26c1c;color:var(--gold);border-color:#d6b77f9c}
+#grades button:hover {border-color:#9cc9b797}
+#items {color:#c4d8d1;margin:13px 0 0;font-size:14px;display:flex;gap:4px;justify-content:space-around;min-height:22px}
+#items span+span::before {content:"·";margin-right:12px;color:#c6aa72}
+footer {display:flex;gap:12px}
+footer button {border:1px solid #ebd0988a;flex:1;min-height:49px;font:600 17px var(--pen);letter-spacing:.08em;border-radius:7px}
+#compare {color:var(--gold);touch-action:none;-webkit-touch-callout:none}
+#compare.active {background:#a1ccb425}
+#next {background:linear-gradient(120deg,#efd29c,#f4d698);color:#222c24}
+#note {color:var(--muted);text-align:center;font-size:13px}
+@media(max-width:870px),(max-aspect-ratio:108/100) {
+ main {display:block} section {width:100%;grid-template-columns:1fr;height:auto;min-height:100svh;grid-template-rows:clamp(310px,min(52svh,110vw),738px) auto}
+ aside {padding:23px max(22px,5.8vw) max(28px,env(safe-area-inset-bottom));gap:18px;border-top:1px solid #ebd0988a;border-left:none}
+ aside::before {inset:6px} header {order:-2} h1 {font-size:25px} h2 {font-size:16px}
+ #brand {width:119px} #swap {font-size:14px;padding:7px 12px;top:6%}
+ #swap svg {width:18px;height:18px} figcaption {bottom:5%} figcaption strong {font-size:26px}
+ figcaption span {font-size:13px;margin-top:0}
+
+ #realms {margin-top:13px} #realms b {width:47px;height:47px;font-size:15px}
+ #realms::before{top:23px} #realms small {font-size:12px} #realms button {gap:6px}
+ #piece {order:1;min-height:68px;padding:9px 7px} #seal {width:44px;height:44px}
+ #skill {font-size:18px} #quest {font-size:13px}
+ #grades {gap:2px;margin-top:8px} #grades button {font-size:13px;min-height:58px}
+ #grades i {width:12px;height:12px} #items {font-size:13px;margin-top:9px} #items span+span::before {margin-right:4px}
+ footer {order:2} footer button {min-height:45px;font-size:16px} #note {order:3;font-size:12px}
+}
+@media (min-width:580px) and (max-aspect-ratio:108/100) {
+ section {max-width:680px;margin:auto}
+}
+@media (min-aspect-ratio:19/10) and (min-width:871px) {
+ section {width:min(1390px, max(1100px,175svh))}
+}
+dialog {box-sizing:border-box;width:min(1720px,97vw);max-width:none;max-height:96svh;padding:clamp(14px,2vw,34px);color:var(--paper);background:radial-gradient(ellipse at 60% 0,#154141,#092129 73%);border:1px solid #e0c98a9e;box-shadow:0 12px 88px #000b}
+dialog::backdrop {background:#030e13e6}
+body:has(dialog[open]) {overflow:hidden}
+dialog h2 {font-size:clamp(22px,2.2vw,35px);color:var(--gold);flex:1}
+dialog h2::after {margin-inline:12px}
+dialog select {cursor:pointer;font-family:inherit}
+#dismiss {color:var(--jade)}
+#lineup {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(6px,1vw,16px);margin:clamp(15px,1.6vw,25px) 0 0}
+#lineup button {min-width:0;border:1px solid var(--line);background:linear-gradient(#092229,#04191f);position:relative;overflow:hidden;padding-bottom:23px}
+#lineup button:hover {border-color:var(--gold);background:#163f43}
+#lineup img {display:block;width:100%;aspect-ratio:1/1.48;object-fit:cover;mask-image:linear-gradient(#000 0%,#000 74%,transparent 100%)}
+#lineup b,#lineup em {font:600 clamp(23px,1.9vw,36px)/1.38 var(--pen);letter-spacing:.13em;color:var(--gold);display:block}
+#lineup b {margin-top:-12%;position:relative;text-shadow:0 1px 4px #06161b}
+#lineup small {font:normal 15px/1.5 system-ui;letter-spacing:.04em;vertical-align:middle;margin-left:8px;color:var(--gold);white-space:nowrap}
+#lineup em {color:var(--paper);font-weight:500;font-size:clamp(16px,1.3vw,22px);margin:9px 0 12px}
+#lineup span {display:flex;justify-content:center;align-items:center;gap:7px;color:var(--jade);font-size:15px}
+#lineup kbd {color:var(--muted);border-color:#acc5be66;padding-inline:4px}
+@media (max-width:975px) {
+  dialog {width:96vw} dialog header {flex-wrap:wrap;gap:7px}
+  #lineup {grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+  dialog select,dialog header button,#showall {font-size:14px;padding:7px 10px}
+}
+@media (max-width:650px) {
+  dialog {padding:10px}
+  dialog header {position:sticky;top:-10px;z-index:3;background:#0d3035;padding-block:8px}
+  dialog h2 {font-size:19px;flex:auto}
+  dialog h2::after {display:none}
+  #scheme {order:3;width:100%}
+  #lineup {grid-template-columns:repeat(2,minmax(0,1fr));margin-top:7px}
+  #lineup button {padding-bottom:14px} #lineup b {font-size:19px}
+  #lineup em {margin:4px 0 7px;font-size:15px}
+  #lineup span,#lineup small {font-size:12px}
+}
+@media (max-width:420px) {
+  dialog h2 span {display:none}
+  dialog header button {padding-inline:9px}
+}
+</style>
+<main>
+  <section aria-label="云行舟的五境与套装">
+    <figure>
+      <img id="look" draggable="false" alt="">
+      <img id="brand" src="__LOGO__" alt="问剑山海">
+      <button id="swap" aria-label="切换正面和背面"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6C.5 8 0 14 8 16h8c9-1 8-8 3-10M5 13l3 3-4 3M12 3v10M12 19v2"/></svg><span>看背面</span></button>
+      <figcaption aria-live="polite"><strong id="robe"></strong><span id="tone"></span></figcaption>
+    </figure>
+    <aside>
+      <header><h1>五境衣录</h1><button id="showall" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h5v14H2zM10 3h5v18h-5zM18 5h4v14h-4z"/></svg>五境同览</button></header>
+      <fieldset><h2>境界<small>选择境界查看转职造型</small></h2><div id="realms"></div></fieldset>
+      <div id="piece"><div id="seal"></div><div><div id="skill"></div><p id="quest"></p></div></div>
+      <fieldset><h2>装备<small>切换整套品质</small></h2><div id="grades"></div><div id="items"></div></fieldset>
+      <footer><button id="compare">按住看初装</button><button id="next">下一境</button></footer>
+      <p id="note">《松风台》0.3.0 实机截图 · 此处试穿不影响存档</p>
+    </aside>
+  </section>
+</main>
+<dialog id="gallery" aria-labelledby="gallery-title">
+  <header>
+    <h2 id="gallery-title"><span>云行舟 · </span>五境同览</h2>
+    <select id="scheme" aria-label="对比装备"><option value="0">初装 · 只看境界</option><option value="-1">逐境换装 · 凡至仙</option></select>
+    <button id="flip">看背面</button>
+    <button id="dismiss">返回</button>
+  </header>
+  <div id="lineup"></div>
+</dialog>
+<script>
+const book = __BOOK__
+const images = __IMAGES__
+const $ = id => document.getElementById(id)
+const quests = [
+  "初入松风台。先击退妖灵，五尾灵君就会现身。",
+  "达到 3 级，在松风台击败五尾灵君。",
+  "达到 8 级，拜访问道碑，在翠竹谷斩妖 6 只并击败鹿君。",
+  "达到 16 级，在流霞泽收齐两枚潮印，斩妖 8 只并击败鸾主。",
+  "达到 28 级，限时通关凌霄阙。可从 16 级起挑战。"
+]
+const keys = ["空格","Z","X","V","G"]
+const icons = [6,8,3,10,15]
+const grades = ["初装", ...book.grade.map(title => title + "品")]
+let realm = 4, grade = 5, side = "front", comparing = false
+const look = $("look")
+function options(id, titles, change) {
+  return titles.map((name,i) => {
+    const button = document.createElement("button")
+    button.type = "button"
+    if (id === "realms") {
+      button.innerHTML = "<b>" + name + "</b><small>" + book.level[i] + " 级</small>"
+    } else {
+      button.style.setProperty("--gem",i ? "#"+book.palette[i-1] : "#cedbc9")
+      button.innerHTML = "<i></i>" + name
+    }
+    button.addEventListener("click",() => {
+      comparing = false
+      change(i)
+      paint()
+    })
+    $(id).append(button)
+    return button
+  })
+}
+const ranks = options("realms",book.realm, i=> realm=i)
+const sets = options("grades",grades, i=> grade=i)
+function renderPose() {
+  const r = comparing ? 0 : realm
+  const q = comparing ? 0 : grade
+  look.src = images[side][r][q]
+  $("robe").textContent = book.robe[r]
+  $("tone").textContent = book.realm[r] + "   ·   " + grades[q] + (q ? "套装" : "") + "   ·   " + (side==="front"?"正面":"背面")
+  look.alt = $("tone").textContent + "。" + book.detail[r]
+  $("compare").classList.toggle("active",comparing)
+  $("compare").textContent = comparing ? "松开还原" : "按住看初装"
+}
+function paint() {
+  ranks.forEach((button,i) => button.setAttribute("aria-pressed", i === realm))
+  sets.forEach((button,i) => button.setAttribute("aria-pressed", i === grade))
+  $("swap").querySelector("span").textContent = side === "front" ? "看背面" : "看正面"
+  $("skill").innerHTML = book.skill[realm] + "<kbd>" + keys[realm] + "</kbd>"
+  $("quest").textContent = quests[realm]
+  const icon = icons[realm]
+  $("seal").style.backgroundPosition = (icon%4 * 100/3)+"% "+(Math.floor(icon/4)*100/3)+"%"
+  $("items").innerHTML = grade
+    ? book.sets[grade-1].map((item,i)=>"<span>"+item+book.type[i]+"</span>").join("")
+    : book.detail[realm]
+  $("next").textContent = realm===4 ? "回到炼气" : "查看" + book.realm[realm + 1]
+  renderPose()
+}
+function step(d) {
+  realm = (realm + d + 5)%5
+  comparing = false
+  paint()
+}
+$("next").onclick = () => step(1)
+$("swap").onclick = () => {
+  side = side === "front" ? "rear" : "front"
+  paint()
+}
+const gallery = $("gallery")
+const scheme = $("scheme")
+let groupView = side
+for (let i=1;i<grades.length;i++) scheme.add(new Option("统一穿戴 · " + grades[i],i))
+function groupGrade(rank) {
+  return scheme.value === "-1" ? rank+1 : Number(scheme.value)
+}
+const cards = book.realm.map((title,i)=>{
+  const card = document.createElement("button")
+  card.innerHTML = "<img alt=''><b>"+title+"<small>"+book.level[i]+" 级</small></b><em>"+book.robe[i]+"</em><span>"+book.skill[i]+"<kbd>"+keys[i]+"</kbd></span>"
+  card.onclick = ()=>{
+    realm = i
+    grade = groupGrade(i)
+    side = groupView
+    gallery.close()
+    paint()
+  }
+  $("lineup").append(card)
+  return card.querySelector("img")
+})
+function lineup() {
+  $("flip").textContent = groupView==="front" ? "看背面" : "看正面"
+  cards.forEach((img,i)=>{
+    const q = groupGrade(i)
+    img.alt = grades[q]+"，"+book.detail[i]+"，"+(groupView==="front"?"正面":"背面")
+    img.src = images[groupView][i][q]
+  })
+}
+$("showall").onclick = ()=>{
+  groupView = side
+  compare(false)
+  lineup()
+  gallery.showModal()
+  gallery.scrollTop = 0
+}
+$("flip").onclick = ()=>{
+  groupView = groupView==="front" ? "rear" : "front"
+  lineup()
+}
+$("dismiss").onclick = ()=>gallery.close()
+scheme.onchange = lineup
+function compare(value) {
+  if (comparing === value) return
+  comparing = value
+  renderPose()
+}
+$("compare").onpointerdown = e => {
+  if (e.button !== 0) return
+  $("compare").setPointerCapture(e.pointerId)
+  compare(true)
+}
+for (const type of ["pointerup","pointercancel","lostpointercapture","blur"])
+  $("compare").addEventListener(type,()=>compare(false))
+$("compare").oncontextmenu = e=>e.preventDefault()
+window.addEventListener("blur",()=>compare(false))
+document.addEventListener("keydown",e=>{
+  if (e.ctrlKey || e.altKey || e.metaKey || gallery.open) return
+  if (["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)) {
+    e.preventDefault()
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") step(e.key==="ArrowLeft" ? -1 : 1)
+    else {grade = (grade+(e.key==="ArrowUp"?1:5))%6; paint()}
+  } else if (e.code==="KeyF") $("swap").click()
+  else if (e.key === " " || (e.key==="Enter" && e.target===$("compare"))) {
+    if (e.target.closest("button") && e.target !== $("compare")) return
+    e.preventDefault()
+    compare(true)
+  }
+})
+document.addEventListener("keyup",e=>{
+  if(e.key === " " || e.key==="Enter") compare(false)
+})
+let origin
+look.onpointerdown=e=>{origin=[e.clientX,e.clientY]; look.setPointerCapture(e.pointerId)}
+look.onpointercancel=()=>origin=null
+look.onpointerup=e=>{
+  if (!origin) return
+  const dx=e.clientX-origin[0],dy=e.clientY-origin[1]
+  if (Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)) step(dx>0?-1:1)
+  else if (Math.hypot(dx,dy)<8) $("swap").click()
+  origin=null
+}
+paint()
+</script>
+</html>

@@ -35,7 +35,42 @@ LANDMARKS = {
         "Tail5",
     },
     "Wick": {"Light", "Halo", "CordL", "CordR"},
+    "Bamboo": {"Bamboo"},
+    "Bank": {"Shore"},
+    "Bridge": {"Bridge"},
+    "Calendula": {"Ursinia"},
+    "Forge": {"Furnace"},
+    "Grass": {"Meadow"},
+    "House": {"House"},
+    "Lace": {"Lace"},
+    "Lamp": {"Lamp"},
+    "Lantern": {"Lantern"},
+    "Parapet": {"Rail"},
+    "Pillar": {"SwordPillar"},
+    "Pottery": {"Dyehouse"},
+    "Quay": {"Quay"},
+    "Stall": {"Fruits"},
+    "Stele": {"Stele"},
+    "Steps": {"Steps"},
+    "Strings": {"Catenary"},
+    "Wisteria": {"Wisteria"},
+    "Tinker": {"Mask", "Hammer", "Brush", "Coat"},
+    "Host": {"Mask", "Hammer", "Brush", "Coat"},
+    "Luan": {"Chest", "Head", "WingL", "WingR", "Tail1", "Tail5"},
+    "Empress": {"Chest", "Head", "WingL", "WingR", "Tail1", "Tail6"},
+    "Swordguard": {"Harness", "Mask", "ArmL", "ArmR"},
+    "Warden": {"Harness", "Mask", "ArmL", "ArmR", "Halo"},
 }
+for quad in ("MistFox", "SnowQueen", "Roe", "Stag"):
+    limbs = {leg + side for side in "LR" for leg in ("Fore", "Rear")}
+    LANDMARKS.setdefault(quad, set()).update(
+        {"Chest", "Head", "Tail"} | limbs | {"Paw" + n for n in limbs}
+    )
+
+
+def bind_names(document):
+    assert len(document["skins"]) == 1
+    return [document["nodes"][j]["name"] for j in document["skins"][0]["joints"]]
 
 
 def inspect(path):
@@ -58,11 +93,27 @@ def inspect(path):
 
     found = {n["name"] for n in doc["nodes"] if "mesh" in n}
     assert not LANDMARKS.get(path.stem, set()) - found, (path.stem, found)
+    clothing = path.stem == "Regalia"
+    required = {"POSITION", "NORMAL", "COLOR_0", "TEXCOORD_0", "TEXCOORD_1"}
+    if clothing:
+        player = (ROOT / "native/songfeng/art/jianxian.glb").read_bytes()
+        names = bind_names(json.loads(player[20 : 20 + unpack_from("<I", player, 12)[0]]))
+        assert (
+            len(set(names)) == 57 and bind_names(doc) == names
+        ), "Attachments must match the heroine rig"
+        garments = {slot + str(j) for slot in ("Shawl", "Jade", "Blade", "Ring") for j in range(5)}
+        garments.update({"Realm" + str(r) for r in range(1, 5)})
+        assert found == garments, found ^ garments
+        assert all(n.get("skin") == 0 for n in doc["nodes"] if "mesh" in n)
+        required = {"POSITION", "NORMAL", "COLOR_0", "WEIGHTS_0", "JOINTS_0"}
     triangle_count = 0
     for mesh in doc["meshes"]:
         for primitive in mesh["primitives"]:
             a = primitive["attributes"]
-            assert {"POSITION", "NORMAL", "COLOR_0", "TEXCOORD_0", "TEXCOORD_1"} <= a.keys(), (
+            if clothing:
+                assert all(sum(row) == 255 for row in values(a["WEIGHTS_0"])), mesh["name"]
+                assert all(max(row) < len(names) for row in values(a["JOINTS_0"])), mesh["name"]
+            assert required <= a.keys(), (
                 mesh["name"],
                 a,
             )
@@ -92,5 +143,6 @@ if __name__ == "__main__":
         required = {p["model"] for p in json.loads((art / "Terrace.json").read_text())["pieces"]}
         missing = (required | set(LANDMARKS)) - {s.stem for s in sources}
         assert not missing, missing
+        sources.append(art / "Regalia.glb")
     for file in sources:
         inspect(file)

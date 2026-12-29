@@ -2,6 +2,15 @@
 
 **2026-12-28**　第 1 至 6 阶段及回归交付已完成。云端接手基线为 `7799345`。可直接[在线游玩](https://zhaoleide.github.io/wenjian-story/)，或查看[五界玩法与进入条件](README.md#五界归灯)。
 
+## 松风台 · Mac 原生试玩
+
+**2026-12-29**　[0.3.0 试玩与工程说明](native/README.md)。Godot 4 客户端与下方的网页剧情版分别保存进度。
+
+- [x] 更新初始五式，加入四次境界历练、四招进阶剑诀和五种人物造型。
+- [x] 开放五处地点、自由御剑、地图引路、自动修行、野外重生与限时副本。
+- [x] 接入四部位五品质的装备图鉴、试穿、锁定、淬炼、共鸣和铸造。
+- [x] 迁移旧进度，用 Mac 应用内的游戏数据通过 14 组测试。已校验本地签名，尚未在实体 Mac 上测量 Metal 帧率。
+
 ## 云端接手检查
 
 - 云端从 [zhaoleide/wenjian-story 的 main 分支](https://github.com/zhaoleide/wenjian-story/tree/main) 接手。扩展前的基线为 `4d4ecbb0645b696a94dd0a1d4354d95ca25164fe`。原本地工作区使用 `master` 分支，保留 Codeup 远端。

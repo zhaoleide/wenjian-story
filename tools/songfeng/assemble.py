@@ -1,6 +1,8 @@
 """Assemble the static Godot layout as one editable Blender 4.3 scene.
 Build the modules and Terrace.json first. The source meshes use linked duplicates.
-Run with -- --proof for an optional overhead Cycles proof render.
+Pass -- --proof for an overhead Cycles proof render. --world reads the
+regions and height fields captured by world_layout.gd instead of rebuilding
+only the original terrace.
 """
 
 import json
@@ -15,6 +17,9 @@ BASE = Path(__file__).resolve().parents[2]
 ART = BASE / "native/songfeng/art"
 OUT = BASE / "output/songfeng"
 SCANS = {
+    "Meadow": "grass_medium_01",
+    "Lace": "flower_heliophila",
+    "Ursinia": "flower_ursinia",
     "Granite": "boulder_01",
     "Limestone": "rock_face_01",
     "Slate": "rock_face_02",
@@ -106,6 +111,35 @@ def group(name):
     return collection
 
 
+def fields(data, groups):
+    # Native clockwise Godot triangles become counterclockwise Blender faces.
+    for field in data["terrain"]:
+        key = field["region"]
+        centre = data["centres"][key]
+        points = field["vertices"]
+        idx = field["indices"]
+        faces = [(idx[i], idx[i + 2], idx[i + 1]) for i in range(0, len(idx), 3)]
+        name = centre["name"] + " · 地表"
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(points, [], faces)
+        mesh.update()
+        uv = mesh.uv_layers.new(name="Fabric")
+        for loop in mesh.loops:
+            p = points[loop.vertex_index]
+            uv.data[loop.index].uv = (0.24 * p[0], 0.24 * p[1])
+        for face in mesh.polygons:
+            face.use_smooth = True
+        model = bpy.data.objects.new(name, mesh)
+        model.location = (centre["x"], -centre["z"], centre["y"])
+        groups[key].objects.link(model)
+        asset = "grey_stone_path" if key == 4 else "grass_ground"
+        mat = material(name, "Nature/" + asset + "_diff_1k.jpg")
+        for node in mat.node_tree.nodes:
+            if node.type == "TEX_IMAGE":
+                node.extension = "REPEAT"
+        mesh.materials.append(mat)
+
+
 def assemble():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -122,7 +156,7 @@ def assemble():
         "Leaves": material("Maple", "maple.webp", maple=True),
     }
     for name, asset in SCANS.items():
-        leaf = name in ["Needles", "Fern", "Sorrel"]
+        leaf = name in ["Needles", "Fern", "Sorrel", "Meadow", "Lace", "Ursinia"]
         base = "Nature/" + asset
         tint = (
             (0.456, 1.097, 0.913, 1.0)
@@ -133,6 +167,10 @@ def assemble():
             name, base + "_diff_1k.jpg", base + "_alpha_1k.jpg" if leaf else None, tint=tint
         )
     pieces = json.loads((OUT / "Terrace.json").read_text())["pieces"]
+    world = "--world" in sys.argv
+    if world:
+        layout = json.loads((OUT / "Regions.json").read_text())
+        pieces.extend(layout["pieces"])
     kit = {}
     for label in sorted({p["model"] for p in pieces}):
         with bpy.data.libraries.load(str(OUT / (label + ".blend")), link=False) as (library, data):
@@ -148,10 +186,31 @@ def assemble():
     plants = group("02  ·  松枫与岸石")
     mountains = group("03  ·  远山")
     presentation = group("04  ·  湖面与相机")
+    if world:
+        regions = {
+            k: group(f"0{k+4}  ·  {row['name']}") for k, row in enumerate(layout["centres"]) if k > 0
+        }
+        borders = group("09  ·  天际山脊")
+        regions[0] = borders
+        herbs = group("10  ·  草木与花丛")
+        fields(layout, regions)
     for i, row in enumerate(pieces):
         kind = row["model"]
         collection = architecture
-        if row["grade"] == 1:
+        if row.get("meadow"):
+            # Imported scans are single meshes. Share the geometry and keep the
+            # foliage in its own collection to simplify editing larger buildings.
+            part, geometry, frame = kit[kind][0]
+            obj = bpy.data.objects.new(part, geometry)
+            herbs.objects.link(obj)
+            obj.location = (row["x"], -row["z"], row["y"])
+            obj.rotation_euler.z = radians(row["angle"])
+            obj.scale = (row["scale"],) * 3
+            obj["model"] = kind
+            continue
+        if "region" in row:
+            collection = regions[row["region"]]
+        elif row["grade"] == 1:
             collection = mountains
         elif kind in ["Pine", "Thicket", "Maple", "Garden", "Shoal", "Bank"]:
             collection = plants
@@ -170,10 +229,14 @@ def assemble():
             obj.parent = origin
             obj.matrix_local = frame
     lake = bpy.data.meshes.new("Lake")
-    lake.from_pydata([(-221, -221, 0), (221, -221, 0), (221, 221, 0), (-221, 221, 0)], [], [(0, 1, 2, 3)])
+    lake.from_pydata(
+        [(-221, -221, 0), (221, -221, 0), (221, 221, 0), (-221, 221, 0)], [], [(0, 1, 2, 3)]
+    )
     plane = bpy.data.objects.new("镜湖", lake)
     presentation.objects.link(plane)
     plane.location.z = -1.57
+    if world:
+        plane.scale = (2.4298, 2.4298, 1.0)
     water = bpy.data.materials.new("Lake")
     water.use_nodes = True
     shader = water.node_tree.nodes.get("Principled BSDF")
@@ -193,12 +256,14 @@ def assemble():
     scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.369, 0.491, 0.689, 1.0)
     camera = bpy.data.objects.new("松风台 · 总览", bpy.data.cameras.new("Overview"))
     presentation.objects.link(camera)
-    camera.location = (21.0, -76.0, 58.0)
+    camera.location = (64.0, -339.0, 416.0) if world else (21.0, -76.0, 58.0)
     camera.rotation_euler = (
-        (Vector((0.0, 0.0, 0.647)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+        (Vector((0.0, 29.0 if world else 0.0, 0.647)) - camera.location)
+        .to_track_quat("-Z", "Y")
+        .to_euler()
     )
-    camera.data.lens = 36.0
-    camera.data.clip_end = 680.0
+    camera.data.lens = 31.0 if world else 36.0
+    camera.data.clip_end = 1200.0 if world else 680.0
     scene.camera = camera
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
@@ -219,7 +284,9 @@ def assemble():
     bpy.data.texts.new("Poly Haven CC0").write((ART / "Nature/CREDITS.txt").read_text())
     bpy.context.preferences.filepaths.save_version = 0
     bpy.context.view_layer.update()
-    bpy.ops.wm.save_as_mainfile(filepath=str(OUT / "Songfeng.blend"), compress=True)
+    bpy.ops.wm.save_as_mainfile(
+        filepath=str(OUT / ("Shanhai.blend" if world else "Songfeng.blend")), compress=True
+    )
     print("Placed", len(pieces), "modules from", len(kit), "source collections")
     if "--proof" in sys.argv:
         scene.cycles.samples = 9
