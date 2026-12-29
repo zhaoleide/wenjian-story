@@ -1,0 +1,125 @@
+extends RefCounted
+## Every visible part shares the main rig and all twelve clips. The item shelf
+## and the breakthrough panel can call fit() without touching player data.
+const REGALIA = preload("res://art/Regalia.glb")
+const INK = preload("res://shaders/ink.gdshader")
+const PART = ["Blade", "Ring", "Shawl", "Jade"]
+const GLEAM = [
+	Color(.053, .97, .367),
+	Color(.143, .537, 1.33),
+	Color(.926, .251, 1.19),
+	Color(1.447, .611, .068),
+	Color(1.68, .079, .112)
+]
+const DYES = ["148f5e", "337edd", "9046c6", "dc7f22", "c62436"]
+const MANTLES = ["156460", "1074a2", "ae1025", "7653bb", "2a243f"]
+const SILK = ["39bdb3", "5be4f6", "ff7727", "ebc1ff", "ffdf82"]
+var items = {}
+var originals = {}
+var plume = []
+var colour = Color(.033, .875, .836)
+var cloak = 0
+var worn = [-1, -1, -1, -1]
+var clock = .0
+
+
+func dress(rig: Skeleton3D):
+	for part in rig.get_children():
+		if part is MeshInstance3D:
+			originals[String(part.name)] = part
+	var tray = REGALIA.instantiate()
+	for part in tray.find_children("*", "MeshInstance3D", true, false):
+		var name0 = String(part.name)
+		items[name0] = part
+		part.visible = false
+		part.owner = null
+		part.get_parent().remove_child(part)
+		rig.add_child(part)
+		part.skeleton = NodePath("..")
+		part.extra_cull_margin = 1.891
+		var m = ShaderMaterial.new()
+		m.shader = INK
+		m.set_shader_parameter("textured", false)
+		m.set_shader_parameter("family", 6)
+		var order = int(name0.right(1))
+		var metal = name0.begins_with("Blade")
+		var realm = name0.begins_with("Realm")
+		m.set_shader_parameter("luminosity", .048 + .038 * order + (.146 if metal else .0))
+		m.set_shader_parameter("accent", rgb(SILK[order]) if realm else vec(GLEAM[order]))
+		m.set_shader_parameter("steel", metal)
+		part.material_override = m
+	tray.free()
+
+
+func vec(c: Color):
+	return Vector3(c.r, c.g, c.b)
+
+
+func rgb(hex: String):
+	return vec(Color(hex).srgb_to_linear())
+
+
+func sync(g):
+	var tiers = []
+	for i in 4:
+		tiers.append(g.rarity[i] if g.gear[i] > 0 else -1)
+	fit(g.realm, tiers)
+
+
+func fit(rank: int, tiers: Array):
+	cloak = rank
+	worn = tiers.duplicate()
+	for mesh in items.values():
+		mesh.visible = false
+	originals.Jian.visible = tiers[0] < 0
+	colour = GLEAM[tiers[0]] if tiers[0] >= 0 else Color(.033, .875, .836)
+	plume.clear()
+	for i in 5:
+		var id = ("Realm" + str(rank)) if i == 4 else (PART[i] + str(tiers[i]))
+		if items.has(id):
+			items[id].visible = true
+			plume.append(items[id].material_override)
+	var attire = tiers[2]
+	var jade = tiers[3]
+	var sleeve = rgb(MANTLES[rank])
+	var dye = rgb(DYES[attire]) if attire >= 0 else sleeve
+	var glow = rgb(SILK[rank])
+	for name0 in originals:
+		var mat = originals[name0].material_override
+		var mix0 = .0
+		var accent = dye
+		match name0:
+			"Porcelain":
+				mix0 = (.435 + .084 * attire) if attire >= 0 else (.0 if rank == 0 else .514)
+				if rank > 0:
+					accent = dye.lerp(sleeve, .353)
+			"JadeSilk", "Boots", "Crane", "Collar":
+				mix0 = .887 if rank > 0 or attire >= 0 else .0
+				accent = sleeve if rank > 0 else dye
+			"SilkTie", "Belt":
+				mix0 = .873 if jade >= 0 or rank > 0 else .0
+				accent = rgb(DYES[jade]) if jade >= 0 else glow
+			"Locks", "Wisps":
+				mix0 = [.0, .026, .083, .431, .814][rank]
+				accent = [
+					Vector3.ZERO,
+					Vector3(.041, .07, .081),
+					Vector3(.141, .008, .022),
+					Vector3(.383, .291, .624),
+					Vector3(.966, .916, .806)
+				][rank]
+		mat.set_shader_parameter("dye_ratio", mix0)
+		mat.set_shader_parameter("accent", accent)
+	return colour
+
+
+func tick(t: float, light: Vector3):
+	clock = fmod(t, 4096.)
+	for mat in plume:
+		mat.set_shader_parameter("age", clock)
+		mat.set_shader_parameter("aura", light)
+
+
+func hour(amount: float):
+	for part in items.values():
+		part.material_override.set_shader_parameter("dusk", amount)

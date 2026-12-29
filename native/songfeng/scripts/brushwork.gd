@@ -117,3 +117,60 @@ func jian() -> ArrayMesh:
 		steel([[.197, .016 * d, .002], [.245, .029 * d, .011], [.33, .01 * d, .0]], Color.RED, .021)
 	steel([[.101, 0., 0.], [.182, 0., .033], [.242, 0., 0.]], Color.GREEN, .036)
 	return finish()
+
+
+func firebird() -> ArrayMesh:
+	# Paired wings, neck, crest and tail. Each pen has a tapered flame tip.
+	for d in [-1., 1.]:
+		for index in range(12):
+			var t = float(index) / 11.
+			var start = Vector3(.079 * d, .0, .067)
+			var tip = Vector3(
+				(.447 + 2.191 * t) * d, 1.923 * t - .615 + sin(t * 3.) * .21, -1.61 + 1.738 * t
+			)
+			plume(start, tip, Vector3(.09 * d, -.136, -.148), .32 * sin(t * 1.9))
+			plume(
+				start + Vector3.UP * .096,
+				tip * .683 + Vector3.UP * .23,
+				Vector3(.051 * d, -.113, .101),
+				.26
+			)
+		for j in 3:
+			var aim = Vector3((.412 + j * .337) * d, .141 + j * .171, -2.84 + .37 * j)
+			plume(Vector3.ZERO, aim, Vector3(.115 * d, -.039, .0), -.361)
+			plume(
+				Vector3(.0, .492, .604),
+				Vector3(j * d * .109, .889, .303),
+				Vector3(.036 * d, .023, .016),
+				.12
+			)
+		plume(Vector3(.0, .421, .666), Vector3(.0, .397, 1.221), Vector3(.051 * d, -.092, -.013), .062)
+	plume(Vector3(.0, .0, -2.7), Vector3(.0, .494, .944), Vector3(.163, .12, 0.), -.28)
+	plume(Vector3(.0, .024, -.73), Vector3(.0, .581, .721), Vector3(-.21, .101, 0.), .173)
+	return finish()
+
+
+func plume(head: Vector3, tip: Vector3, axis: Vector3, arc_height: float):
+	for j in 16:
+		var t = j / 15.
+		var p = head.lerp(tip, t) + Vector3.UP * (sin(PI * t) * arc_height)
+		for d in [-1., 1.]:
+			xyz.append(p + axis * d * pow(maxf(.0, sin(PI * t)), .698))
+			uv.append(Vector2(t, (1. + d) * .5))
+		strip(j)
+
+
+func crown() -> ArrayMesh:
+	for i in 18:
+		var dir = Vector3.BACK.rotated(Vector3.UP, TAU * i / 18.)
+		var foot = dir * (.69 + .22 * sin(2.351 * i))
+		var tip = foot + dir * .139 + Vector3.UP * (.369 + .166 * sin(i * 1.958))
+		for j in 4:
+			var n = xyz.size()
+			xyz.append(foot + Vector3.BACK.rotated(Vector3.UP, PI * .5 * j) * .076)
+			xyz.append(foot + Vector3.BACK.rotated(Vector3.UP, PI * .5 * (j + 1)) * .076)
+			xyz.append(tip)
+			triangles.append_array([n, n + 1, n + 2])
+			uv.append_array([Vector2(0., .031), Vector2(1., .031), Vector2(.0, 1.)])
+			rgb.append_array([Color.BLACK, Color.BLACK, Color.GREEN])
+	return finish()

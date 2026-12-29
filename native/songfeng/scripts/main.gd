@@ -4,9 +4,20 @@ const Trial = preload("res://scripts/trial.gd")
 const Puppet = preload("res://scripts/spirits.gd")
 const HUD = preload("res://scripts/hud.gd")
 const Album = preload("res://scripts/save.gd")
-const KINDS = {"strike": 0, "lance": 1, "spin": 2, "sky": 3, "dodge": 4}
+const KINDS = {
+	"strike": 0,
+	"lance": 1,
+	"spin": 2,
+	"sky": 3,
+	"dodge": 4,
+	"lotus": 5,
+	"phoenix": 6,
+	"frost": 7,
+	"celestial": 8
+}
 
 var land = preload("res://scripts/land.gd").new()
+var wardrobe = preload("res://scripts/wardrobe.gd").new()
 var hero = preload("res://art/jianxian.glb").instantiate()
 var camera = preload("res://scripts/lens.gd").new()
 var echo = preload("res://scripts/echo.gd").new()
@@ -92,6 +103,8 @@ func _ready():
 	add_child(blades)
 	blades.add_child(echo)
 	echo.setup(rig)
+	wardrobe.dress(rig)
+	update_attire()
 	add_child(song)
 	shadow = blades.contact(self, 1.396, 1.066)
 	left_foot = blades.contact(self, .286, .464)
@@ -109,7 +122,13 @@ func _ready():
 		print("SONGFENG_READY")
 
 
+func update_attire():
+	wardrobe.sync(game)
+	blades.arts.blade_colour = wardrobe.colour
+
+
 func lighting(amount: float):
+	wardrobe.hour(amount)
 	land.hour(amount)
 	for dye in hero_dyes:
 		dye.set_shader_parameter("dusk", amount)
@@ -201,6 +220,9 @@ func start(automatic: bool):
 
 func clean_world():
 	game.settle()
+	if mode == "gear":
+		hud.book.close()
+	update_attire()
 	blades.wipe()
 	echo.wipe()
 	for node in actors.get_children():
@@ -236,7 +258,7 @@ func home():
 	hud.queue_redraw()
 
 
-func open_panel(panel: String):
+func open_panel(panel: String, tab = "gear"):
 	if mode != "home" and mode != "play":
 		return
 	return_mode = mode
@@ -246,7 +268,7 @@ func open_panel(panel: String):
 			game.settle()
 			sync(.0)
 		hud.equip_new = false
-		hud.forge_time = 0.
+		hud.book.open(hud, tab)
 	hidden = false
 	pressed = 0
 	if panel in ["photo", "gear", "flight"]:
@@ -278,6 +300,8 @@ func open_panel(panel: String):
 
 
 func resume_game():
+	if mode == "gear":
+		hud.book.close()
 	if mode in ["photo", "gear", "flight"]:
 		if mode == "flight":
 			ride.visible = false
@@ -301,20 +325,11 @@ func resume_game():
 func tap(id: String):
 	if id == "" or id == "block":
 		return
-	if mode == "gear" and id.begins_with("forge"):
-		var i = int(id.right(1))
-		if game.refine(i):
-			song.play("jade", .32)
-			profile.write(game)
-			hud.forge_tip = "淬炼完成    " + game.tag(i, game.rarity[i]) + "  +1"
-		elif game.gear[i] >= 550:
-			hud.forge_tip = "已达淬炼上限"
-		else:
-			hud.forge_tip = "灵玉不足，击败妖灵可获得灵玉"
-		hud.forge_time = 1.82
-		return
 	if not KINDS.has(id):
 		song.play("tap", .207)
+	if mode == "gear" and hud.book.receive(id):
+		hud.queue_redraw()
+		return
 	match id:
 		"enter":
 			start(false)
@@ -336,8 +351,8 @@ func tap(id: String):
 			ride.halted = not ride.halted
 		"chase":
 			ride.reset_view()
-		"gear":
-			open_panel("gear")
+		"gear", "shelf", "realm":
+			open_panel("gear", id)
 		"prev", "next":
 			art_pick = posmod(art_pick + (1 if id == "next" else -1), photo_clips.size())
 			show_animation(photo_clips[art_pick], .61, true)
@@ -372,7 +387,9 @@ func tap(id: String):
 			)
 		_:
 			if mode == "play" and KINDS.has(id):
-				if not game.press(KINDS[id], direction()) and id == "sky" and game.power < 100.:
+				if not game.unlocked(KINDS[id]):
+					hud.notice(Trial.REALMS[KINDS[id] - 4] + " 后习得" + Trial.SKILLS[KINDS[id]], 1.42)
+				elif not game.press(KINDS[id], direction()) and id == "sky" and game.power < 100.:
 					hud.notice("剑意未满，命中敌人可积攒剑意", 1.42)
 	hud.queue_redraw()
 
@@ -442,8 +459,9 @@ func _input(e):
 		if key == KEY_T and mode in ["play", "photo", "home"]:
 			tap("back" if mode == "photo" else "photo")
 			return
-		if key == KEY_B and mode in ["play", "gear"]:
-			tap("back" if mode == "gear" else "gear")
+		if key in [KEY_B, KEY_I, KEY_K] and mode in ["home", "play", "gear"]:
+			var tab = {KEY_B: "gear", KEY_I: "shelf", KEY_K: "realm"}[key]
+			tap("back" if mode == "gear" and hud.book.page == tab else tab)
 			return
 		if mode == "home":
 			if key == KEY_ENTER or key == KEY_SPACE or key == KEY_KP_ENTER:
@@ -452,6 +470,10 @@ func _input(e):
 				tap("farm")
 		elif mode == "play":
 			var map = {
+				KEY_Z: "lotus",
+				KEY_X: "phoenix",
+				KEY_V: "frost",
+				KEY_G: "celestial",
 				KEY_Q: "lance",
 				KEY_1: "lance",
 				KEY_E: "spin",
@@ -482,7 +504,7 @@ func _input(e):
 			if key == KEY_C:
 				tap("chase")
 		elif key == KEY_ENTER:
-			tap("back")
+			tap("ascend" if mode == "gear" and hud.book.page == "realm" and game.ready() else "back")
 	if e is InputEventMouseButton:
 		var b = e.button_index
 		if b == MOUSE_BUTTON_WHEEL_DOWN or b == MOUSE_BUTTON_WHEEL_UP:
@@ -565,7 +587,7 @@ func hero_pose(dt: float):
 			speed = anim.get_animation(title).length / game.span
 		show_animation(title, speed)
 		hero.position = Vector3(game.pos.x, .002, game.pos.y)
-		if game.mode == 3:
+		if game.mode in [3, 8]:
 			hero.position.y += .316 * sin(game.elapsed / game.span * PI)
 		if game.mode == 4:
 			hero.position.y += .118 * sin(game.elapsed / game.span * PI)
@@ -603,6 +625,7 @@ func hero_pose(dt: float):
 	if mode == "play":
 		var fx = blades.arts
 		light = Vector3(fx.high_colour.r, fx.high_colour.g, fx.high_colour.b) * fx.resonance
+	wardrobe.tick(age, light)
 	land.lacquer.set_shader_parameter("aura", light)
 	land.lacquer.set_shader_parameter("origin", blades.arts.pivot)
 	for dye in hero_dyes:
@@ -614,10 +637,10 @@ func sync(dt: float):
 		match event.kind:
 			"cast":
 				last_animation = ""
-				if event.slot == 3:
+				if event.slot in [3, 8]:
 					camera.impact(.043)
 			"effect":
-				if event.slot == 3:
+				if event.slot in [3, 8]:
 					camera.impact(.135 if event.tick == 2 else .082)
 					if event.tick == 2:
 						slow = maxf(slow, .094)
@@ -646,6 +669,8 @@ func sync(dt: float):
 				camera.impact(.083)
 				hit_hold = 1.
 			"gear", "level", "break":
+				if event.kind == "gear" and event.improved:
+					update_attire()
 				dirty = true
 		song.handle(event)
 		blades.handle(event)

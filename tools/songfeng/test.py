@@ -10,7 +10,9 @@ GAME = TOOLS.parents[1] / "native" / "songfeng"
 SUITES = {
     "dueltest": "CHECKS 0 failures",
     "profiletest": "PROFILE 0 failures",
+    "ranks": "RANKS 0 failures",
     "controls": "INPUT 0 failures",
+    "advancement": "ADVANCEMENT 0 failures",
     "flighttest": "FLIGHT 0 failures",
     "spells": "SPELLS 0 failures",
     "clearance": "CLEARANCE 0 intersections",

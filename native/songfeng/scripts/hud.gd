@@ -18,10 +18,10 @@ const ROSE = Color("#ff9472")
 const STROKE = Color("#06171c")
 const VOID = Color("#07161c")
 const FILL = Color("#09272d")
-const GRADES = [Color("#78e7ad"), Color("#82cfff"), Color("#dca4ff"), Color("#ffca64")]
+const GRADES = [Color("#78e7ad"), Color("#82cfff"), Color("#dca4ff"), Color("#ffca64"), Color("#ff696a")]
 const SLOT_ICON = [0, 2, 1, 3]
-const KEY_NAMES = ["J", "Q", "E", "R", "Space"]
-const ACTIONS = ["strike", "lance", "spin", "sky", "dodge"]
+const KEY_NAMES = ["J", "Q", "E", "R", "Space", "Z", "X", "V", "G"]
+const ACTIONS = ["strike", "lance", "spin", "sky", "dodge", "lotus", "phoenix", "frost", "celestial"]
 const POSES = ["静候", "疾行", "引剑", "横扫", "破空", "守势", "御风"]
 const QUALITY = ["流畅", "均衡", "精细"]
 var app
@@ -56,8 +56,7 @@ var performance_clock = 0
 var frame_count = 0
 var frame_fps = .0
 var frame_time = .0
-var forge_tip = ""
-var forge_time = 0.
+var book = preload("res://scripts/collection.gd").new()
 
 
 func _ready():
@@ -94,7 +93,8 @@ func tick(dt: float):
 		frame_count = 0
 		performance_clock = 0
 		frame_time = 0.
-	forge_time = maxf(0., forge_time - dt)
+	if app.mode == "gear":
+		book.tick(dt)
 	if app.mode == "play":
 		alert_age = maxf(0., alert_age - dt)
 		banner_age = maxf(0., banner_age - dt)
@@ -189,6 +189,10 @@ func handle(e: Dictionary):
 		"wound":
 			damage = .656
 			damage_text(e.at, 1.925, "-" + str(e.value), ROSE, 31, .57, -32.)
+		"ward":
+			damage_text(e.at, 2.173, "+" + str(e.restored), JADE, 29, .95, 0.)
+		"absorb":
+			damage_text(e.at, 2.191, "吸收 " + str(e.value), JADE, 20, .643, -26.)
 		"evade":
 			damage_text(e.at, 1.91, "闪避", JADE, 26, .526, 19.)
 		"kill":
@@ -199,7 +203,7 @@ func handle(e: Dictionary):
 		"level":
 			last_crest = g.level
 			if not g.boss and not g.boss_ready and g.next_gate <= 0.:
-				announce("境界提升", "云行舟   " + str(e.value) + " 级", 1.214)
+				announce("等级提升", "云行舟   " + str(e.value) + " 级", 1.214)
 		"round":
 			notice("松风台  ·  第 " + str(g.stage) + " 层", 1.57)
 		"break":
@@ -208,7 +212,11 @@ func handle(e: Dictionary):
 			if e.improved:
 				equip_new = true
 			var txt = g.tag(e.slot, e.rank)
-			var info = "已装备  +" + str(e.delta) if e.improved else "化为灵玉  +" + str(e.rating)
+			var info = (
+				"已装备  +" + str(e.delta)
+				if e.improved
+				else ("已入藏" if e.stored else "化为灵玉  +" + str(e.rating))
+			)
 			loot_lines.push_front(
 				{"name": txt, "detail": info, "t": 0., "span": 3.67, "slot": e.slot, "rank": e.rank}
 			)
@@ -228,7 +236,9 @@ func action_at(p: Vector2) -> String:
 
 func zone(id: String, box: Rect2, circular = false) -> bool:
 	zones.append({"id": id, "rect": box, "mode": app.mode, "round": circular})
-	return box.has_point(cursor) and (not circular or box.get_center().distance_to(cursor) < box.size.x * .54)
+	return (
+		box.has_point(cursor) and (not circular or box.get_center().distance_to(cursor) < box.size.x * .54)
+	)
 
 
 func words(
@@ -311,7 +321,9 @@ func slot(box: Rect2, fill: Color, line: Color, bevel = 7.):
 		draw_polyline(p, line, 1.27, true)
 
 
-func medallion(p: Vector2, r: float, tex: Texture2D, tile: int = -1, fade = 1., angle = 0.):
+func medallion(
+	p: Vector2, r: float, tex: Texture2D, tile: int = -1, fade = 1., angle = 0., tint = Color.WHITE
+):
 	var pt = PackedVector2Array()
 	var uv = PackedVector2Array()
 	var offset = Vector2(.5, .5) if tile < 0 else Vector2(tile % 4 + .5, floori(tile / 4.) + .5) * .25
@@ -319,7 +331,20 @@ func medallion(p: Vector2, r: float, tex: Texture2D, tile: int = -1, fade = 1., 
 		var d = Vector2.from_angle(j * TAU / 48)
 		pt.append(p + r * d)
 		uv.append(offset + d.rotated(angle) * (.492 if tile < 0 else .122))
-	draw_polygon(pt, PackedColorArray([Color(1., 1., 1., fade)]), uv, tex)
+	draw_polygon(pt, PackedColorArray([Color(tint, fade)]), uv, tex)
+
+
+func item_seal(c: Vector2, r: float, i: int, grade: int, fade = 1.):
+	medallion(
+		c,
+		r,
+		LOOT,
+		4 * mini(grade, 3) + SLOT_ICON[i],
+		fade,
+		0.,
+		Color(1.34, .59, .51) if grade == 4 else Color.WHITE
+	)
+	draw_arc(c, r + .63, .0, TAU, 52, Color(GRADES[grade], fade), 1.37, true)
 
 
 func keycap(key: String, x: float, y: float, light = false):
@@ -378,7 +403,7 @@ func _draw():
 		"play":
 			combat()
 		"gear":
-			equipment()
+			book.draw()
 		"photo":
 			photo()
 		"flight":
@@ -390,7 +415,7 @@ func _draw():
 		var backend = RenderingServer.get_current_rendering_driver_name()
 		var dims = str(actual.x) + " × " + str(actual.y) + "   " + backend.capitalize()
 		var stats = ("%.1f FPS    %.1f ms" % [frame_fps, frame_time]) if frame_time > 0. else "正在测量"
-		var y = 173. if app.mode == "play" else 132.
+		var y = 237. if app.mode == "play" else 132.
 		slot(Rect2(33, y - 13, 221, 69), Color("#061a21ee"), Color(GOLD, .538), 5.)
 		words(stats, 49, y + 6, 17, JADE, HEAVY, -1)
 		words(dims, 49, y + 34, 15, DIM, TEXT, -1)
@@ -411,13 +436,17 @@ func home():
 	studs(center, middle - 24, 155, 74)
 	words("松 风 台", center, middle - 25, 30, GOLD, BRUSH)
 	var status = (
-		"第 " + str(g.stage) + " 层    ·    云行舟 " + str(g.level) + " 级" if g.kills > 0 else "云行舟    ·    枫下试剑"
+		"第 " + str(g.stage) + " 层    ·    " + g.REALMS[g.realm] + " " + str(g.level) + " 级"
+		if g.kills > 0
+		else "云行舟    ·    枫下试剑"
 	)
 	words(status, center, middle + 32, 19, DIM, BRUSH)
 	button("enter", "入 境 试 剑", Rect2(center - 161, middle + 99, 322, 65), true, "Enter", 25)
 	button("farm", "自动修行", Rect2(center - 161, middle + 187, 155, 51), false, "U", 19)
 	button("photo", "角色赏鉴", Rect2(center + 6, middle + 187, 155, 51), false, "T", 19)
 	button("flight", "御 剑 巡 游", Rect2(center - 161, middle + 257, 322, 49), false, "F", 19)
+	shortcut("gear", "装备", "B", width - 294, 51, 112)
+	shortcut("realm", "可突破" if g.ready() else "境界", "K", width - 169, 51, 123)
 	shortcut("pause", "设置", "Esc", 44, height - 49, 137.)
 	button("quit", "离开", Rect2(197, height - 68, 91, 38), false, "", 17)
 	shortcut("night", "切换清晨" if app.profile.options.night else "切换月夜", "L", width - 202, height - 49, 156.)
@@ -442,6 +471,7 @@ func identity():
 	slot(Rect2(71, 32, 325, 85), Color("#0a2026e0"), Color(GOLD, .335), 10.)
 	gradient(Rect2(122, 34, 242, 79), Color("#21444392"), Color("#0c262900"))
 	words("云行舟", 149, 52, 24, WHITE, BRUSH, -1)
+	words(TRIAL.REALMS[g.realm], 269, 53, 17, JADE, BRUSH)
 	words(str(g.level) + " 级", 375, 53, 16, GOLD, HEAVY, 1)
 	gauge(133, 74, 241, 11, float(g.hp) / g.max_health(), Color("#198376"), Color("#51dbad"))
 	gauge(
@@ -454,6 +484,9 @@ func identity():
 		Color("#80dbfc") if g.power < 100. else Color("#fff1a5"),
 		false
 	)
+	if g.shield > 0:
+		gauge(133, 106, 241, 5, g.shield / (g.max_health() * .23), Color("#2a888e"), JADE, false)
+		words("护体  " + str(g.shield), 375, 134, 15, JADE, HEAVY, 1)
 	words(str(g.hp) + " / " + str(g.max_health()), 255, 79, 13, WHITE, HEAVY)
 	draw_circle(c, 55, VOID)
 	draw_arc(c, 55, 0, TAU, 80, Color(GOLD, .71), 1.73, true)
@@ -465,7 +498,7 @@ func identity():
 		diamond(c.x + t * 55, c.y, 2.046, FILL)
 	zone("gear", Rect2(c - Vector2.ONE * 54, Vector2.ONE * 108), true)
 	words(
-		"阅历   " + str(g.xp) + " / " + str(g.next_level()) if g.level < 99 else "境界圆满",
+		"阅历   " + str(g.xp) + " / " + str(g.next_level()) if g.level < 99 else "等级已满",
 		148,
 		134,
 		14,
@@ -545,23 +578,34 @@ func icons():
 		Vector2(width - 385., height - 89.),
 		Vector2(width - 293., height - 89.),
 		Vector2(width - 199., height - 97.),
-		Vector2(width - 92., height - 218.)
+		Vector2(width - 92., height - 218.),
+		Vector2(width - 422., height - 201.),
+		Vector2(width - 344., height - 201.),
+		Vector2(width - 266., height - 201.),
+		Vector2(width - 188., height - 213.)
 	]
-	for i in 5:
+	var hover = -1
+	for i in centers.size():
 		var c = centers[i]
-		var r = [49., 34., 34., 39., 31.][i]
+		var r = [49., 34., 34., 39., 31., 27., 27., 27., 27.][i]
 		var hot = zone(ACTIONS[i], Rect2(c - Vector2.ONE * (r + 11.), Vector2.ONE * 2. * (r + 11.)), true)
+		var learned = g.unlocked(i)
 		var lock = g.cooldowns[i] > .012
 		var need = i == 3 and g.power < 100.
 		var ready = i == 3 and not lock and not need
 		var color0 = GOLD if i == 0 or i == 3 else Color("#b7e7dc")
+		if not learned:
+			color0 = Color("#849c9d")
 		draw_circle(c, r + 6., Color(VOID, .905))
 		draw_arc(c, r + 6, 0, TAU, 64, Color(color0, .637), 1.22, true)
 		medallion(c, r, ARTS, TRIAL.ICONS[i])
 		draw_arc(c, r + 1, .0, TAU, 64, color0, 1.52, true)
 		if ready or hot:
 			draw_arc(c, r + 4, .0, TAU, 72, Color(WHITE, .781 + .216 * sin(time * 4.23)), 2.11, true)
-		if lock:
+		if not learned:
+			draw_circle(c, r, Color(VOID, .823))
+			words(TRIAL.REALMS[i - 4], c.x, c.y - 1, 15, DIM, BRUSH)
+		elif lock:
 			var remain = g.cooldowns[i] / maxf(.001, TRIAL.DELAY[i])
 			var points = PackedVector2Array([c])
 			for k in 34:
@@ -574,12 +618,20 @@ func icons():
 			draw_arc(c, r + 1, -PI * .5, -PI * .5 + TAU * g.power / 100., 44, GOLD, 3.197, true)
 			words(str(floori(g.power)) + "%", c.x, c.y, 18, GOLD, HEAVY)
 		keycap(KEY_NAMES[i], c.x, c.y + r + 5., hot)
-		var title = TRIAL.SKILLS[i]
 		if hot:
-			slot(Rect2(c.x - 67, c.y - r - 68, 134, 47), Color(VOID, .933), Color(GOLD, .466), 7)
-			words(title, c.x, c.y - r - 45, 19, WHITE, BRUSH)
+			hover = i
 		if ready:
 			diamond(c.x, c.y - r - 6., 5. + 1.46 * sin(time * 5.), GOLD)
+	if hover >= 0:
+		var x = width - 439.
+		var top = height - 375.
+		slot(Rect2(x, top, 404, 97), Color(VOID, .948), Color(GOLD, .593), 7)
+		words(TRIAL.SKILLS[hover], x + 22, top + 28, 22, GOLD, BRUSH, -1)
+		var tip = "冷却 %.1f 秒" % TRIAL.DELAY[hover] if hover > 0 else "连续点击或按住"
+		if not g.unlocked(hover):
+			tip = TRIAL.REALMS[hover - 4] + "习得    K 查看"
+		words(tip, x + 381, top + 28, 16, JADE, TEXT, 1)
+		words(TRIAL.SKILL_TEXT[hover], x + 22, top + 66, 18, WHITE, TEXT, -1)
 	var y = height - 61.
 	var toggle = Rect2(cx - 107, y - 26, 214, 52)
 	var lit = zone("auto", toggle)
@@ -596,6 +648,10 @@ func icons():
 	shortcut("photo", "赏鉴", "T", 158, y, 112)
 	shortcut("pause", "设置", "Esc", 280, y, 137)
 	shortcut("flight", "御剑", "F", 427, y, 112)
+	var title = "可突破" if g.ready() else "境界"
+	shortcut("realm", title, "K", 36, 182, 122)
+	if g.ready():
+		draw_circle(Vector2(151, 166), 5.1, ROSE)
 	if equip_new:
 		draw_circle(Vector2(141, y - 16), 4.6, ROSE)
 
@@ -625,7 +681,14 @@ func world_labels():
 		if focused or not g.auto_hunt or s.hp == s.maximum:
 			words(TRIAL.NAMES[s.species], p.x, p.y - 20, 16, GOLD if focused else WHITE, HEAVY)
 		gauge(
-			p.x - w / 2., p.y - 4, w, 4.33, float(s.hp) / s.maximum, Color("#b73122"), Color("#fa7452"), false
+			p.x - w / 2.,
+			p.y - 4,
+			w,
+			4.33,
+			float(s.hp) / s.maximum,
+			Color("#b73122"),
+			Color("#fa7452"),
+			false
 		)
 		if focused:
 			diamond(p.x - w / 2. - 7, p.y - 2, 3.913, GOLD)
@@ -653,8 +716,7 @@ func receipts():
 		var y = height - 201. - j * 62.
 		var col = GRADES[line.rank]
 		gradient(Rect2(x - 12, y - 26, 268, 52), Color(VOID, .833 * alpha), Color(VOID, .0))
-		medallion(Vector2(x + 17, y), 20, LOOT, 4 * line.rank + SLOT_ICON[line.slot], alpha)
-		draw_arc(Vector2(x + 17, y), 20., 0, TAU, 36, Color(col, alpha), 1.1, true)
+		item_seal(Vector2(x + 17, y), 20, line.slot, line.rank, alpha)
 		words(line.name, x + 52, y - 11, 18, Color(col, alpha), BRUSH, -1)
 		words(line.detail, x + 52, y + 11, 15, Color(WHITE, alpha), TEXT, -1)
 
@@ -713,91 +775,6 @@ func photo():
 	studs(cx, y, 97., 56.)
 	words(POSES[app.art_pick], cx, y - 1, 25, GOLD, BRUSH)
 	words("拖动环视    滚轮缩放    H 隐藏界面", width - 45, y, 17, WHITE, TEXT, 1)
-
-
-func equipment():
-	var left = width * .52
-	var span = minf(630., width * .445)
-	var right = left + span
-	var mid = left + .5 * span
-	var top = cy - 373
-	gradient(Rect2(width * .318, 0, left - width * .318, height), Color("#04131a00"), Color("#061922f7"))
-	gradient(Rect2(left, 0, width - left, height), Color("#061922f7"), Color("#06191dfc"))
-	gradient(Rect2(0, height - 147, left, 147), Color("#08161e00"), Color("#061822e6"), true)
-	shortcut("back", "返回", "Esc", 43, 53, 133.)
-	words("拖动环视    滚轮缩放", 44, height - 56, 17, WHITE, TEXT, -1)
-	words("云行舟", left, top + 18, 38, WHITE, BRUSH, -1)
-	words(str(g.level) + " 级", left + 157, top + 23, 21, GOLD, HEAVY, -1)
-	words("灵玉   " + str(g.funds), right - 3, top + 20, 22, JADE, BRUSH, 1)
-	diamond(right - 14. - TEXT.get_string_size("灵玉   " + str(g.funds), 0, -1, 22).x, top + 20, 6., JADE, 1.54)
-	gauge(
-		left + 2,
-		top + 61,
-		span - 4,
-		5,
-		1. if g.level == 99 else float(g.xp) / g.next_level(),
-		FAWN,
-		GOLD,
-		false
-	)
-	words(
-		"阅历   " + str(g.xp) + " / " + str(g.next_level()) if g.level < 99 else "境界圆满",
-		left,
-		top + 89,
-		16,
-		DIM,
-		TEXT,
-		-1
-	)
-	words("累计斩妖   " + str(g.kills), right, top + 89, 16, DIM, TEXT, 1)
-	var labels = ["攻击", "气血", "减伤", "会心"]
-	var stats = [
-		str(g.attack()), str(g.max_health()), "%.1f%%" % (g.defense() * 100.), "%.1f%%" % (g.lucky() * 100.)
-	]
-	for i in 4:
-		var x = left + (i + .5) * span / 4.
-		words(labels[i], x, top + 139, 16, DIM, TEXT)
-		words(stats[i], x, top + 172, 25, WHITE, HEAVY)
-		if i > 0:
-			stroke(x - span / 8., top + 131, x - span / 8., top + 185, Color(GOLD, .334))
-	studs(mid, top + 223, .5 * span, 79., Color(GOLD, .751))
-	words("随 身 装 备", mid, top + 223, 21, GOLD, BRUSH)
-	var benefits = ["攻击", "气血与减伤", "气血与减伤", "攻击与会心"]
-	for i in 4:
-		var y = top + 302 + 99 * i
-		var score = g.gear[i]
-		var grade = g.rarity[i]
-		var tone = GRADES[grade] if score else DIM
-		var rect = Rect2(left, y - 44, span, 88)
-		zone("block", rect)
-		slot(rect, Color("#0d272e"), Color(tone, .281))
-		gradient(
-			Rect2(left + 7, y - 43, span * .7, 86), Color(tone, .082 if score else .021), Color(VOID, .0)
-		)
-		var center = Vector2(left + 53, y)
-		if score:
-			medallion(center, 31., LOOT, 4 * grade + SLOT_ICON[i])
-			draw_arc(center, 32., 0., TAU, 54, tone, 1.366, true)
-			slot(Rect2(left + 105, y - 25, 38, 26), Color(tone, .057), Color(tone, .691), 4)
-			words(TRIAL.RANKS[grade], left + 124, y - 13, 16, tone, BRUSH)
-			words(g.tag(i, grade), left + 155, y - 14, 23, tone, BRUSH, -1)
-			words(benefits[i] + "    ·    评分 " + str(score), left + 105, y + 18, 16, WHITE, TEXT, -1)
-			var cost = g.forge_cost(i)
-			if score < 550:
-				button("forge" + str(i), "淬炼", Rect2(right - 131, y - 33, 111, 39), g.funds >= cost, "", 18)
-				words("灵玉 " + str(cost), right - 76, y + 21, 15, JADE if g.funds >= cost else DIM)
-			else:
-				words("已圆满", right - 76, y, 17, GOLD, BRUSH)
-		else:
-			draw_arc(center, 31., 0., TAU, 54, Color(GOLD, .379), 1.2, true)
-			words(TRIAL.EQUIPMENT[i], center.x, y, 24, GOLD, BRUSH)
-			words("尚未获得", left + 107, y - 13, 20, DIM, BRUSH, -1)
-			words(benefits[i], left + 107, y + 16, 15, DIM, TEXT, -1)
-	if forge_time > 0.:
-		words(forge_tip, mid, top + 702, 19, JADE, HEAVY)
-	else:
-		words("拾取后自动穿戴高分装备，其余化为灵玉", mid, top + 702, 17, WHITE, TEXT)
-	words("每次淬炼可增加 1 点装备评分，进度自动保存在本机", mid, top + 739, 15, DIM, TEXT)
 
 
 func pause():

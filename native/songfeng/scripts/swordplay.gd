@@ -18,6 +18,10 @@ var ray = paint(preload("res://shaders/rays.gdshader"))
 var phantom = paint(preload("res://shaders/phantom.gdshader"))
 var gate = paint(preload("res://shaders/edict.gdshader"))
 var snow = paint(preload("res://shaders/edict.gdshader"))
+const FIRE = Color(1.79, .137, .022)
+var bird = Brush.new().firebird()
+var ice = Brush.new().crown()
+var fire = paint(preload("res://shaders/phoenix.gdshader"))
 var cut = Brush.new().arc(3.975, .485, .142)
 var stream = Brush.new().arc(3.7, .116, .208)
 var spiral = Brush.new().arc(4.724, .357, .095)
@@ -309,6 +313,67 @@ func cast(e: Dictionary, p: Vector3, dir: Vector3):
 				a.node.set_instance_shader_parameter("stroke", 2.)
 			flecks(p + Vector3.UP * .849, MINT, 3., 1.41, .91, 1., .58, .0, true)
 
+		5:
+			pulse(p, FERN, .983)
+			sigil(p + Vector3.UP * .07, 3.191, Color(FERN, .766), .917, false, .53)
+			flecks(p + Vector3.UP * .197, FERN, 2., 2.444, 2.854, 1.262, .823)
+			petals(p + Vector3.UP * .061, 2.928, FERN, .69)
+		6:
+			var winged = mark("phoenix", bird, fire, p + Vector3.UP * 1.836 + dir * .944, FIRE, .776)
+			winged.end = winged.birth + dir * 9.92
+			winged.turn = Basis.looking_at(dir, Vector3.UP, true)
+			winged.hold = .47
+			winged.size = Vector3.ONE * 1.344
+			winged.swell = .677
+			pulse(p, FIRE, .971)
+			flecks(p + Vector3.UP * .417, SUN, 3., 3.526, 2.562, .921, .824)
+		7:
+			var spot = Vector3(e.to.x, p.y, e.to.y)
+			pulse(spot, ORCHID, .823)
+			sigil(spot + Vector3.UP * .066, 4.361, Color(ORCHID, .846), 1.27, false, 1.73)
+			for t in [-1., 1.]:
+				var center = spot + Vector3.UP * (1.432 + t * .422)
+				slash(
+					center,
+					dir.rotated(Vector3.UP, t * PI / 2),
+					3.41,
+					ORCHID,
+					t * .43,
+					t * 2.64,
+					.694,
+					.0,
+					spiral
+				)
+		8:
+			var spot = Vector3(e.to.x, p.y, e.to.y)
+			pulse(spot, IVORY, 1.54, 2.44)
+			sigil(spot + Vector3.UP * .087, 6.167, Color(GOLD, .791), 1.575, true, 1.306)
+			# Horizontal salvos converge on the target from rotating heights.
+			for phase in 3:
+				var total = 5 if simple else 8
+				for i in total:
+					var theta = TAU * i / total + phase * .835
+					var start = (
+						spot
+						+ Vector3(
+							5.51 * sin(theta),
+							1.94 + .531 * phase + .671 * cos(theta * 2),
+							5.51 * cos(theta)
+						)
+					)
+					var goal = spot + Vector3.UP * 1.003
+					bolt(
+						start,
+						goal,
+						2.426 if phase == 2 else 1.837,
+						GOLD if phase != 1 else MINT,
+						.468,
+						[.0, .293, .502][phase],
+						.41,
+						.161
+					)
+			flecks(spot, IVORY, 2., 5.31, 3.681, 1.336, 1.417)
+
 
 func strike(e: Dictionary, p: Vector3, dir: Vector3):
 	match e.slot:
@@ -405,9 +470,37 @@ func strike(e: Dictionary, p: Vector3, dir: Vector3):
 				sigil(p + Vector3.UP * .09, 5.094, Color(SUN, .739), .566, true, .863)
 			flecks(p, GOLD, 0., r * 1.17, 2.07, 1.399, .51, .0, not last)
 
+		5:
+			slash(p + Vector3.UP * .623, dir, 3.211, FERN, .099, 2.68, .514, .0, spiral)
+			flare(p + Vector3.UP * 1.133, Color(FERN, .663), 2.197, 4.03, .636, .0, .0, 2.)
+		6:
+			var side = 1. if e.tick == 0 else -1.
+			var center = p + dir * (2.41 + .52 * e.tick) + Vector3.UP * .76
+			slash(center, dir, 3.76, FIRE, .299 * side, side * 1.864, .441)
+			flecks(center, SUN, 0., 4., 2.891, 1.698, .437)
+			pulse(center, SUN, .97)
+		7:
+			var shards = mark("ice", ice, phantom, p, Color(ORCHID, .863), 1.147)
+			shards.size = Vector3(4.13, 4.67, 4.13)
+			shards.swell = .251
+			shards.hold = .472
+			flecks(p, GLASS, 1., 4.524, 3.53, 1.382, 1.159)
+			flare(p + Vector3.UP * 1.647, ORCHID, 3.87, 5.026, .704, .0, .0, 1.)
+		8:
+			var last = e.tick == 2
+			var tint = GOLD if e.tick != 1 else MINT
+			var spot = p + Vector3.UP * 1.121
+			pulse(p, tint, 1.413)
+			flare(spot, tint, 6.6 if last else 3.87, 2.22, .344, e.tick * 1.347 - .877)
+			flecks(spot, tint, 0., 5.166, 2.882, 1.56, .46)
+			slash(spot, dir, 4.26 if last else 3.849, tint, e.tick * .496 - .485, -2.327, .561, .0, spiral)
+			if last:
+				petals(p + Vector3.UP * .15, 5.516, Color(IVORY, .817), .606)
+				flecks(p, GOLD, 2., 5.421, 4.768, 1.336, .924)
+
 
 func contact(e: Dictionary, center: Vector3):
-	var color = [blade_colour, FERN, GLASS, GOLD][e.slot]
+	var color = [blade_colour, FERN, GLASS, GOLD, MINT, FERN, FIRE, ORCHID, GOLD][e.slot]
 	var large = e.critical or e.slot == 3
 	var k = 1.38 if large else .924
 	var turn = .632 if e.id % 2 else -.671
@@ -434,6 +527,10 @@ func advance(dt: float, cam: Camera3D):
 		var size0 = a.size * grow
 		var alpha = smoothstep(.0, .091, t) * (1. - smoothstep(a.hold, 1., t))
 		match a.what:
+			"phoenix":
+				spot = a.birth.lerp(a.end, t * t) + Vector3.UP * (.469 * sin(t * PI))
+			"ice":
+				size0.y *= smoothstep(.0, .164, t) * (1.001 - smoothstep(.633, 1., t))
 			"fleck":
 				alpha = 1.
 			"arc":

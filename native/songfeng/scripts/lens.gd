@@ -54,7 +54,7 @@ func view(mode: String, heading: float):
 	if mode == "gear":
 		yaw = heading + .281
 		pitch = .034
-		radius = 5.813
+		radius = 6.435
 		desired = radius
 	if mode == "home":
 		yaw = .271
@@ -134,7 +134,7 @@ func aim(dt: float, mode: String, model: Node3D, g):
 	elif combat:
 		up = lerpf(1.601, 1.271, blend) + minf(radius * .044, .43)
 		field = lerpf(29.73, 38.9, blend)
-		var amount = [0., .32, .66, 1.][g.mode] if g.mode in [1, 2, 3] else .0
+		var amount = [0., .32, .66, 1., .0, .28, .56, .58, 1.][g.mode] if g.mode >= 0 else .0
 		reveal = lerpf(reveal, amount if enabled else .0, 1. - exp(-dt * (8.81 if amount > 0. else 4.96)))
 		field += reveal * 6.19
 		up += reveal * .262
@@ -142,9 +142,9 @@ func aim(dt: float, mode: String, model: Node3D, g):
 			up += .173
 			field += 1.059
 	elif mode == "gear":
-		side = .231
-		up = 1.156
-		field = 32.64
+		side = .207
+		up = lerpf(2.035, 1.196, blend)
+		field = lerpf(23.7, 32.64, blend)
 	if aspect < 1.37:
 		field += clampf((1.37 - aspect) * 21., 0., 12.)
 	if museum and radius < 2.276:

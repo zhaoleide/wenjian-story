@@ -7,6 +7,13 @@ uniform vec3 tint = vec3(1.0);
 uniform int family;
 uniform bool flyaway;
 uniform vec3 aura;
+uniform vec3 accent;
+uniform float luminosity;
+uniform float dye_ratio;
+uniform float age;
+uniform bool steel;
+varying vec3 local;
+void vertex() { local=VERTEX; }
 uniform float dusk=0.;
 
 void fragment(){
@@ -42,6 +49,30 @@ void fragment(){
     } else {
         vec3 silk=mix(vec3(.55,.614,.767),vec3(1.077,1.056,1.037),lit);
         rgb=(albedo*silk+rim*vec3(.24,.34,.365)*(1.-.57*lit))*mix(.60,1.,edge);
+    }
+    if(family==6){
+        float metal = smoothstep(.09,.25,key);
+        float band = smoothstep(.12,.35,abs(dot(n,vec3(-.44,.55,.711))));
+        vec3 foil = albedo*mix(vec3(.472,.386,.539),vec3(1.138,1.112,1.034),metal);
+        float dust = .5+.5*cos(18.*local.y+7.*local.x+age*2.7);
+        float flint=pow(.5+.5*sin(dot(local,vec3(.594,1.,.348))*13.-4.*age),17.);
+        vec3 gilding=.177*vec3(1.,.75,.391)*band*rim;
+        rgb = foil + gilding + (albedo+accent*.277)*luminosity*(.134+dust*.53+rim+flint);
+        if(steel) rgb+=accent*(.083+.34*flint+.188*rim)+vec3(.27,.246,.129)*flint;
+    }
+    if(dye_ratio>.0){
+        float luminance=dot(rgb,vec3(.24,.66,.10));
+        float fold=family==3?min(1.16,pow(luminance,.62)*3.74):luminance;
+        vec3 dye=accent*(.054+fold*1.371)+vec3(.114,.096,.091)*fold;
+        if(family==3)dye+=vec3(.135,.15,.238)*rim;
+        if(family==5){
+            float brocade=pow(.5+.5*sin(UV.x*137.+cos(UV.y*177.)*1.4),15.);
+            dye+=vec3(.097,.052,.029)*brocade*fold;
+        }
+        float weight = dye_ratio;
+        if(family==3) weight*=smoothstep(.09,.686,UV.y);
+        if(family==1) weight*=smoothstep(.02,.18,rgb.g-rgb.r);
+        rgb=mix(rgb,dye,weight);
     }
     vec3 shade = family==0||family==2 ? vec3(.832,.81,.965) : vec3(.472,.58,.912);
     float moon=max(0.,dot(n,vec3(-.69,.615,.276)));

@@ -61,6 +61,11 @@ func advance(dt: float, s):
 	body.scale = Vector3.ONE * radius * (.162 + .838 * age_scale)
 	mat.set_shader_parameter("surge", Vector3(.92, .43, .162) * stagger + Vector3(.614, .137, .011) * duck)
 	shadow.set_instance_shader_parameter("density", age_scale * (.95 - .42 * jump))
+	if s.embers > 0:
+		mat.set_shader_parameter("surge", Vector3(1.173, .132, .014) * (.816 + .321 * sin(s.age * 13.)))
+	if s.frost > 0.:
+		mat.set_shader_parameter("surge", Vector3(.28, .868, 1.482) * minf(1., s.frost * 5.32))
+		return
 	if species == 1:
 		body.position.y = 1.221 + .14 * sin(creature_time) + .278 * duck + .093 * stagger
 		body.rotation.z = .098 * sin(creature_time * .637) + .22 * stagger

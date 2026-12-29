@@ -1,4 +1,4 @@
-extends RefCounted
+extends "res://scripts/progress.gd"
 ## Songfeng Terrace combat runs independently of rendering, save I/O and input events.
 ## Coordinates are metres on the X/Z plane. Every action uses simulation time.
 
@@ -7,17 +7,20 @@ const FOX = 0
 const WICK = 1
 const QUEEN = 2
 const NAMES = ["赤尾狐", "青灯灵", "霜华 · 五尾灵君"]
-const SKILLS = ["流云", "穿林", "回雪", "剑落天门", "踏风"]
-const ICONS = [0, 1, 4, 5, 6]
-const EQUIPMENT = ["剑", "戒", "衣", "佩"]
-const RANKS = ["凡", "青", "玄", "绝"]
-const SETS = [
-	["听泉", "青芙", "绛云", "怀素"],
-	["扶摇", "飞霞", "澄湖", "漱玉"],
-	["流霜", "凌波", "衔月", "明珰"],
-	["照夜", "云凰", "鹤唳", "白虹"],
+const SKILLS = ["流云", "穿林", "回雪", "剑落天门", "踏风", "莲华护体", "丹凤燎原", "霜月凝", "万剑归宗"]
+const ICONS = [0, 1, 4, 5, 6, 8, 3, 10, 15]
+const SKILL_TEXT = [
+	"三段剑斩，收势时横扫身后",
+	"五剑齐发，贯穿前方十米扇面",
+	"冰莲绽开，反向横扫周围两次",
+	"消耗全部剑意，三次落剑镇压目标",
+	"向移动方向闪避，可中断出招",
+	"回复一成气血，护体三秒并击退近敌",
+	"双翼连斩，灼烧前方九米内的妖灵",
+	"凝结寒月，冻结目标周围的妖灵",
+	"剑阵合围三次，重创残血目标"
 ]
-const DELAY = [.0, 2.95, 6.35, 12.6, 1.62]
+const DELAY = [.0, 2.95, 6.35, 12.6, 1.62, 16., 8.4, 11.3, 19.8]
 const BEGIN = Vector2(0., 4.68)
 const HOMES = [
 	Vector2(-2.16, -1.51),
@@ -28,9 +31,9 @@ const HOMES = [
 	Vector2(-4.49, -6.51)
 ]
 const COMBO = ["Cut", "Return", "Cleave"]
-const ACTS = ["Cut", "Thrust", "Sweep", "Raise", "Dodge"]
-const DURATIONS = [.38, .491, .606, .966, .274]
-const MIDPOINT = [.424, .365, .377, .525, .0]
+const ACTS = ["Cut", "Thrust", "Sweep", "Raise", "Dodge", "Ward", "Thrust", "Sweep", "Raise"]
+const DURATIONS = [.38, .491, .606, .966, .274, .568, .714, .63, 1.056]
+const MIDPOINT = [.424, .365, .377, .525, .0, .347, .448, .466, .41]
 
 
 class Spirit:
@@ -52,6 +55,9 @@ class Spirit:
 	var lunge = 0.
 	var variant = 0
 	var dazed = 0.
+	var frost = .0
+	var burn = .0
+	var embers = 0
 	var hurt = 0.
 	var active = false
 	var moving = false
@@ -65,11 +71,11 @@ class Spirit:
 
 
 var random = RandomNumberGenerator.new()
-var events: Array[Dictionary] = []
 var foes: Array[Spirit] = []
 var returns: Array[Dictionary] = []
-var pickups: Array[Dictionary] = []
-var cooldowns = [0., 0., 0., 0., 0.]
+var cooldowns = [0., 0., 0., 0., 0., 0., 0., 0., 0.]
+var shield = 0
+var protected_for = .0
 var pos = BEGIN
 var face = Vector2.UP
 var glide = Vector2.ZERO
@@ -92,7 +98,6 @@ var marks = 0
 var idle_time = 0.
 var serial = 0
 var clock = 0.
-var hp: int
 var power = 66.
 var auto_hunt = false
 var selected: Spirit
@@ -102,21 +107,13 @@ var next_gate = 0.
 var boss_ready = false
 var count = 0
 var wave = 1
-var best = 0
-var level = 1
-var xp = 0
-var funds = 0
-var stage = 1
-var kills = 0
 var sessions = 0
-var gear = [0, 0, 0, 0]
-var rarity = [0, 0, 0, 0]
 var downs = 0
-var last_items = []
 var heal_time = 0.
 var dodge_vector = Vector2.ZERO
 var force = Vector2.ZERO
 var engaged = false
+var zone = 0
 
 
 func _init(seed_value = 0):
@@ -127,87 +124,8 @@ func _init(seed_value = 0):
 	hp = max_health()
 
 
-func max_health() -> int:
-	return 425 + level * 24 + gear[2] * 7 + gear[1] * 2
-
-
-func attack() -> int:
-	return 38 + level * 3 + gear[0] + int(gear[3] * .45)
-
-
-func defense() -> float:
-	return minf(.489, gear[1] * .003 + gear[2] * .0022)
-
-
-func lucky() -> float:
-	return minf(.446, .093 + gear[3] * .003)
-
-
-func next_level() -> int:
-	return 75 + level * 27
-
-
 func threshold() -> int:
 	return mini(10, 6 + floori(float(stage - 1) / 2.))
-
-
-func tag(i: int, r: int) -> String:
-	return SETS[r][i] + EQUIPMENT[i]
-
-
-static func claim(item: Dictionary, scores: Array, grades: Array) -> bool:
-	var i: int = item.slot
-	if item.rating > scores[i] or (item.rating == scores[i] and item.rank > grades[i]):
-		scores[i] = item.rating
-		grades[i] = item.rank
-		return true
-	return false
-
-
-func snapshot() -> Dictionary:
-	# A drop is earned on defeat. The ~1 s flight to the player is cosmetic.
-	var scores = gear.duplicate()
-	var grades = rarity.duplicate()
-	var jade = funds
-	for item in pickups:
-		if not claim(item, scores, grades):
-			jade += item.rating
-	return {
-		"format": 1,
-		"level": level,
-		"xp": xp,
-		"funds": jade,
-		"stage": stage,
-		"kills": kills,
-		"gear": scores,
-		"rarity": grades,
-		"best": best
-	}
-
-
-func restore(data: Dictionary) -> bool:
-	if data.get("format") != 1:
-		return false
-	for id in ["level", "xp", "funds", "stage", "kills", "best"]:
-		if not data.get(id) is int and not data.get(id) is float:
-			return false
-	for id in ["gear", "rarity"]:
-		if not (data.get(id) is Array and data[id].size() == 4):
-			return false
-		for value in data[id]:
-			if not value is int and not value is float:
-				return false
-	level = clampi(int(data.level), 1, 99)
-	xp = clampi(int(data.xp), 0, next_level() - 1)
-	funds = clampi(int(data.funds), 0, 999999999)
-	kills = clampi(int(data.kills), 0, 999999999)
-	stage = clampi(int(data.stage), 1, 9999)
-	best = clampi(int(data.best), 0, 9999)
-	for i in 4:
-		gear[i] = clampi(int(data.gear[i]), 0, 550)
-		rarity[i] = clampi(int(data.rarity[i]), 0, 3)
-	hp = max_health()
-	return true
 
 
 func start(automatic: bool):
@@ -237,6 +155,8 @@ func start(automatic: bool):
 	chain = 0
 	chain_time = 0.
 	cooldowns.fill(0.)
+	protected_for = .0
+	shield = 0
 	auto_hunt = automatic
 	count = 0
 	wave = 1
@@ -315,8 +235,12 @@ func set_auto(value: bool):
 		pending = -1
 
 
+func unlocked(action: int) -> bool:
+	return action >= 0 and action < SKILLS.size() and action <= 4 + realm
+
+
 func press(action: int, heading = Vector2.ZERO):
-	if action < 0 or action > 4 or revive > 0 or cooldowns[action] > .14:
+	if not unlocked(action) or revive > 0 or cooldowns[action] > .14:
 		return false
 	if action == 3 and power < 100.:
 		return false
@@ -363,6 +287,8 @@ func cast(slot: int):
 	elif slot == 3:
 		power = 0.
 		immune = .889
+	elif slot == 8:
+		immune = .813
 	elif slot == 4:
 		immune = .368
 		glide = dodge_vector
@@ -381,10 +307,10 @@ func hit(spirit: Spirit, mult: float, source: int):
 	var amount = roundi(attack() * mult * random.randf_range(.922, 1.09) * (1.73 if crit else 1.))
 	spirit.hurt = .161
 	spirit.hp = maxi(0, spirit.hp - amount)
-	if source != 3:
+	if source not in [3, 8]:
 		power = minf(100., power + 5.)
 	if spirit.species != QUEEN and spirit.warning == 0.:
-		spirit.dazed = .093
+		spirit.dazed = maxf(spirit.dazed, .093)
 		var n = (spirit.pos - pos).normalized()
 		spirit.pos = (spirit.pos + n * (.315 if source == 2 else .141)).limit_length(LIMIT)
 	events.append(
@@ -403,8 +329,16 @@ func hit(spirit: Spirit, mult: float, source: int):
 
 
 func resolve(slot: int, tick: int):
-	var origin = aim if slot == 3 else pos
-	events.append({"kind": "effect", "slot": slot, "tick": tick, "at": origin, "face": face, "chain": chain})
+	var origin = aim if slot in [3, 7, 8] else pos
+	if slot == 5:
+		var was = hp
+		hp = mini(max_health(), hp + roundi(max_health() * .1))
+		shield = ceili(max_health() * .23)
+		protected_for = 3.
+		events.append({"kind": "ward", "at": pos, "restored": hp - was, "shield": shield})
+	events.append(
+		{"kind": "effect", "slot": slot, "tick": tick, "at": origin, "face": face, "chain": chain}
+	)
 	var n_hits = 0
 	for s in foes:
 		if s.hp <= 0:
@@ -429,6 +363,30 @@ func resolve(slot: int, tick: int):
 				if dist < 4.893:
 					hit(s, 1.776, slot)
 					n_hits += 1
+			5:
+				if dist < 3.14:
+					hit(s, 1.034, slot)
+					if s.species != QUEEN:
+						s.pos = (s.pos + delta.normalized() * 1.057).limit_length(LIMIT)
+					n_hits += 1
+			6:
+				if dist < 9.21 and (dot > .626 or dist < 1.1):
+					hit(s, 1.381 if tick == 0 else 1.09, slot)
+					s.embers = 3
+					s.burn = .499
+					n_hits += 1
+			7:
+				if dist < 4.27:
+					hit(s, 2.364, slot)
+					s.frost = .475 if s.species == QUEEN else 1.678
+					n_hits += 1
+			8:
+				if dist < 6.13:
+					var multiplier = [1.73, 1.73, 2.52][tick]
+					if s.hp < s.maximum * .265:
+						multiplier *= 1.397
+					hit(s, multiplier, slot)
+					n_hits += 1
 	if n_hits > 0:
 		if slot != 3:
 			power = minf(100., power + 6.)
@@ -439,6 +397,7 @@ func resolve(slot: int, tick: int):
 func fell(s: Spirit):
 	var big = s.species == QUEEN
 	kills += 1
+	quest_hit(zone, big)
 	sessions += 1
 	var gain = (219 if big else 29) + mini(stage, 100) * 3
 	funds += 55 if big else 5
@@ -460,9 +419,17 @@ func fell(s: Spirit):
 		var slot = left if left >= 0 else random.randi_range(0, 3)
 		var roll = random.randf()
 		var rank = 3 if big or roll > .947 else (2 if roll > .75 else (1 if roll > .351 else 0))
-		var stat = mini(550, 2 + level + 2 * stage + rank * 3 + random.randi_range(0, 3))
+		if (big and (stage % 5 == 0 or zone == 3)) or (stage >= 3 and roll > .986):
+			rank = 4
+		var stat = mini(MAX_SCORE, 2 + level + 2 * stage + rank * 3 + random.randi_range(0, 3))
 		var item = {
-			"kind": "drop", "slot": slot, "rank": rank, "rating": stat, "at": s.pos, "after": .958, "id": s.id
+			"kind": "drop",
+			"slot": slot,
+			"rank": rank,
+			"rating": stat,
+			"at": s.pos,
+			"after": .958,
+			"id": s.id
 		}
 		pickups.append(item)
 		events.append(item.duplicate())
@@ -484,41 +451,18 @@ func fell(s: Spirit):
 			returns.append({"slot": s.slot, "after": random.randf_range(2.199, 3.785)})
 
 
-func equip(item: Dictionary):
-	var i: int = item.slot
-	var delta: int = item.rating - gear[i]
-	var prior = max_health()
-	var upgrade = claim(item, gear, rarity)
-	if upgrade:
-		hp += max_health() - prior
-	else:
-		funds += item.rating
-	var record = {
-		"kind": "gear",
-		"id": item.id,
-		"slot": i,
-		"rank": item.rank,
-		"rating": item.rating,
-		"improved": upgrade,
-		"delta": delta
-	}
-	last_items.push_front(record)
-	if last_items.size() > 6:
-		last_items.pop_back()
-	events.append(record)
-
-
-func settle():
-	for item in pickups:
-		equip(item)
-	pickups.clear()
-
-
 func hurt(amount: int):
 	if immune > 0. or revive > 0.:
 		return
 	idle_time = 0.
 	var n = maxi(1, roundi(amount * (1. - defense())))
+	if shield > 0:
+		var absorb = mini(shield, n)
+		shield -= absorb
+		n -= absorb
+		events.append({"kind": "absorb", "at": pos, "value": absorb})
+		if n == 0:
+			return
 	hp = maxi(hp - n, 0)
 	power = minf(power + 8., 100.)
 	events.append({"kind": "wound", "at": pos, "value": n})
@@ -540,6 +484,17 @@ func enemy_ai(s: Spirit, dt: float):
 	s.moving = false
 	s.hurt = maxf(0., s.hurt - dt)
 	s.dazed = maxf(0., s.dazed - dt)
+	if s.embers > 0 and revive <= .0:
+		s.burn -= dt
+		if s.burn <= 0.:
+			s.burn += .499
+			s.embers -= 1
+			hit(s, .388, 6)
+			if s.hp <= 0:
+				return
+	if s.frost > 0.:
+		s.frost = maxf(0., s.frost - dt)
+		return
 	var delta = pos - s.pos
 	var dist = delta.length()
 	var big = s.species == QUEEN
@@ -653,8 +608,16 @@ func decide_automatic() -> int:
 	if boss and pos.distance_to(boss.pos) < 6.53:
 		selected = boss
 	var d = pos.distance_to(selected.pos) - selected.body()
+	if realm >= 1 and cooldowns[5] <= .0 and (hp < max_health() * .753 or d < 2.763 and boss):
+		return 5
+	if realm >= 4 and cooldowns[8] <= .0 and d < 8.7 and (boss or foes.size() >= 3):
+		return 8
 	if d < 8.8 and cooldowns[3] <= 0. and power >= 100.:
 		return 3
+	if realm >= 3 and cooldowns[7] <= .0 and d < 7.337:
+		return 7
+	if realm >= 2 and cooldowns[6] <= .0 and d < 8.61:
+		return 6
 	if d < 3.253 and cooldowns[2] <= 0.:
 		return 2
 	if d < 8.832 and cooldowns[1] <= 0.:
@@ -708,12 +671,12 @@ func act(dt: float, move: Vector2, holding: bool):
 		if not struck and f >= MIDPOINT[mode]:
 			struck = true
 			resolve(mode, 0)
-		if (mode == 2 or mode == 3) and f > .722 and not second:
+		if mode in [2, 3, 6, 8] and f > .722 and not second:
 			second = true
 			resolve(mode, 1)
-		if mode == 3 and f > .904 and not third:
+		if mode in [3, 8] and f > .904 and not third:
 			third = true
-			resolve(3, 2)
+			resolve(mode, 2)
 	if f >= 1.:
 		mode = -1
 		clip = "Idle"
@@ -733,6 +696,9 @@ func tick(dt: float, move: Vector2, holding: bool):
 		cooldowns[i] = maxf(0., cooldowns[i] - dt)
 	chain_time = maxf(0., chain_time - dt)
 	immune = maxf(0., immune - dt)
+	protected_for = maxf(.0, protected_for - dt)
+	if protected_for <= 0.:
+		shield = 0
 	grace -= dt
 	if grace <= 0.:
 		pending = -1
@@ -758,10 +724,10 @@ func tick(dt: float, move: Vector2, holding: bool):
 		force = force.lerp(Vector2.ZERO, minf(dt * 10.446, 1.))
 	for i in range(foes.size() - 1, -1, -1):
 		var s = foes[i]
+		if s.hp > 0:
+			enemy_ai(s, dt)
 		if s.hp <= 0:
 			foes.remove_at(i)
-		else:
-			enemy_ai(s, dt)
 	avoid(dt)
 	for i in range(returns.size() - 1, -1, -1):
 		returns[i].after -= dt
@@ -785,20 +751,3 @@ func tick(dt: float, move: Vector2, holding: bool):
 			for i in 6:
 				returns.append({"slot": i, "after": .072 + i * .446})
 			events.append({"kind": "round", "stage": stage})
-
-
-func forge_cost(slot: int) -> int:
-	return 40 + gear[slot] * 2
-
-
-func refine(slot: int) -> bool:
-	if slot < 0 or slot >= 4 or gear[slot] <= 0 or gear[slot] >= 550:
-		return false
-	var cost = forge_cost(slot)
-	if funds < cost:
-		return false
-	var before = max_health()
-	funds -= cost
-	gear[slot] += 1
-	hp += max_health() - before
-	return true

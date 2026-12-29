@@ -10,7 +10,7 @@ const VIOLET = Color(.747, .274, 1.)
 const SKY = Color(.25, .517, 1.)
 const FILIGREE = Color(1.02, .832, .381)
 const WHITE = Color(1., 1., .941)
-const GRADES = [Color(.167, .996, .437), TURQUOISE, VIOLET, WARM]
+const GRADES = preload("res://scripts/wardrobe.gd").GLEAM
 
 var rng = RandomNumberGenerator.new()
 var trace = shader(TRACE)
@@ -30,6 +30,7 @@ var warnings = {}
 var drops = {}
 var flakes: Array[Flash] = []
 var reticle: MeshInstance3D
+var petals = []
 var ambient: Node3D
 var time = 0.
 var simple = false
@@ -72,6 +73,12 @@ func _ready():
 	crystal.size = Vector3(.193, .361, .195)
 	reticle = sigil(Vector3.ZERO, 1., 2., TURQUOISE)
 	reticle.visible = false
+	for i in 3:
+		var petal = object(self, arts.stream, arts.silk)
+		petal.set_instance_shader_parameter("stroke", .0)
+		petal.set_instance_shader_parameter("progress", .373)
+		petal.visible = false
+		petals.append(petal)
 	ribbon = ImmediateMesh.new()
 	trail = object(self, ribbon, arts.silk)
 	trail.set_instance_shader_parameter("stroke", 1.)
@@ -329,6 +336,17 @@ func stream(dt: float, rig: Skeleton3D, bone: int, attack: int):
 func cycle(dt: float, g, cam: Camera3D):
 	time += dt
 	arts.advance(dt, cam)
+	for i in petals.size():
+		var petal = petals[i]
+		petal.visible = g.shield > 0
+		if petal.visible:
+			var angle = time * 2.469 + i * TAU / 3.
+			var tilt = Basis(Vector3.UP, angle) * Basis(Vector3.BACK, .241)
+			petal.basis = tilt.scaled_local(Vector3.ONE * (1.082 + .063 * sin(time * 4.38)))
+			petal.position = point(g.pos, .905 + .392 * sin(angle))
+			petal.set_instance_shader_parameter(
+				"dye", Color(arts.FERN, .461 * smoothstep(.0, .471, g.protected_for))
+			)
 	reticle.visible = g.selected != null and g.selected.hp > 0
 	if reticle.visible:
 		var actor = g.selected
@@ -390,6 +408,8 @@ func cycle(dt: float, g, cam: Camera3D):
 
 func wipe():
 	arts.wipe()
+	for petal in petals:
+		petal.visible = false
 	reticle.visible = false
 	for item in drops.values():
 		item.node.queue_free()

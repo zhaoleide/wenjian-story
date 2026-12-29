@@ -103,7 +103,24 @@ func handle(e: Dictionary):
 					play("focus", .589)
 				4:
 					play("gust", .415, 1.318)
+				5:
+					play("jade", .221, .86)
+					play("gust", .274, .726)
+				6:
+					play("gust", .497, .679)
+					play("quills", .267, .881)
+				7:
+					play("rime", .339, .743)
+				8:
+					play("focus", .524, .791)
 		"effect":
+			match e.slot:
+				6:
+					play("heavy", .242, 1.41)
+				7:
+					play("rime", .317, 1.029)
+				8:
+					play("verdict" if e.tick == 2 else "quills", .369, 1.143 - e.tick * .142)
 			if e.slot == 3:
 				if e.tick == 2:
 					play("verdict", .423)
