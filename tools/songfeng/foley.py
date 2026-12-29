@@ -116,4 +116,35 @@ t = clock(11.68)
 wind = noise(t, 119, 775) * (0.31 + 0.071 * np.sin(2 * np.pi * t * 0.371))
 leaves = noise(t, 2124, 6522) * (0.039 + 0.014 * np.sin(2 * np.pi * t * 0.673))
 save("breeze", wind + leaves)
+
+# Five air cuts open, then pass through a compressed rush of wind.
+t = clock(0.831)
+pierce = np.zeros_like(t)
+for i in range(5):
+    launch = 0.062 + 0.024 * i
+    phase = np.maximum(0.0, t - launch)
+    hiss = noise(t, 2510 + 190 * i, 8810) * 0.231 + noise(t, 440, 1771) * 0.423
+    pierce += (hiss + thud(phase, 2107 - 196 * i, 557, 16.4) * 0.34) * arc(t, launch + 0.052, 0.051)
+pierce += 0.39 * noise(t, 72, 410) * arc(t, 0.197, 0.143)
+save("quills", pierce, 0.293)
+
+# A short glassy scatter at the end of each of the two sweeps.
+t = clock(1.067)
+spray = np.zeros_like(t)
+for start in rng.uniform(0, 0.26, 19):
+    phase = np.maximum(0.0, t - start)
+    spark = ring(phase, rng.uniform(3091, 7781), rng.uniform(0.017, 0.109))
+    spray += spark * rng.uniform(0.067, 0.181)
+spray += (noise(t, 873, 4167) * 0.178 + noise(t, 124, 642) * 0.49) * arc(t, 0.097, 0.107)
+save("rime", spray, 0.37)
+
+# Rapid blade impacts and the larger shock of the last seal.
+t = clock(1.438)
+toll = 2.714 * thud(t, 177, 43, 32) * np.exp(-5.4 * t)
+toll += noise(t, 47, 199) * 1.46 * np.exp(-4.51 * t)
+toll += strike(t, 341, 0.391) * 0.72
+toll += noise(t, 317, 3931) * (0.896 * np.exp(-29 * t) + 0.288 * arc(t, 0.263, 0.262))
+for delay in [0.062, 0.148, 0.21, 0.29]:
+    toll += noise(t, 340, 2610) * arc(t, delay, 0.015) * 0.393
+save("verdict", toll, 0.484)
 print("Foley", len(list(DEST.glob("*.wav"))), "sounds")

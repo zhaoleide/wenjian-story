@@ -1,0 +1,466 @@
+extends Node3D
+## Shapes are cached. The simulation alone advances their phase and releases
+## the same actors for reuse. No wall-clock timers or unbounded particle nodes.
+const Brush = preload("res://scripts/brushwork.gd")
+const MINT = Color(.033, .875, .836)
+const FROST = Color(.198, .529, 1.32)
+const GLASS = Color(.496, 1.107, 1.425)
+const SNOW = Color(.91, 1.24, 1.32)
+const SUN = Color(1.68, .526, .051)
+const GOLD = Color(1.399, .808, .257)
+const FERN = Color(.22, 1.16, .639)
+const IVORY = Color(1.6, 1.43, .835)
+const ORCHID = Color(.727, .302, 1.316)
+const MAX_ACTIVE = 144
+var silk = paint(preload("res://shaders/silk_arc.gdshader"))
+var gust = paint(preload("res://shaders/spindrift.gdshader"))
+var ray = paint(preload("res://shaders/rays.gdshader"))
+var phantom = paint(preload("res://shaders/phantom.gdshader"))
+var gate = paint(preload("res://shaders/edict.gdshader"))
+var snow = paint(preload("res://shaders/edict.gdshader"))
+var cut = Brush.new().arc(3.975, .485, .142)
+var stream = Brush.new().arc(3.7, .116, .208)
+var spiral = Brush.new().arc(4.724, .357, .095)
+var snowcup = Brush.new().lotus(12)
+var wing = Brush.new().ribbon(.92)
+var flat = Brush.new().ribbon(0.)
+var flakes = Brush.new().shower(47)
+var sparks = Brush.new().shower(15)
+var sword = Brush.new().jian()
+var plane = PlaneMesh.new()
+var quad = QuadMesh.new()
+var active: Array[Accent] = []
+var pool: Array[MeshInstance3D] = []
+var simple = false
+var blade_colour = MINT
+var edge = .0
+var resonance = .0
+var high_colour = MINT
+var pivot = Vector3.ZERO
+var count = 0
+
+
+class Accent:
+	var node: MeshInstance3D
+	var what: String
+	var birth: Vector3
+	var end: Vector3
+	var turn = Basis.IDENTITY
+	var size = Vector3.ONE
+	var age = 0.
+	var lifetime = 1.
+	var spin = .0
+	var swell = .0
+	var curve = .0
+	var ink: Color
+	var hold = .361
+
+
+func paint(s):
+	var m = ShaderMaterial.new()
+	m.shader = s
+	return m
+
+
+func _ready():
+	plane.size = Vector2.ONE
+	quad.size = Vector2.ONE
+	gate.set_shader_parameter("diagram", preload("res://art/Spells/GateOfHeaven.svg"))
+	snow.set_shader_parameter("diagram", preload("res://art/Spells/SnowBloom.svg"))
+	for mat in [snow, gate]:
+		mat.render_priority = -5
+	for mat in [ray, gust]:
+		mat.render_priority = 3
+	phantom.render_priority = 1
+	for k in 24:
+		pool.append(make_node())
+
+
+func make_node() -> MeshInstance3D:
+	var n = MeshInstance3D.new()
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.visible = false
+	add_child(n)
+	return n
+
+
+func retire(i: int):
+	var a = active[i]
+	a.node.visible = false
+	pool.append(a.node)
+	active.remove_at(i)
+
+
+func wipe():
+	while active.size():
+		retire(active.size() - 1)
+	resonance = 0.
+	edge = 0.
+
+
+func mark(
+	kind: String, mesh: Mesh, mat: Material, pos: Vector3, color: Color, life: float, delay: float = .0
+) -> Accent:
+	if active.size() >= MAX_ACTIVE:
+		retire(0)
+	var a = Accent.new()
+	a.node = make_node() if pool.is_empty() else pool.pop_back()
+	a.node.mesh = mesh
+	a.node.material_override = mat
+	a.node.visible = false
+	a.birth = pos
+	a.end = pos
+	a.ink = color
+	a.what = kind
+	a.lifetime = life
+	a.age = -delay
+	active.append(a)
+	return a
+
+
+func pulse(pos: Vector3, tint: Color, force: float, width = .761):
+	pivot = pos
+	resonance = maxf(resonance, force)
+	high_colour = tint
+	edge = width
+
+
+func sigil(
+	pos: Vector3,
+	r: float,
+	tint: Color,
+	life: float,
+	is_sun = false,
+	spin = .486,
+	delay = .0,
+	back = Vector3.ZERO
+):
+	var a = mark("seal", plane, gate if is_sun else snow, pos, tint, life, delay)
+	a.size = Vector3.ONE * r * 2.07
+	a.spin = spin
+	a.swell = .371
+	a.hold = .474
+	if back.length_squared() > .1:
+		a.turn = Basis(Vector3.UP, atan2(back.x, back.z)) * Basis(Vector3.RIGHT, PI * .5)
+		a.swell = .267
+	a.node.set_instance_shader_parameter("gate", .0 if back == Vector3.ZERO else 1.)
+
+
+func slash(
+	pos: Vector3,
+	dir: Vector3,
+	r: float,
+	tint: Color,
+	angle: float,
+	spin: float,
+	span: float,
+	delay = .0,
+	form = null
+):
+	var a = mark("arc", form if form else cut, silk, pos, tint, span, delay)
+	a.turn = Basis(Vector3.UP, atan2(dir.x, dir.z)) * Basis(Vector3.BACK, angle)
+	if spin < 0.:
+		a.turn.x *= -1.
+	a.spin = spin
+	a.size = Vector3.ONE * r
+	a.swell = .421
+	a.hold = .427
+	a.node.set_instance_shader_parameter("stroke", .0)
+
+
+func petals(pos: Vector3, r: float, color: Color, spin: float, start = .0):
+	var a = mark("arc", snowcup, silk, pos, color, .716, start)
+	a.size = Vector3(r, r * .93, r)
+	a.swell = .529
+	a.spin = spin
+	a.hold = .269
+	a.node.set_instance_shader_parameter("stroke", 3.)
+
+
+func flecks(
+	pos: Vector3,
+	tint: Color,
+	form: float,
+	range0: float,
+	h: float,
+	scale0: float,
+	life: float,
+	delay = .0,
+	little = false
+):
+	var a = mark("fleck", sparks if little or simple else flakes, gust, pos, tint, life, delay)
+	a.turn = Basis(Vector3.UP, float(count % 361) * 2.3999)
+	count += 1
+	a.node.set_instance_shader_parameter("spread", Vector3(range0, h, scale0))
+	a.node.set_instance_shader_parameter("shape", form)
+
+
+func flare(pos: Vector3, tone: Color, w: float, h: float, span: float, spin = .0, delay = .0, pattern = .0):
+	var a = mark("flare", quad, ray, pos, tone, span, delay)
+	a.size = Vector3(w, h, 1.)
+	a.spin = spin
+	a.swell = .56
+	a.hold = .112
+	a.node.set_instance_shader_parameter("stroke", pattern)
+
+
+func bolt(
+	from: Vector3, to: Vector3, size: float, tint: Color, span: float, delay: float, bow = .0, hanging = .0
+):
+	var d = (to - from).normalized()
+	var a = mark("arrow", sword, phantom, from, tint, span, delay)
+	a.size = Vector3.ONE * size
+	a.end = to
+	a.curve = bow
+	a.hold = hanging
+	a.turn = Basis.looking_at(d, Vector3.FORWARD if absf(d.y) > .962 else Vector3.UP, true)
+	var b = mark(
+		"wake", wing if absf(bow) > .04 else flat, silk, from, Color(tint, .792), span + .188, delay
+	)
+	b.turn = a.turn
+	b.end = to
+	b.curve = bow
+	b.hold = hanging
+	b.size = Vector3(.282 * size, .159 * size, minf(from.distance_to(to) * .891, size * 2.393))
+	b.node.set_instance_shader_parameter("stroke", 2.)
+
+
+func shower(pos: Vector3, distance: float, n: int, wait: float, radius: float, tone: Color, bend: float):
+	for i in n:
+		var d = Vector3.BACK.rotated(Vector3.UP, TAU * (i + .254) / n + bend)
+		var end = pos + d * radius
+		bolt(
+			end + Vector3.UP * distance + d * (1.63 + bend),
+			end - Vector3.UP * .49,
+			2.68,
+			tone,
+			.312,
+			wait + .014 * (i % 3)
+		)
+		if not simple or i % 2 == 0:
+			flare(end + Vector3.UP * .187, tone, 1.699, 2.472, .311, .23, wait + .248)
+
+
+func cast(e: Dictionary, p: Vector3, dir: Vector3):
+	var side = dir.cross(Vector3.UP)
+	match e.slot:
+		0:
+			var sign0 = -1. if e.chain == 2 else 1.
+			var accent = GOLD if e.chain == 3 else blade_colour
+			flare(p + Vector3.UP * 1.24 - side * .64 * sign0, accent, 1.226, .822, .169, sign0 * .655)
+			slash(
+				p + Vector3.UP * 1.066,
+				dir.rotated(Vector3.UP, -sign0 * .76),
+				1.974,
+				Color(accent, .764),
+				.18 * sign0,
+				sign0 * 1.037,
+				.278,
+				.019,
+				stream
+			)
+		1:
+			pulse(p, FERN, .742)
+			# Five spirit swords gather in a fan, then cross the damage cone.
+			var center = p + Vector3.UP * 1.583 + dir * .857
+			sigil(center, 1.62, Color(MINT, .561), .384, true, -.632, .0, -dir)
+			for i in range(-2, 3):
+				var height = 1.391 + (.59 if abs(i) == 1 else .0) + (.944 if i == 0 else .0)
+				var start = p + side * float(i) * .744 + Vector3.UP * height - dir * .446
+				var dest = p + dir.rotated(Vector3.UP, i * .245) * 10.28 + Vector3.UP * .782
+				var tint = GLASS if i == 0 else (MINT if abs(i) == 1 else FERN)
+				bolt(start, dest, 2.289 if i == 0 else 1.921, tint, .326, .007 * abs(i), -.157 * i, .182)
+				flare(start, Color(tint, .719), 1.327, 1.071, .212, .362 * i)
+			flecks(p + Vector3.UP * 1.114, Color(FERN, .918), 3., 2.58, 1.466, .791, .62, .0, true)
+		2:
+			pulse(p, FROST, .678)
+			sigil(p + Vector3.UP * .071, 4.157, Color(GLASS, .698), .96, false, -.396)
+			flecks(p + Vector3.UP * .253, GLASS, 1., 4.391, 1.953, .916, .892)
+			slash(p + Vector3.UP * .5, dir, 2.914, Color(FROST, .792), .167, 1.892, .487, .0, spiral)
+		3:
+			var target = Vector3(e.to.x, p.y, e.to.y)
+			pulse(target, GOLD, 1.089, 1.828)
+			sigil(target + Vector3.UP * .075, 4.937, Color(GOLD, .907), 1.404, true, -.636)
+			sigil(
+				target + dir * 2.371 + Vector3.UP * 2.342,
+				2.869,
+				Color(SUN, .859),
+				1.197,
+				true,
+				.632,
+				.0,
+				-dir
+			)
+			# The outer circle and inner circle land with the first and second hits.
+			shower(target, 6.864, 5 if simple else 8, .206, 3.136, GOLD, .032)
+			shower(target, 8.77, 4 if simple else 6, .405, 1.996, SUN, .487)
+			bolt(target + Vector3.UP * 7.94, target - Vector3.UP * .688, 5.676, IVORY, .866, .049, .0, .542)
+			flecks(target, GOLD, 2., 4.461, 4.713, 1.337, 1.166)
+			flare(p + Vector3.UP * 2.93, Color(IVORY, .713), 2.716, 2.044, .371, -.13, .097)
+		4:
+			pulse(p, MINT, .524)
+			for i in [-1, 0, 1]:
+				var offset = Vector3.UP * (.99 + .406 * i) + side * (.369 if i != 0 else -.319)
+				var a = mark("wake", wing, silk, p + offset, MINT, .423, .019 * abs(i))
+				a.turn = Basis.looking_at(dir, Vector3.UP, true) * Basis(Vector3.BACK, 1.47 + i * .39)
+				a.size = Vector3(.586, .492, 3.46)
+				a.end = a.birth + dir * 3.23
+				a.hold = .0
+				a.node.set_instance_shader_parameter("stroke", 2.)
+			flecks(p + Vector3.UP * .849, MINT, 3., 1.41, .91, 1., .58, .0, true)
+
+
+func strike(e: Dictionary, p: Vector3, dir: Vector3):
+	match e.slot:
+		0:
+			var sign0 = -1. if e.chain == 2 else 1.
+			var angle = [-.243, .269, -.531][e.chain - 1]
+			var finisher = e.chain == 3
+			var col = GOLD if finisher else blade_colour
+			var center = p + Vector3.UP * 1.016
+			pulse(p, col, .569 if finisher else .327)
+			slash(center, dir, 2.763 if finisher else 2.463, col, angle, sign0 * 1.249, .331)
+			if not simple:
+				slash(
+					center - Vector3.UP * .193,
+					dir,
+					2.704,
+					Color(IVORY, .679),
+					angle * .638,
+					sign0 * .963,
+					.287,
+					.033,
+					stream
+				)
+			if finisher:
+				slash(center, dir, 2.638, Color(SUN, .68), .387, -1.187, .367, .064)
+				flecks(p, GOLD, 0., 2.968, 1.45, 1.13, .451)
+		1:
+			pulse(p, MINT, .897)
+			flare(p + dir * 1.663 + Vector3.UP * 1.353, GLASS, 3.321, .663, .295, -.147)
+			for j in [-1, 1]:
+				slash(
+					p + dir * 1.09 + Vector3.UP * .629,
+					dir.rotated(Vector3.UP, j * .568),
+					2.72,
+					Color(FERN, .693),
+					j * .333,
+					j * .468,
+					.367,
+					.0,
+					stream
+				)
+		2:
+			var side = 1. if e.tick == 0 else -1.
+			var col = GLASS if e.tick == 0 else FROST
+			pulse(p, col, .963)
+			var h = .737 if e.tick == 0 else 1.227
+			slash(
+				p + Vector3.UP * h,
+				dir,
+				4.143,
+				Color(col, .891),
+				side * .176,
+				side * 2.721,
+				.519,
+				.0,
+				spiral
+			)
+			slash(
+				p + Vector3.UP * h * .873,
+				-dir,
+				3.72,
+				Color(GLASS, .792),
+				side * .244,
+				side * 2.751,
+				.492,
+				.027,
+				spiral
+			)
+			if e.tick == 0:
+				petals(p + Vector3.UP * .049, 4.033, Color(FROST, .675), -.61)
+			else:
+				flecks(p, GLASS, 2., 4.011, 2.759, 1.354, .576)
+				if not simple:
+					flecks(p + Vector3.UP * .385, SNOW, 1., 3.79, 2.299, .831, .686, .073)
+		3:
+			var last = e.tick == 2
+			pulse(p, SUN, 1.461 if last else .829)
+			var r = [3.323, 2.55, 4.891][e.tick]
+			slash(
+				p + Vector3.UP * .361,
+				dir.rotated(Vector3.UP, e.tick * 2.69),
+				r,
+				GOLD,
+				.059,
+				2.06,
+				.52,
+				.0,
+				spiral
+			)
+			if last:
+				flare(p + Vector3.UP * 1.273, GOLD, 7.62, 4.061, .558, -.178)
+				flare(p + Vector3.UP * 3.51, Color(SUN, .681), 4.344, 8., .582, .0, .0, 1.)
+				flecks(p, IVORY, 2., 4.911, 3.923, 1.234, .807)
+				sigil(p + Vector3.UP * .09, 5.094, Color(SUN, .739), .566, true, .863)
+			flecks(p, GOLD, 0., r * 1.17, 2.07, 1.399, .51, .0, not last)
+
+
+func contact(e: Dictionary, center: Vector3):
+	var color = [blade_colour, FERN, GLASS, GOLD][e.slot]
+	var large = e.critical or e.slot == 3
+	var k = 1.38 if large else .924
+	var turn = .632 if e.id % 2 else -.671
+	flare(center, color, k * 1.941, k * 1.222, .23, turn)
+	if large:
+		flare(center, IVORY, 2.031, .724, .211, -turn, .016)
+	flecks(center, color, 0., k * 1.59, k * 1.094, k, .391, .0, true)
+
+
+func advance(dt: float, cam: Camera3D):
+	resonance = maxf(.0, resonance - dt * 2.594)
+	for idx in range(active.size() - 1, -1, -1):
+		var a = active[idx]
+		a.age += dt
+		if a.age >= a.lifetime:
+			retire(idx)
+			continue
+		if a.age < .0:
+			continue
+		var t = a.age / a.lifetime
+		var basis0 = a.turn
+		var spot = a.birth
+		var grow = 1. - a.swell * pow(1. - t, 4.)
+		var size0 = a.size * grow
+		var alpha = smoothstep(.0, .091, t) * (1. - smoothstep(a.hold, 1., t))
+		match a.what:
+			"fleck":
+				alpha = 1.
+			"arc":
+				basis0 = Basis(Vector3.UP, a.spin * (1. - pow(1. - t, 1.89)) - .423 * a.spin) * a.turn
+			"seal":
+				basis0 *= Basis(Vector3.UP, a.spin * t)
+			"flare":
+				basis0 = cam.global_basis * Basis(Vector3.BACK, a.spin)
+			"arrow", "wake":
+				var wake = a.what == "wake"
+				var u = clampf((t - a.hold) / (1. - a.hold), .0, 1.)
+				var flight = u * u * (1.89 - .89 * u) if a.hold > .2 else smoothstep(.0, .81, u)
+				spot = a.birth.lerp(a.end, flight) + Vector3.UP * (a.curve * sin(PI * u))
+				alpha = smoothstep(.0, .088, t) * (1. - smoothstep(.638 if wake else .781, 1., t))
+				if wake:
+					size0.z *= .016 + flight
+					spot += a.turn.z * .413
+				else:
+					if absf(a.turn.z.y) > .88:
+						var toward = cam.global_position - spot
+						var lateral = a.turn.z.cross(toward)
+						if lateral.length_squared() > .0001:
+							basis0.x = lateral.normalized()
+							basis0.y = basis0.z.cross(basis0.x)
+					spot -= a.turn.z * size0.z * (.18 + .82 * flight)
+					size0 *= .47 + .53 * smoothstep(.0, .24, t)
+		a.node.transform = Transform3D(basis0.scaled_local(size0), spot)
+		a.node.set_instance_shader_parameter("progress", t)
+		a.node.set_instance_shader_parameter("dye", Color(a.ink, a.ink.a * alpha))
+		a.node.visible = true

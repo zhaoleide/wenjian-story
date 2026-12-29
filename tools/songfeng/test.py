@@ -12,6 +12,7 @@ SUITES = {
     "profiletest": "PROFILE 0 failures",
     "controls": "INPUT 0 failures",
     "flighttest": "FLIGHT 0 failures",
+    "spells": "SPELLS 0 failures",
     "clearance": "CLEARANCE 0 intersections",
     "smoke": "SMOKE 0 problems",
     "shutdown": "CLOSE pending loot saved",

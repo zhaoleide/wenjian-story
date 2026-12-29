@@ -1,6 +1,20 @@
 extends Node
 ## The two tracks are the same original tracks as the web version.
-const FOLEY = ["edge0", "edge1", "edge2", "strike", "gust", "jade", "heavy", "focus", "tap", "step"]
+const FOLEY = [
+	"edge0",
+	"edge1",
+	"edge2",
+	"strike",
+	"gust",
+	"jade",
+	"heavy",
+	"focus",
+	"tap",
+	"step",
+	"verdict",
+	"quills",
+	"rime"
+]
 var day: AudioStreamPlayer
 var battle: AudioStreamPlayer
 var air: AudioStreamPlayer
@@ -82,7 +96,7 @@ func handle(e: Dictionary):
 				0:
 					play("edge" + str(e.chain - 1), .353)
 				1:
-					play("edge1", .407, 1.247)
+					play("quills", .395)
 				2:
 					play("gust", .468, .827)
 				3:
@@ -91,9 +105,13 @@ func handle(e: Dictionary):
 					play("gust", .415, 1.318)
 		"effect":
 			if e.slot == 3:
-				play("heavy", .398, 1. - e.tick * .11)
+				if e.tick == 2:
+					play("verdict", .423)
+				else:
+					play("heavy", .271, 1.295 - e.tick * .104)
 			if e.slot == 2:
-				play("edge2", .494, .807)
+				play("rime", .273, 1.114 - .223 * e.tick)
+				play("edge2", .309, .873)
 		"hit":
 			play("strike", .468 if e.critical else .289, 1.14 if e.slot == 1 else 1.)
 		"wound":

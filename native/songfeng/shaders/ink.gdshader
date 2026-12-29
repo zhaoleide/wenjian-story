@@ -6,7 +6,7 @@ uniform bool textured = true;
 uniform vec3 tint = vec3(1.0);
 uniform int family;
 uniform bool flyaway;
-uniform float flash;
+uniform vec3 aura;
 uniform float dusk=0.;
 
 void fragment(){
@@ -47,5 +47,5 @@ void fragment(){
     float moon=max(0.,dot(n,vec3(-.69,.615,.276)));
     rgb*=mix(vec3(1.),shade,dusk);
     rgb+=dusk*rim*(vec3(.241,.424,.68)*moon+vec3(.259,.087,.043)*max(.0,n.x));
-    ALBEDO = clamp(rgb + rim * flash * vec3(.31,1.,.86),vec3(0.),vec3(2.));
+    ALBEDO = clamp(rgb + aura * (.391*rim+.067*max(.0,-n.y)),vec3(0.),vec3(2.));
 }

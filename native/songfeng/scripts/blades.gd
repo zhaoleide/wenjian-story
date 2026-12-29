@@ -20,7 +20,7 @@ var plane: PlaneMesh
 var quad: QuadMesh
 var crescent: ArrayMesh
 var wheel: ArrayMesh
-var dart: ArrayMesh
+var arts = preload("res://scripts/swordplay.gd").new()
 var spark: ArrayMesh
 var crystal: PrismMesh
 var trail: MeshInstance3D
@@ -66,16 +66,16 @@ func _ready():
 	quad.size = Vector2.ONE
 	crescent = sweep_mesh(3.514, 32, 1.4)
 	wheel = sweep_mesh(6.199, 64, .694)
-	dart = sword_mesh()
+	add_child(arts)
 	spark = ray_mesh()
 	crystal = PrismMesh.new()
 	crystal.size = Vector3(.193, .361, .195)
 	reticle = sigil(Vector3.ZERO, 1., 2., TURQUOISE)
 	reticle.visible = false
 	ribbon = ImmediateMesh.new()
-	trail = object(self, ribbon, trace)
-	trail.set_instance_shader_parameter("style", 1.)
-	trail.set_instance_shader_parameter("tint", Color(TURQUOISE, .714))
+	trail = object(self, ribbon, arts.silk)
+	trail.set_instance_shader_parameter("stroke", 1.)
+	trail.set_instance_shader_parameter("dye", Color(TURQUOISE, .714))
 
 
 static func point(p: Vector2, h: float = 0.) -> Vector3:
@@ -131,35 +131,6 @@ func sweep_mesh(length: float, n: int, bank: float) -> ArrayMesh:
 	return create_mesh(vertices, coords, [], indices)
 
 
-func sword_mesh() -> ArrayMesh:
-	var points = []
-	var uv = []
-	var colors = []
-	var indices = []
-	for section in [
-		[-.656, .014, WARM],
-		[-.591, .048, FILIGREE],
-		[-.485, .027, WHITE],
-		[-.473, .157, FILIGREE],
-		[-.439, .157, WARM],
-		[-.396, .056, WHITE],
-		[.449, .029, WHITE],
-		[.65, .001, TURQUOISE]
-	]:
-		var start = points.size()
-		for i in 4:
-			var a = i * PI * .5
-			var p = Vector3(sin(a) * section[1], cos(a) * section[1] * .46, section[0])
-			points.append(p)
-			uv.append(Vector2(.5 + sin(a) * .5, .5 + p.z * .76))
-			colors.append(section[2] if i % 2 == 0 else Color(section[2], 1.) * .661)
-			if start > 0:
-				var j = start + i
-				var next = start + (i + 1) % 4
-				indices.append_array([j - 4, next - 4, j, j, next - 4, next])
-	return create_mesh(points, uv, colors, indices)
-
-
 func ray_mesh() -> ArrayMesh:
 	var points = []
 	var coords = []
@@ -186,7 +157,9 @@ func orient(n: Node3D, direction: Vector3):
 	n.basis = Basis.looking_at(direction, up, true)
 
 
-func flash(type: String, shape: Mesh, style: int, p: Vector3, tone: Color, span: float, delay = 0.) -> Flash:
+func flash(
+	type: String, shape: Mesh, style: int, p: Vector3, tone: Color, span: float, delay = 0.
+) -> Flash:
 	var f = Flash.new()
 	if type == "ring":
 		f.node = sigil(p, 1., float(style), tone)
@@ -213,7 +186,14 @@ func circle(p: Vector3, radius: float, tone: Color, duration: float = .61, delay
 
 
 func arc(
-	p: Vector3, dir: Vector3, angle: float, radius: float, color: Color, span: float, full = false, delay = 0.
+	p: Vector3,
+	dir: Vector3,
+	angle: float,
+	radius: float,
+	color: Color,
+	span: float,
+	full = false,
+	delay = 0.
 ):
 	var f = flash("cut", wheel if full else crescent, 0, p, color, span, delay)
 	f.node.rotation.y = atan2(dir.x, dir.z)
@@ -254,19 +234,6 @@ func comets(p: Vector3, direction: Vector3, tone: Color, count: int, force: floa
 		f.node.scale = f.scale
 
 
-func blade(a: Vector3, b: Vector3, tone: Color, scale: float, span: float, wait: float):
-	var f = flash("sword", dart, 5, a, tone, span, wait)
-	f.b = b
-	f.scale = Vector3.ONE * scale
-	orient(f.node, b - a)
-	f.node.scale = f.scale
-	var line = flash("wake", spark, 2, a, Color(tone, .711), span + .131, wait + .026)
-	line.b = b
-	line.scale = Vector3(.117, .113, scale * 2.248)
-	orient(line.node, b - a)
-	line.node.scale = line.scale
-
-
 func pillar(p: Vector3, tone: Color, h: float, w: float, duration: float, delay = 0.):
 	for i in 2:
 		var f = flash("pillar", quad, 4, p + Vector3.UP * h * .5, tone, duration, delay)
@@ -298,6 +265,7 @@ func show_drop(e: Dictionary):
 
 
 func handle(e: Dictionary):
+	arts.simple = simple
 	var p = point(e.get("at", Vector2.ZERO))
 	match e.kind:
 		"spawn":
@@ -314,82 +282,11 @@ func handle(e: Dictionary):
 			if e.heavy:
 				arc(p + Vector3.UP * .306, Vector3.FORWARD, .094, e.radius, Color(ROSE, .691), .443, true)
 		"hit":
-			var center = p + Vector3.UP * (e.size * .943)
-			comets(
-				center,
-				Vector3.UP * .23,
-				WARM if e.critical or e.slot == 3 else TURQUOISE,
-				14 if e.critical else 6,
-				1.335 if e.critical else .783
-			)
-			var f = flash("sun", quad, 3, center, Color(WHITE, .896), .147)
-			f.scale = Vector3.ONE * (1.31 if e.critical else .774)
+			arts.contact(e, p + Vector3.UP * (e.size * .936))
 		"cast":
-			var dir = point(e.face)
-			if e.slot == 1:
-				for i in range(-2, 3):
-					var d = dir.rotated(Vector3.UP, .143 * i)
-					var start = p + d * .589 + Vector3.UP * (1.09 + .188 * abs(i))
-					blade(
-						start, p + d * 9.163 + Vector3.UP * .955, TURQUOISE, 1.351, .333, .069 + .027 * abs(i)
-					)
-			elif e.slot == 3:
-				var center = point(e.to)
-				circle(center, 4.92, Color(FILIGREE, .94), 1.221)
-				for i in 7 if simple else 13:
-					var d = Vector3.BACK.rotated(Vector3.UP, i * 2.399)
-					var end = center + d * (.096 + sqrt(float(i)) * .809)
-					var delay = .228 + (i % 5) * .074
-					blade(
-						end + Vector3.UP * 7.917 + d * .348,
-						end - Vector3.UP * 1.053,
-						Color(1.32, .935, .39),
-						2.86 if i % 3 == 0 else 2.063,
-						.353,
-						delay
-					)
-					pillar(end, Color(WARM, .469), 4.8, .587, .42, delay + .287)
-			elif e.slot == 4:
-				circle(p, 1.51, Color(TURQUOISE, .557), .381)
-				for i in range(5):
-					var h = .163 + i * .329
-					var offset = Vector3.UP * h + dir.cross(Vector3.UP) * (.273 if i % 2 else -.246)
-					var f = flash("wake", spark, 2, p + offset, TURQUOISE, .319)
-					f.b = p + offset + dir * 3.667
-					f.scale = Vector3(.058, .067, 1.57)
-					orient(f.node, dir)
+			arts.cast(e, p, point(e.face))
 		"effect":
-			var dir = point(e.face)
-			if e.slot == 0:
-				var angle = [-.314, .313, -.579][e.chain - 1]
-				arc(
-					p + Vector3.UP * .961,
-					dir,
-					angle,
-					2.751 if e.chain == 3 else 2.476,
-					Color(FILIGREE, .818) if e.chain == 3 else Color(TURQUOISE, .939),
-					.271
-				)
-				if e.chain == 3:
-					circle(p, 2.47, Color(WARM, .581), .294, 0., 2.)
-			elif e.slot == 2:
-				arc(
-					p + Vector3.UP * (.805 if e.tick == 0 else 1.09),
-					dir,
-					.211 if e.tick == 0 else -.22,
-					4.377,
-					Color(TURQUOISE, .874) if e.tick == 0 else Color(SKY, .97),
-					.41,
-					true
-				)
-				if e.tick == 0:
-					circle(p, 4.284, Color(TURQUOISE, .791), .789)
-				comets(p + Vector3.UP * .361, Vector3.UP * .449, TURQUOISE, 15, 3.39)
-			elif e.slot == 3:
-				arc(p + Vector3.UP * .291, dir, .071, 4.3, Color(WARM, .601), .551, true)
-				comets(p, Vector3.UP * .741, FILIGREE, 13, 3.06)
-				if e.tick == 2:
-					circle(p, 5.08, Color(WARM, .826), .633, 0., 2.)
+			arts.strike(e, p, point(e.face))
 		"kill":
 			comets(p + Vector3.UP, Vector3.UP * .39, WARM if e.species == 2 else TURQUOISE, 18, 1.413)
 		"level", "revive":
@@ -411,12 +308,12 @@ func stream(dt: float, rig: Skeleton3D, bone: int, attack: int):
 		history[i].age += dt
 		if history[i].age > .148:
 			history.remove_at(i)
-	if attack >= 0 and attack != 4:
+	if attack >= 0 and attack != 4 and dt > .0:
 		var blade_frame = rig.global_transform * rig.get_bone_global_pose(bone)
 		history.append(
-			{"age": 0., "a": blade_frame * Vector3.UP * .334, "b": blade_frame * Vector3.UP * 1.624}
+			{"age": 0., "a": blade_frame * (Vector3.UP * .271), "b": blade_frame * (Vector3.UP * 1.491)}
 		)
-		trail.set_instance_shader_parameter("tint", Color(WARM if attack == 3 else TURQUOISE, .698))
+		trail.set_instance_shader_parameter("dye", Color(WARM if attack == 3 else arts.blade_colour, .846))
 	if history.size() < 2:
 		return
 	ribbon.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
@@ -431,6 +328,7 @@ func stream(dt: float, rig: Skeleton3D, bone: int, attack: int):
 
 func cycle(dt: float, g, cam: Camera3D):
 	time += dt
+	arts.advance(dt, cam)
 	reticle.visible = g.selected != null and g.selected.hp > 0
 	if reticle.visible:
 		var actor = g.selected
@@ -485,19 +383,13 @@ func cycle(dt: float, g, cam: Camera3D):
 			"spark":
 				f.node.position = f.a.lerp(f.b, ease) + Vector3.UP * (f.curve * sin(t * PI) - .217 * t * t)
 				f.node.scale = f.scale * (1. - t * .821)
-			"sword", "wake":
-				f.node.position = f.a.lerp(f.b, t)
-				f.node.scale = f.scale * (.849 + .151 * a)
-				a = 1. - smoothstep(.71, 1., t)
-			"sun":
-				f.node.basis = cam.global_basis
-				f.node.scale = f.scale * (.55 + ease)
 			"pillar":
 				f.node.scale = f.scale * Vector3(.733 + .39 * ease, 1., 1.)
 		f.node.set_instance_shader_parameter("tint", Color(f.ink, f.ink.a * a))
 
 
 func wipe():
+	arts.wipe()
 	reticle.visible = false
 	for item in drops.values():
 		item.node.queue_free()

@@ -9,6 +9,7 @@ const KINDS = {"strike": 0, "lance": 1, "spin": 2, "sky": 3, "dodge": 4}
 var land = preload("res://scripts/land.gd").new()
 var hero = preload("res://art/jianxian.glb").instantiate()
 var camera = preload("res://scripts/lens.gd").new()
+var echo = preload("res://scripts/echo.gd").new()
 var blades = preload("res://scripts/blades.gd").new()
 var ride = preload("res://scripts/flight.gd").new()
 var song = preload("res://scripts/ambience.gd").new()
@@ -89,6 +90,8 @@ func _ready():
 	anim.advance(.607)
 	add_child(camera)
 	add_child(blades)
+	blades.add_child(echo)
+	echo.setup(rig)
 	add_child(song)
 	shadow = blades.contact(self, 1.396, 1.066)
 	left_foot = blades.contact(self, .286, .464)
@@ -199,6 +202,7 @@ func start(automatic: bool):
 func clean_world():
 	game.settle()
 	blades.wipe()
+	echo.wipe()
 	for node in actors.get_children():
 		node.queue_free()
 	actors.visible = true
@@ -389,7 +393,9 @@ func select(p: Vector2):
 		if camera.is_position_behind(center):
 			continue
 		var screen = camera.unproject_position(center)
-		var w = screen.distance_to(camera.unproject_position(center + camera.global_basis.x * s.size() * .84))
+		var w = screen.distance_to(
+			camera.unproject_position(center + camera.global_basis.x * s.size() * .84)
+		)
 		var radius = maxf(31., w)
 		var d = (screen - p).length()
 		if d < radius and d < nearest:
@@ -592,6 +598,15 @@ func hero_pose(dt: float):
 	update_shadow()
 	if mode == "play":
 		blades.stream(dt, rig, sword, game.mode)
+		echo.step(dt, game.mode, game.elapsed, blades.arts.blade_colour, blades.simple)
+	var light = Vector3.ZERO
+	if mode == "play":
+		var fx = blades.arts
+		light = Vector3(fx.high_colour.r, fx.high_colour.g, fx.high_colour.b) * fx.resonance
+	land.lacquer.set_shader_parameter("aura", light)
+	land.lacquer.set_shader_parameter("origin", blades.arts.pivot)
+	for dye in hero_dyes:
+		dye.set_shader_parameter("aura", light)
 
 
 func sync(dt: float):
@@ -601,6 +616,13 @@ func sync(dt: float):
 				last_animation = ""
 				if event.slot == 3:
 					camera.impact(.043)
+			"effect":
+				if event.slot == 3:
+					camera.impact(.135 if event.tick == 2 else .082)
+					if event.tick == 2:
+						slow = maxf(slow, .094)
+				elif event.slot == 2 and event.tick == 1 or event.slot == 0 and event.chain == 3:
+					camera.impact(.068)
 			"hit":
 				if event.critical:
 					camera.impact(.116)

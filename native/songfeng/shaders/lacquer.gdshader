@@ -7,6 +7,8 @@ uniform float dusk=0.0;
 uniform float camera_space=0.;
 uniform vec3 surge=vec3(0.);
 uniform float ember=0.0;
+uniform vec3 aura;
+uniform vec3 origin;
 
 varying vec3 pos;
 varying vec3 world_n;
@@ -135,6 +137,8 @@ void fragment(){
         amb+=dusk*(.242+.519*pool)*radius*c*vec3(1.1,.554,.198);
         amb+=dusk*.076*rim*vec3(.493,.677,.954);
     }
+    vec3 offset=pos-origin;
+    amb+=aura*(.071+.091*c)*max(.0,1.-dot(offset,offset)/18.)*sky;
     amb+=surge*(rim+.093);
     ALBEDO=clamp(c*clamp(occ,.0,1.)*(1.-haze),vec3(0.),vec3(1.65));
     EMISSION=clamp(mix(amb+glow,mist,haze),vec3(.0),vec3(3.));
