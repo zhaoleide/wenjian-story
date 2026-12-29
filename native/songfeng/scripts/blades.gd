@@ -12,6 +12,8 @@ const FILIGREE = Color(1.02, .832, .381)
 const WHITE = Color(1., 1., .941)
 const GRADES = preload("res://scripts/wardrobe.gd").GLEAM
 
+const Tempest = preload("res://scripts/tempest.gd")
+var tempest = Tempest.new()
 var rng = RandomNumberGenerator.new()
 var trace = shader(TRACE)
 var emblem = shader(EMBLEM)
@@ -315,10 +317,18 @@ func show_drop(e: Dictionary):
 		circle(point(e.at), .837, FILIGREE, span * .69, .178, 2.)
 
 
+func clear_storm():
+	for i in range(arts.active.size() - 1, -1, -1):
+		if arts.active[i].what in ["circle", "current"]:
+			arts.retire(i)
+
+
 func handle(e: Dictionary):
 	arts.simple = simple
 	var p = point(e.get("at", Vector2.ZERO))
 	match e.kind:
+		"down", "verdict", "round":
+			clear_storm()
 		"spawn":
 			circle(p, 1.83 if e.species == 2 else .967, Color(TURQUOISE, .612), .665)
 			if e.species == 2:
@@ -342,13 +352,24 @@ func handle(e: Dictionary):
 		"rupture":
 			arts.rupture(p, e.zone, e.radius)
 		"hit":
-			arts.impacts.contact(arts, e, p + Vector3.UP * e.height)
+			var where = p + Vector3.UP * e.height
+			arts.impacts.contact(arts, e, where)
+			if e.get("discharge", false):
+				tempest.explode(arts, where, Tempest.tint(e))
 		"cast":
-			arts.cast(e, p, Vector3(e.face.x, 0., e.face.y), point(e.get("to", e.at)))
+			var dir = Vector3(e.face.x, .0, e.face.y)
+			var goal = point(e.get("to", e.at))
+			if e.slot >= 9:
+				tempest.begin(self, e, p, dir, goal)
+			else:
+				arts.cast(e, p, dir, goal)
 		"effect":
 			var heading = Vector3(e.face.x, 0., e.face.y)
-			arts.strike(e, p, heading)
-			arts.impacts.landing(arts, e, district, p, heading)
+			if e.slot >= 9:
+				tempest.strike(self, e, p, heading)
+			else:
+				arts.strike(e, p, heading)
+				arts.impacts.landing(arts, e, district, p, heading)
 		"kill":
 			comets(p + Vector3.UP, Vector3.UP * .39, WARM if e.species == 2 else TURQUOISE, 18, 1.413)
 		"level", "revive":
@@ -393,6 +414,11 @@ func stream(dt: float, rig: Skeleton3D, bone: int, attack: int):
 		var hand = global_transform.affine_inverse() * rig.global_transform * rig.get_bone_global_pose(bone)
 		var a = hand * (Vector3.UP * .273)
 		var b = hand * (Vector3.UP * blade_length)
+		if attack == 10:
+			# Attach after the animation has been posed for this frame.
+			for link in arts.active:
+				if link.what == "current" and link.spin == 1. and link.age < .128:
+					Tempest.align(link, b)
 		if previous_slot != attack or (history.size() and history.back().a.distance_to(a) > 1.494):
 			history.clear()
 		if history.size() >= SAMPLE_LIMIT:
@@ -407,7 +433,12 @@ func stream(dt: float, rig: Skeleton3D, bone: int, attack: int):
 			arts.FERN,
 			arts.FIRE,
 			arts.ORCHID,
-			arts.GOLD
+			arts.GOLD,
+			arts.GLASS,
+			arts.MINT,
+			arts.FROST,
+			arts.ORCHID,
+			arts.IVORY
 		][attack]
 		trail.set_instance_shader_parameter("dye", Color(colour, .887))
 	previous_slot = attack

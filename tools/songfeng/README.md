@@ -17,7 +17,7 @@ blender -b output/songfeng/YunWardrobe.blend --python-exit-code 1 --python tools
 
 - `fitting_room.py` 需要 `output/jianxian/yun-xingzhou.blend`。从 Git 开始时，先按[女剑仙制作说明](../../art/jianxian/README.md)安装依赖并运行 `npm run model:build`。创作工程 ZIP 已含这个文件和四张转换好的贴图，可直接运行上面的命令。
 - 打开 `output/songfeng/YunWardrobe.blend`，展开「境界」「装备」集合，同时切换显示器和相机图标。默认化神配仙品。隐藏全部境界集合并开启「云肩与披帛 · 初境」可查看炼气。每组装备保留一套，也可单独显隐具体部件。切换初始长剑时先隐藏另一把剑。
-- 选中 `YunXingzhou` 骨架，在动作编辑器切换 27 个动作。除了原有的 12 个动作，[finery.py](finery.py) 为云行舟添加点翠发冠、发束、云肩、披帛，并用 [forms.py](forms.py) 制作 11 段以 `Forms_` 开头的剑式与身法。以每秒 60 帧依次播放 Cut、Return、Cleave 可查看流云三连。[ceremony.py](ceremony.py) 为四次突破额外制作了 Lotus、Phoenix、Moon 和 Sun 四段动作，每段 156 帧，60 帧每秒。检查脚本在每个动作的 5 个时间点计算 28 个部件的变形范围，合计检查 3,780 个样本，能发现错绑和异常位移。衣料交叠还需目视检查。
+- 选中 `YunXingzhou` 骨架，在动作编辑器切换 32 个动作。除了原有的 12 个动作，[finery.py](finery.py) 为云行舟添加点翠发冠、发束、云肩、披帛，并用 [forms.py](forms.py) 制作 16 段以 `Forms_` 开头的剑式与身法。以每秒 60 帧依次播放 Cut、Return、Cleave 可查看流云三连。Thunderbolt、Relay、Flash、Storm、Judgment 分别对应 4 至 8 的五招雷诀。[ceremony.py](ceremony.py) 为四次突破额外制作了 Lotus、Phoenix、Moon 和 Sun 四段动作，每段 156 帧，60 帧每秒。检查脚本在每个动作的 5 个时间点计算 28 个部件的变形范围，合计检查 4,480 个样本，能发现错绑和异常位移。衣料交叠还需目视检查。
 - 在 `output/songfeng/Travellers.blend` 选择八位同道和对应的佩剑。[travellers.py](travellers.py) 与 [greetings.py](greetings.py) 共用云行舟的骨架规格，分别生成造型和 Walk、Bow、Gather、Rest 四段动作。野外战斗共用 [forms.gd](../../native/songfeng/scripts/forms.gd) 载入的剑招。
 - 重建后把 `output/songfeng/` 中的 `Regalia.glb`、`Finery.glb`、`Travellers.glb` 及 `assets/jianxian.glb` 复制到 `native/songfeng/art/`。保留骨骼名、动作名、形态键与同名 `.import` 设置。实时发色、衣料、剑光、日夜与技能以 Godot 为准。
 
@@ -62,7 +62,7 @@ blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemb
 blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/songfeng/check_blend.py
 ```
 
-0.5.0 完整的 `Shanhai.blend` 包含 5,577 个静态摆件与八处地形，重复物件共享网格。材质预览或渲染视图可查看打包的贴图。角色、天气、水面特效、动态草叶与战斗由游戏实时绘制。无图形模式导出会省略花草实例。给 `assemble.py` 加 `-- --world --proof` 可额外渲染一张全景。
+0.6.0 完整的 `Shanhai.blend` 包含 5,577 个静态摆件与八处地形，重复物件共享网格。材质预览或渲染视图可查看打包的贴图。角色、天气、水面特效、动态草叶与战斗由游戏实时绘制。无图形模式导出会省略花草实例。给 `assemble.py` 加 `-- --world --proof` 可额外渲染一张全景。
 
 | 工具 | 用途 |
 | --- | --- |
@@ -74,7 +74,7 @@ blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/son
 | [landscapes.py](landscapes.py)、[sanctuaries.py](sanctuaries.py)、[talismans.py](talismans.py) | 各地标志物、秘境、宝匣与法宝 |
 | [forge.py](forge.py)、[layout.py](layout.py) | 几何工具、场景坐标 |
 | [check_models.py](check_models.py) | 默认检查 124 个场景和生物模型，再校验十个换装文件的 204 个部件、四个新衣饰部件、八位同道与各自的佩剑，包括骨骼顺序、权重与动作 |
-| [test.py](test.py)、[package_mac.py](package_mac.py) | 39 组行为测试及 Mac 试玩包导出 |
+| [test.py](test.py)、[package_mac.py](package_mac.py) | 43 组行为测试及 Mac 试玩包导出 |
 
 空间以米计，glTF 使用 Y 轴向上、角色面向 +Z 的局部坐标。Blender 源文件中对应 `(x, -z, y)`。每件摆件的角度以度为单位，围绕竖轴旋转，`vertical` 指定额外的高度缩放。场景网格的 `COLOR_0` 保存顶点颜色，第一套 UV 对应贴图。导出后用 `round(UV2.x * 16)` 选择表面类型，用 `1 - UV2.y` 还原顶点遮蔽。[land.gd](../../native/songfeng/scripts/land.gd) 按部件名分配材质。
 
@@ -105,12 +105,13 @@ node tools/songfeng/catalogue/test.mjs preview/松风台-五境衣录.html --mov
 ```bash
 python3 tools/songfeng/check_models.py
 python3 tools/songfeng/test.py
-python3 tools/songfeng/package_art.py preview/问剑山海-松风台-0.5.0-工程.zip \
+python3 tools/songfeng/package_art.py preview/问剑山海-松风台-0.6.0-工程.zip \
   --mac output/songfeng/问剑山海-松风台-Mac.zip
 ```
 
 ## 素材与辅助工具
 
 - [Poly Haven 的 14 组 CC0 环境素材](../../native/songfeng/art/Nature/CREDITS.txt)包含山石、植物和地表贴图。[下载清单](polyhaven.json)记录资源地址及 SHA-256。
+- 雷诀图标使用生成的图集 `StormArts.png` 和原剑诀图集。雷击判定在 [thunder.gd](../../native/songfeng/scripts/thunder.gd) 中运行。[tempest.gd](../../native/songfeng/scripts/tempest.gd) 读取同一批命中位置，[filament.gd](../../native/songfeng/scripts/filament.gd) 生成分叉的三维电弧。
 - [filigree.py](filigree.py) 生成两张法阵遮罩，[scroll.py](scroll.py) 生成地图底图。动态标记、路径与色彩由游戏绘制。
 - 修改中文字后，在装有 `fonttools`、`fonts-noto-cjk` 的 Linux 上执行 `python3 tools/songfeng/typefaces.py`。重建环境及战斗音效需要 NumPy 和 SciPy，执行 `python3 tools/songfeng/foley.py`，再从 `output/songfeng/audio` 选取 WAV 更新到 `native/songfeng/sound`。

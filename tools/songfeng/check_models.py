@@ -155,6 +155,11 @@ def inspect(path):
                 "Vermilion",
                 "Frost",
                 "Starfall",
+                "Thunderbolt",
+                "Relay",
+                "Flash",
+                "Storm",
+                "Judgment",
             }
             assert {clip["name"] for clip in doc["animations"]} == {"Forms_" + name for name in skills}
             for clip in doc["animations"]:

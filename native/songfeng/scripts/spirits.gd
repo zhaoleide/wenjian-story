@@ -115,6 +115,7 @@ func advance(dt: float, s):
 	last = s.pos
 	position = Vector3(s.pos.x, Atlas.level(s.district, s.pos), s.pos.y)
 	body.scale = Vector3.ONE * radius * (.162 + .838 * age_scale)
+	mat.set_shader_parameter("charge", s.conductive)
 	mat.set_shader_parameter("surge", Vector3(.92, .43, .162) * stagger + Vector3(.614, .137, .011) * duck)
 	shadow.set_instance_shader_parameter(
 		"density", age_scale * (.95 - .42 * jump) * (1. - minf(.63, recoil.position.y))
@@ -304,6 +305,7 @@ func fade(dt):
 	recoil.release(fall)
 	flash(dt)
 	var t = smoothstep(.233, .994, fall)
+	mat.set_shader_parameter("charge", 0.)
 	mat.set_shader_parameter("dissolve", t)
 	mat.set_shader_parameter("surge", Vector3(.038, .248, .312) * sin(fall * PI))
 	shadow.set_instance_shader_parameter("density", 1. - t)

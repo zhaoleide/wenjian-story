@@ -1,7 +1,22 @@
 extends "controls.gd"
 ## Read the imported motion, not just a table of names.
 const REQUIRED = [
-	"Cut", "Return", "Cleave", "Thrust", "Sweep", "Raise", "Dodge", "Ward", "Vermilion", "Frost", "Starfall"
+	"Cut",
+	"Return",
+	"Cleave",
+	"Thrust",
+	"Sweep",
+	"Raise",
+	"Dodge",
+	"Ward",
+	"Vermilion",
+	"Frost",
+	"Starfall",
+	"Thunderbolt",
+	"Relay",
+	"Flash",
+	"Storm",
+	"Judgment"
 ]
 
 
@@ -21,7 +36,7 @@ func run():
 	var registered = {}
 	g.dodge_vector = Vector2.UP
 	var hand = app.rig.find_bone("HandR")
-	for i in 11:
+	for i in REQUIRED.size():
 		var slot = maxi(0, i - 2)
 		g.cast(slot)
 		app.sync(.0)
@@ -51,7 +66,7 @@ func run():
 				pose.origin.is_finite() and tip.y > -.11 and tip.length() < 4.4,
 				"sword clearance " + title + str(sample)
 			)
-	check(registered.size() == 11, "eleven unique attack and movement clips")
+	check(registered.size() == 16, "sixteen unique attack and movement clips")
 	for j in 2:
 		var end = blade(REQUIRED[j], 1.)
 		var start = blade(REQUIRED[j + 1], 0.)

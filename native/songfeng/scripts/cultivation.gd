@@ -3,9 +3,9 @@ extends RefCounted
 ## training follows the hotkey so experimenting costs neither XP nor items.
 const Treasures = preload("res://scripts/treasures.gd")
 const NAMES = [
-	["流云", "穿林", "回雪", "剑落天门", "踏风", "莲华护体", "丹凤燎原", "霜月凝", "万剑归宗"],
-	["听潮", "雁回", "寒花", "落星河", "踏雪", "青莲长生", "燎羽", "镜中月", "剑雨洗尘"],
-	["断浪", "惊虹", "焚轮", "天外飞仙", "逐雷", "金刚怒", "凤鸣九天", "碎玉", "一剑无涯"]
+	["流云", "穿林", "回雪", "剑落天门", "踏风", "莲华护体", "丹凤燎原", "霜月凝", "万剑归宗", "引雷诀", "奔雷链", "掣电闪", "八方雷狱", "九霄天罚"],
+	["听潮", "雁回", "寒花", "落星河", "踏雪", "青莲长生", "燎羽", "镜中月", "剑雨洗尘", "鸣雷震", "六脉连珠", "飞电逐影", "风雷引", "紫霄劫"],
+	["断浪", "惊虹", "焚轮", "天外飞仙", "逐雷", "金刚怒", "凤鸣九天", "碎玉", "一剑无涯", "苍雷破", "双龙贯日", "雷切", "镇岳雷牢", "神霄一剑"]
 ]
 const DESCRIPTIONS = [
 	[
@@ -17,7 +17,12 @@ const DESCRIPTIONS = [
 		"回复一成气血，护体三秒并击退近敌",
 		"双翼连斩，灼烧前方九米内的妖灵",
 		"凝结寒月，冻结目标周围的妖灵",
-		"剑阵合围三次，重创残血目标"
+		"剑阵合围三次，重创残血目标",
+		"引雷劈落，震慑近敌并留下雷印",
+		"电弧追击四敌，击中雷印额外爆发",
+		"化电突进，斩过沿途敌人并引爆雷印",
+		"雷阵三震，聚拢敌人并留下雷印",
+		"连降三道天雷，最后一击引爆雷印"
 	],
 	[
 		"三段横扫，剑势扩大并汲取气血",
@@ -28,7 +33,12 @@ const DESCRIPTIONS = [
 		"回复两成气血，护盾更厚更久",
 		"火羽成环，向四周施加五次灼烧",
 		"长久冰封，寒潮笼罩更大范围",
-		"剑幕扩至九米，聚拢四周敌人"
+		"剑幕扩至九米，聚拢四周敌人",
+		"扩大落雷范围，震慑小妖更久",
+		"电弧跳得更远，最多追击六敌",
+		"突进更远，扩大剑路并延长无敌",
+		"雷阵扩大，三次强力聚拢敌人",
+		"漫天紫雷，扩大劫雷范围并震慑"
 	],
 	[
 		"剑锋破阵，重创首领，减少回复",
@@ -39,12 +49,20 @@ const DESCRIPTIONS = [
 		"护盾化作掌劲，重创并震退近敌",
 		"双翼聚火，前方窄扇高伤爆发",
 		"破冰重击，返还额外剑意",
-		"剑锋归一，对首领造成额外伤害"
+		"剑锋归一，对首领造成额外伤害",
+		"雷力凝于一点，对首领更致命",
+		"雷链只追两敌，强化雷印爆发",
+		"窄剑路强袭，引爆雷印返还剑意",
+		"凝成小阵，强化每次震击的伤害",
+		"神剑落雷，对首领与雷印伤害更高"
 	]
 ]
 const VOLUMES = ["本式", "演化", "真传"]
-const DEGREES = [3, 5, 8, 11, 6, 9, 16, 24, 32]
-const TUTORS = [5, 10, 6, 3, 7, 11, 12, 8, 13]
+const DEGREES = [3, 5, 8, 11, 6, 9, 16, 24, 32, 4, 7, 11, 19, 35]
+const TUTORS = [5, 10, 6, 3, 7, 11, 12, 8, 13, 1, 7, 10, 12, 14]
+const GATES = [0, 0, 0, 0, 0, 1, 2, 3, 4, 0, 0, 1, 2, 4]
+const STYLES = ["雷诀优先", "剑雷合参", "只用剑诀"]
+const SWORD_COUNT = 9
 const PETS = ["收回", "衔枝幼鹿", "赤尾灵狐", "踏雪灵鹿"]
 const KEYS = [0, 1, 10, 8]
 const TALENTS = ["", "每五秒回复气血", "每五秒扑击并引燃目标", "每五秒掀起冰霜冻住近敌"]
@@ -59,15 +77,16 @@ var herbs = 0
 var cores = 0
 var pet = 0
 var focus = 0
-var paths = Treasures.blanks(9)
-var training = Treasures.blanks(9)
+var style = 0
+var paths = Treasures.blanks(GATES.size())
+var training = Treasures.blanks(GATES.size())
 var mastery = Treasures.blanks(3)
 var pills = Treasures.blanks(3)
 var meals = [0, 0]
 
 
 func unlocked(slot: int, path: int, g) -> bool:
-	if slot < 0 or slot > 8 or path < 0 or path > 2 or slot > 4 + g.realm:
+	if slot < 0 or slot >= GATES.size() or path < 0 or path > 2 or GATES[slot] > g.realm:
 		return false
 	if path == 1:
 		return g.level >= DEGREES[slot]
@@ -87,6 +106,7 @@ func focus_cost() -> int:
 func snapshot() -> Dictionary:
 	return {
 		"paths": paths.duplicate(),
+		"style": style,
 		"training": training.duplicate(),
 		"pet": pet,
 		"focus": focus,
@@ -113,14 +133,28 @@ func read(data: Dictionary, profile, chapter) -> bool:
 		):
 			return false
 		set(k, int(raw[k]))
+	# Legacy albums have exactly nine paired entries. Refuse partial upgrades.
+	var old = profile.table(raw, "paths", SWORD_COUNT, 2) and not raw.has("style")
+	var count = SWORD_COUNT if old else GATES.size()
+	if not old:
+		if not profile.number(raw.get("style")) or raw.style < 0 or raw.style >= STYLES.size():
+			return false
+		style = int(raw.style)
 	for row in [
-		["paths", 9, 2], ["training", 9, 5], ["mastery", 3, 5], ["pills", 3, 999999999], ["meals", 2, 60]
+		["paths", count, 2],
+		["training", count, 5],
+		["mastery", 3, 5],
+		["pills", 3, 999999999],
+		["meals", 2, 60]
 	]:
 		if not profile.table(raw, row[0], row[1], row[2]):
 			return false
 		set(row[0], profile.unpack(raw[row[0]]))
-	for i in 9:
-		if (paths[i] > 0 or training[i] > 0) and i > 4 + data.realm:
+	if old:
+		paths.append_array(Treasures.blanks(GATES.size() - count))
+		training.append_array(Treasures.blanks(GATES.size() - count))
+	for i in GATES.size():
+		if (paths[i] > 0 or training[i] > 0) and GATES[i] > data.realm:
 			return false
 		if paths[i] == 1 and data.level < DEGREES[i]:
 			return false

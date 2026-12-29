@@ -3,7 +3,7 @@
 Each key describes the torso turn and incline, drop of the centre of gravity,
 sword wrist relative to the right shoulder, edge azimuth and elevation,
 and the balancing left wrist relative to its shoulder. Positive Z faces the
-target. Timing follows Trial.MIDPOINT and the follow-ups at .722 and .904.
+target. Contact and follow-up times match Trial.MIDPOINT and Trial.act.
 """
 
 from math import atan2, cos, pi, sin
@@ -117,8 +117,66 @@ SEQUENCES = {
         (0.904, (0.688, 0.277, 0.247, 0.026, -0.185, 0.704, -0.025, -0.097, 0.207, 0.181, -0.564)),
         (1, (0.127, 0.163, 0.19, -0.182, -0.276, 0.55, -0.241, -0.317, 0.465, -0.098, -0.27)),
     ],
+    # Lead with the palm, point the sword skyward on the flash, draw it down
+    # through a diagonal guard. Leave space either side of the crown.
+    "Thunderbolt": [
+        (0, READY),
+        (0.148, (-0.702, 0.192, 0.183, -0.502, -0.338, 0.211, -1.431, -0.152, -0.096, 0.023, 0.636)),
+        (0.277, (-0.583, -0.038, 0.085, -0.514, 0.182, 0.341, -1.157, 0.77, 0.114, 0.11, 0.582)),
+        (0.412, (-0.242, -0.127, 0.052, -0.241, 0.591, 0.316, -0.65, 1.432, 0.434, -0.082, 0.375)),
+        (0.526, (-0.269, -0.116, 0.083, -0.197, 0.545, 0.348, -0.467, 1.304, 0.516, -0.035, 0.308)),
+        (0.748, (0.421, 0.237, 0.159, 0.246, -0.073, 0.647, 0.372, 0.196, 0.49, -0.22, -0.25)),
+        (1, REST),
+    ],
+    # Low hand at the waist. Cast the arcs from an extended, level point
+    # and keep the off hand counterbalancing as the blade tracks the chain.
+    "Relay": [
+        (0, READY),
+        (0.131, (-0.962, 0.053, 0.156, -0.45, -0.232, -0.235, -0.827, 0.324, -0.123, 0.16, 0.621)),
+        (0.311, (0.469, 0.265, 0.214, 0.113, 0.029, 0.684, 0.042, 0.013, 0.438, 0.168, -0.456)),
+        (0.466, (0.722, 0.219, 0.181, 0.247, 0.039, 0.644, 0.308, 0.174, 0.36, 0.218, -0.38)),
+        (0.601, (0.204, 0.139, 0.124, -0.171, 0.147, 0.643, -0.317, 0.212, 0.336, 0.274, -0.233)),
+        (0.798, (0.477, 0.124, 0.145, 0.038, -0.133, 0.646, 0.041, 0.066, 0.429, 0.133, -0.432)),
+        (1, REST),
+    ],
+    # Fold low with a trailing edge. Cross the midline at dash arrival
+    # and let the right arm follow a rising arc all the way past the left.
+    "Flash": [
+        (0, READY),
+        (0.144, (-0.932, 0.33, 0.264, -0.466, -0.314, -0.266, -1.895, -0.073, -0.193, -0.061, 0.483)),
+        (0.322, (-0.701, 0.499, 0.251, -0.543, -0.164, -0.342, -2.22, -0.171, -0.047, 0.053, 0.581)),
+        (0.403, (-0.464, 0.411, 0.221, -0.577, -0.23, 0.173, -1.473, -0.24, 0.361, 0.024, 0.289)),
+        (0.502, (0.325, 0.313, 0.197, 0.082, -0.233, 0.637, 0.052, -0.043, 0.544, 0.117, -0.31)),
+        (0.67, (0.907, 0.094, 0.129, 0.567, 0.246, 0.253, 1.751, 0.577, 0.264, -0.137, -0.534)),
+        (0.811, (0.586, 0.128, 0.136, 0.532, 0.139, 0.266, 1.359, 0.349, 0.457, -0.276, -0.218)),
+        (1, REST),
+    ],
+    # Trace the rim of the seal, then drive both hands toward its centre.
+    "Storm": [
+        (0, READY),
+        (0.176, (-0.825, -0.059, 0.085, -0.609, 0.094, 0.184, -1.742, 0.251, 0.14, 0.047, 0.632)),
+        (0.336, (-0.473, -0.158, 0.048, -0.266, 0.542, 0.164, -0.878, 1.208, 0.416, 0.371, 0.362)),
+        (0.487, (0.132, 0.326, 0.294, -0.061, -0.361, 0.529, -0.074, -0.323, 0.234, -0.186, 0.56)),
+        (0.612, (0.153, 0.342, 0.313, -0.038, -0.428, 0.547, -0.023, -0.327, 0.163, -0.213, 0.60)),
+        (0.809, (-0.45, 0.019, 0.163, -0.422, -0.241, 0.432, -0.871, 0.119, -0.19, 0.106, 0.592)),
+        (1, REST),
+    ],
+    # Airborne seal, crossing cut, reverse, then a steep overhead finish.
+    "Judgment": [
+        (0, READY),
+        (0.107, (-0.647, 0.213, 0.247, -0.385, -0.427, 0.328, -1.124, -0.294, -0.163, 0.131, 0.471)),
+        (0.221, (-0.819, -0.142, 0.035, -0.398, 0.409, 0.27, -1.337, 1.032, -0.153, 0.226, 0.551)),
+        (0.352, (0.208, 0.139, 0.09, 0.061, 0.222, 0.646, 0.037, 0.549, 0.517, -0.196, -0.203)),
+        (0.442, (0.914, 0.057, 0.087, 0.514, 0.32, 0.32, 1.744, 0.844, 0.429, -0.068, -0.343)),
+        (0.572, (-0.174, 0.237, 0.13, -0.002, -0.071, 0.69, -0.061, -0.052, 0.523, 0.211, 0.141)),
+        (0.641, (-0.884, -0.042, 0.051, -0.47, 0.239, 0.334, -1.249, 0.736, -0.243, 0.037, 0.523)),
+        (0.715, (-0.377, -0.162, 0.071, -0.197, 0.608, 0.222, -0.306, 1.556, 0.312, 0.016, 0.537)),
+        (0.796, (0.287, 0.324, 0.207, 0.073, -0.095, 0.666, 0.058, 0.022, 0.492, -0.033, -0.462)),
+        (0.856, DOWN),
+        (1, REST),
+    ],
 }
-FRAMES = (24, 24, 30, 30, 38, 60, 18, 36, 44, 40, 66)
+FRAMES = (24, 24, 30, 30, 38, 60, 18, 36, 44, 40, 66, 34, 44, 42, 41, 72)
 
 
 def key_pose(keys, t):
@@ -162,7 +220,7 @@ def stance(name, t):
     last = name not in ("Cut", "Return")
     step = smooth(t / 0.347) if first else 1.0
     plant = 1.0 - smooth((t - 0.743) / 0.257) if last else 1.0
-    if name in ("Ward", "Starfall", "Raise", "Frost"):
+    if name in ("Ward", "Starfall", "Raise", "Frost", "Judgment", "Thunderbolt"):
         step *= 0.446
     return step * plant
 
@@ -172,8 +230,8 @@ def posture(actor, name, t):
     turn0, lean, sink = data[:3]
     angles = data[6:8]
     step = stance(name, t)
-    dash = name == "Dodge"
-    airborne = name in ("Raise", "Starfall")
+    dash = name in ("Dodge", "Flash")
+    airborne = name in ("Raise", "Starfall", "Judgment")
     hover = (
         smooth((t - 0.17) / 0.27) * (1 - smooth((t - 0.681) / 0.227))
         if airborne
@@ -247,7 +305,9 @@ def drape(p, name, t, step, yaw, hover):
     # Hold the same hanging pose for both ends of a linked pair.
     phase = (t + {"Return": 1.0, "Cleave": 2.0}.get(name, 0)) * pi
     wave = sin(phase)
-    wind = 0.086 + 0.225 * step + 0.291 * hover + (0.293 * sin(t * pi) if name == "Dodge" else 0)
+    wind = (
+        0.086 + 0.225 * step + 0.291 * hover + (0.293 * sin(t * pi) if name in ("Dodge", "Flash") else 0)
+    )
 
     def sway(index):
         lag = key_pose(SEQUENCES[name], max(0, t - 0.048 * index))[0]

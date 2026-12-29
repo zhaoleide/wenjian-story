@@ -70,6 +70,13 @@ func _initialize():
 		again.snapshot() == earlier and FileAccess.get_file_as_string(copy.file) == "bad",
 		"rehearsal never writes"
 	)
+	copy.allow = true
+	damage(copy.file, JSON.stringify({"progress": saved, "options": {"shake": false}}))
+	copy.read(again)
+	check(copy.options.get("hitstop", -1) == 0, "older reduced motion preference")
+	damage(copy.file, JSON.stringify({"progress": saved, "options": {"hitstop": 9}}))
+	copy.read(again)
+	check(copy.options.get("hitstop", -1) == 2, "hitstop preference bounded")
 	for name in [copy.file, copy.previous, copy.temporary]:
 		if FileAccess.file_exists(name):
 			DirAccess.remove_absolute(name)

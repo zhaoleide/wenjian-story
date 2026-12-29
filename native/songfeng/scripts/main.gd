@@ -14,7 +14,12 @@ const KINDS = {
 	"lotus": 5,
 	"phoenix": 6,
 	"frost": 7,
-	"celestial": 8
+	"celestial": 8,
+	"bolt": 9,
+	"relay": 10,
+	"flash": 11,
+	"prison": 12,
+	"judgment": 13
 }
 
 var sky = preload("res://scripts/soar.gd").new()
@@ -85,7 +90,12 @@ var photo_clips = [
 	"Dodge",
 	"Vermilion",
 	"Frost",
-	"Starfall"
+	"Starfall",
+	"Thunderbolt",
+	"Relay",
+	"Flash",
+	"Storm",
+	"Judgment"
 ]
 var camera_mode = "home"
 var hit_hold = 0.
@@ -204,6 +214,7 @@ func apply_display():
 	)
 	camera.quality = q
 	camera.enabled = profile.options.shake
+	camera.cinema.hitstop = profile.options.hitstop
 	song.music = profile.options.music
 	song.sounds = profile.options.sound
 	land.quality(q)
@@ -470,6 +481,8 @@ func arrive(site: int, p: Vector2, instant = false):
 	resume_game()
 	game.set_ordeal(travel_ordeal)
 	if same:
+		game.thunder.reset()
+		blades.clear_storm()
 		game.patrol.stop()
 		game.pos = game.border(p)
 		game.mode = -1
@@ -604,9 +617,9 @@ func tap(id: String):
 			profile.write(game)
 			if mode == "play":
 				hud.notice("松间月" if profile.options.night else "枫林晓", 1.36)
-		"quality", "music", "sound", "numbers", "shake", "hints", "visitors":
-			if id == "quality":
-				profile.options.quality = (profile.options.quality + 1) % 3
+		"quality", "hitstop", "music", "sound", "numbers", "shake", "hints", "visitors":
+			if id in ["quality", "hitstop"]:
+				profile.options[id] = (profile.options[id] + 1) % 3
 			else:
 				profile.options[id] = not profile.options[id]
 			apply_display()
@@ -623,7 +636,10 @@ func tap(id: String):
 				if game.zone == 4 and id != "dodge":
 					hud.notice("镇内休战，按 M 前往野外", 1.38)
 				elif not game.unlocked(KINDS[id]):
-					hud.notice(Trial.REALMS[KINDS[id] - 4] + " 后习得" + Trial.SKILLS[KINDS[id]], 1.42)
+					hud.notice(
+						Trial.REALMS[Trial.Cultivation.GATES[KINDS[id]]] + " 后习得" + Trial.SKILLS[KINDS[id]],
+						1.42
+					)
 				elif not game.press(KINDS[id], direction()) and id == "sky" and game.power < 100.:
 					hud.notice("剑意未满，命中敌人可积攒剑意", 1.42)
 	hud.queue_redraw()
@@ -769,6 +785,11 @@ func _input(e):
 				KEY_2: "spin",
 				KEY_R: "sky",
 				KEY_3: "sky",
+				KEY_4: "bolt",
+				KEY_5: "relay",
+				KEY_6: "flash",
+				KEY_7: "prison",
+				KEY_8: "judgment",
 				KEY_J: "strike",
 				KEY_U: "auto",
 				KEY_SPACE: "dodge",
@@ -893,9 +914,9 @@ func hero_pose(dt: float):
 			speed = anim.get_animation(title).length / game.span
 		show_animation(title, speed)
 		hero.position = Atlas.world(game.zone, game.pos, .002)
-		if game.mode in [3, 8]:
+		if game.mode in [3, 8, 13]:
 			hero.position.y += .316 * sin(game.elapsed / game.span * PI)
-		if game.mode == 4:
+		if game.mode in [4, 11]:
 			hero.position.y += .118 * sin(game.elapsed / game.span * PI)
 		if game.revive > 0.:
 			hero.position.y -= .357 * sin(game.revive / 1.776 * PI)
@@ -934,7 +955,13 @@ func hero_pose(dt: float):
 	update_shadow()
 	if mode == "play":
 		blades.stream(dt, rig, sword, game.mode)
-		echo.step(dt, game.mode, game.elapsed, blades.arts.blade_colour, blades.simple)
+		echo.step(
+			dt,
+			game.mode,
+			game.elapsed,
+			blades.arts.GLASS if game.mode == 11 else blades.arts.blade_colour,
+			blades.simple
+		)
 	var light = Vector3.ZERO
 	if mode == "play":
 		var fx = blades.arts

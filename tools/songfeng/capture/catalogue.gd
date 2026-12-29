@@ -33,7 +33,7 @@ func shoot():
 		"level": g.LEVELS,
 		"robe": g.ROBES,
 		"detail": Book.NAMES,
-		"skill": g.SKILLS.slice(4),
+		"skill": g.SKILLS.slice(4, 9),
 		"grade": g.RANKS,
 		"sets": g.SETS,
 		"type": g.EQUIPMENT,

@@ -2,9 +2,19 @@ extends RefCounted
 ## All transactions go through the same rules used by gameplay and save migration.
 const Atlas = preload("res://scripts/atlas.gd")
 const Arts = preload("res://scripts/cultivation.gd")
-const TOPICS = ["剑诀", "灵宠与法宝", "丹房"]
+const TOPICS = ["剑诀", "灵宠与法宝", "丹房", "雷诀"]
+const ORDER = [0, 3, 1, 2]
 var section = 0
-var art = 1
+var sword = 1
+var lightning = 9
+var art: int:
+	get:
+		return lightning if section == 3 else sword
+	set(value):
+		if section == 3:
+			lightning = value
+		else:
+			sword = value
 
 
 func receive(b, id: String) -> bool:
@@ -18,12 +28,16 @@ func receive(b, id: String) -> bool:
 		b.hold = 0.
 		return true
 	match section:
-		0:
+		0, 3:
 			if id.begins_with("art"):
-				art = n
+				art = int(id.trim_prefix("art"))
 				b.hold = .0
 				return true
-			if id.begins_with("path"):
+			if section == 3 and id == "style":
+				a.style = (a.style + 1) % Arts.STYLES.size()
+				changed = true
+				note = "自动修行    ·    " + Arts.STYLES[a.style]
+			elif id.begins_with("path"):
 				changed = g.switch_art(art, n)
 				note = "已换为" + g.skill_name(art) if changed else gate(g, n)
 			elif id == "study":
@@ -34,7 +48,7 @@ func receive(b, id: String) -> bool:
 				return true
 			else:
 				return false
-			if not changed and g.mode == art:
+			if not changed and (g.mode == art or g.thunder.holding(art)):
 				note = "这招正在施展，收招后再调整"
 		1:
 			if id.begins_with("pet"):
@@ -75,7 +89,7 @@ func receive(b, id: String) -> bool:
 
 func gate(g, path: int) -> String:
 	if not g.unlocked(art):
-		return g.REALMS[art - 4] + "习得"
+		return g.REALMS[Arts.GATES[art]] + "习得"
 	if path == 1 and g.level < Arts.DEGREES[art]:
 		return "%d 级习得" % Arts.DEGREES[art]
 	if path == 2 and not g.journal.wins[Arts.TUTORS[art]]:
@@ -85,12 +99,18 @@ func gate(g, path: int) -> String:
 
 func draw(b):
 	var h = b.h
-	for i in 3:
+	for col in ORDER.size():
+		var i = ORDER[col]
 		h.button(
-			"cult" + str(i), TOPICS[i], Rect2(b.left + 211 * i, b.top + 178, 198, 39), section == i, "", 17
+			"cult" + str(i),
+			TOPICS[i],
+			Rect2(b.left + 158 * col, b.top + 178, 146, 39),
+			section == i,
+			"",
+			17
 		)
 	match section:
-		0:
+		0, 3:
 			manual(b)
 		1:
 			partners(b)
@@ -102,9 +122,11 @@ func manual(b):
 	var h = b.h
 	var g = b.g
 	var a = g.arts
-	for i in 9:
-		var x = b.left + (i % 3) * 211
-		var y = b.top + 255 + int(i / 3) * 58
+	var storm = section == 3
+	for j in 5 if storm else 9:
+		var i = 9 + j if storm else j
+		var x = b.left + (j % 3) * 211
+		var y = b.top + 255 + int(j / 3) * 58
 		var box = Rect2(x, y - 25, 198, 50)
 		var hot = h.zone("art" + str(i), box)
 		var c = h.GOLD if i == art else h.JADE if g.unlocked(i) else h.DIM
@@ -113,12 +135,23 @@ func manual(b):
 			Color("#1c434b") if i == art or hot else Color("#0e2932"),
 			Color(c, .87 if i == art else .321)
 		)
-		h.medallion(Vector2(x + 28, y), 18, h.ARTS, g.ICONS[i])
+		h.skill_icon(Vector2(x + 28, y), 18, i)
 		h.words(g.skill_name(i), x + 56, y, 17, h.WHITE if g.unlocked(i) else h.DIM, h.BRUSH, -1)
 		if g.unlocked(i):
 			h.keycap(h.KEY_NAMES[i], x + 160, y)
 		else:
-			h.words(g.REALMS[i - 4], x + 169, y, 15, h.DIM, h.TEXT)
+			h.words(g.REALMS[Arts.GATES[i]], x + 169, y, 15, h.DIM, h.TEXT)
+	if storm:
+		h.button(
+			"style",
+			"挂机  ·  " + Arts.STYLES[a.style],
+			Rect2(b.left + 422, b.top + 288, 198, 50),
+			false,
+			"",
+			17
+		)
+		h.words("4 / 7 施加雷印，持续 6 秒。5 / 6 可引爆，8 会自行结印并引爆。", b.left, b.top + 361, 16, h.JADE, h.TEXT, -1)
+		h.words("点击挂机策略切换偏好。闪避和危急时的护体始终优先。", b.left, b.top + 387, 15, h.DIM, h.TEXT, -1)
 	for j in 3:
 		var y = b.top + 439 + j * 67
 		var box = Rect2(b.left, y - 29, b.WIDTH, 58)
@@ -162,7 +195,15 @@ func manual(b):
 		h.TEXT,
 		-1
 	)
-	h.words("切换招式保留精研。挂机会使用所选招式。", b.left, b.top + 722, 16, h.JADE, h.TEXT, -1)
+	h.words(
+		"切换招式保留精研。挂机也会使用已选招式。" if not storm or a.style != 2 else "当前挂机只用剑诀，雷诀仍可手动施放。",
+		b.left,
+		b.top + 722,
+		16,
+		h.JADE,
+		h.TEXT,
+		-1
+	)
 	h.words("斩妖和挑战首领可获心得", b.left, b.top + 764, 16, h.DIM, h.TEXT, -1)
 	h.button(
 		"master",

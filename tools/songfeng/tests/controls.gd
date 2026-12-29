@@ -159,6 +159,16 @@ func run():
 	for i in 3:
 		click("quality")
 		check(app.profile.options.quality == (original.quality + i + 1) % 3, "quality steps")
+	for i in 3:
+		click("hitstop")
+		var strength = (2 + i + 1) % 3
+		check(
+			(
+				app.profile.options.get("hitstop", -1) == strength
+				and app.camera.cinema.get("hitstop") == strength
+			),
+			"hitstop without camera motion"
+		)
 	click("stats")
 	check(app.hud.metrics, "stats panel")
 	key(KEY_F3)

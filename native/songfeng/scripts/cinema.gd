@@ -14,6 +14,12 @@ var remaining = .0
 var hold = .0
 var depth = .0
 var automatic = false
+var hitstop = 2:
+	set(value):
+		if hitstop != value:
+			clear_impact()
+		hitstop = value
+const DURATION = [.0, .524, 1.]
 # A quick catch followed by a spring-back. Keep the impulse in wall time:
 # slowing the sword should not slow down the camera response as well.
 var catch_left = .0
@@ -57,7 +63,7 @@ func begin(e: Dictionary, auto: bool):
 	automatic = auto
 	if e.slot == 4:
 		clear_impact()
-	if e.slot not in [3, 8] or manual > .0:
+	if e.slot not in [3, 8, 13] or manual > .0:
 		return
 	shot = e.slot
 	span = e.span
@@ -65,7 +71,7 @@ func begin(e: Dictionary, auto: bool):
 	axis = Vector3(d.x, .0, d.y).limit_length(3.93)
 
 
-func contact(e: Dictionary, auto: bool):
+func contact(e: Dictionary, auto: bool, motion: bool):
 	# Only a confirmed blade or spell contact can catch time. A whole group
 	# hit on one beat shares the strongest response and one recovery.
 	var beat = e.get("beat", 0)
@@ -93,10 +99,12 @@ func contact(e: Dictionary, auto: bool):
 	if e.get("discharge", false):
 		weight += .243
 	weight = minf(weight, 2.59)
-	var length = weight * .042 * (.316 if automatic else 1.)
-	if length <= catch_left:
+	var length = weight * .042 * (.316 if automatic else 1.) * DURATION[hitstop]
+	if length < catch_left:
 		return
 	catch_left = length
+	if not motion:
+		return
 	var heading: Vector2 = e.get("direction", Vector2.UP)
 	var side = 1. if e.get("chain", 1) != 2 else -1.
 	var forward = Vector3(heading.x, 0., heading.y).normalized()
@@ -124,7 +132,7 @@ func spring(dt: float):
 func accent(duration: float, intensity: float):
 	# Simultaneous critical hits share a single accent. Preserve a boss
 	# finisher when the same tick also contains ordinary hits.
-	var length = duration * (.748 if automatic else 1.)
+	var length = duration * (.748 if automatic else 1.) * DURATION[hitstop]
 	if remaining * depth >= length * intensity:
 		return
 	hold = length
@@ -164,7 +172,7 @@ func pose(dt: float, radius: float, risk: bool):
 	var frame = smoothstep(.0, .379, t) * (1. - smoothstep(.586, 1.222, t))
 	var drop = smoothstep(.31, .489, t) * (1. - smoothstep(.646, 1.111, t))
 	var settle = sin(PI * smoothstep(.763, 1.187, t))
-	var parity = 1. if shot == 3 else -1.
+	var parity = 1. if shot == 3 else (.719 if shot == 13 else -1.)
 	# Pull out first to keep the ground telegraph visible, drift on the
 	# descending sword and close on the release. No camera roll.
 	swing = parity * (.176 * frame - .063 * drop) * scale0

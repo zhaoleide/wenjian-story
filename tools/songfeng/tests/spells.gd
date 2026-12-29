@@ -26,6 +26,13 @@ func run():
 			app.start(false)
 			app.game.power = 100.
 			app.tap(move)
+			if move == "strike":
+				# From the default spawn the first input includes a short approach.
+				for step in 51:
+					app.simulate(1. / 60.)
+					if app.game.mode == 0:
+						break
+				expect(app.game.mode == 0, "strike starts within approach budget")
 			for step in 13:
 				app.simulate(1. / 60.)
 			expect(art.active.size() > 0, move + " has effects")
@@ -42,6 +49,8 @@ func run():
 						),
 						"blade is hero-relative"
 					)
+			if art.active.is_empty():
+				continue
 			var age = art.active[0].age
 			app.tap("pause")
 			app.simulate(.5)

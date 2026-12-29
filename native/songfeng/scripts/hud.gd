@@ -5,6 +5,8 @@ const HEAVY = preload("res://fonts/Bronze.otf")
 const BRUSH = preload("res://fonts/Pine.otf")
 const FACE = preload("res://art/jianxian.webp")
 const ARTS = preload("res://art/arts.webp")
+const STORM_ARTS = preload("res://art/StormArts.png")
+const CHARGE = Color("#8fdefe")
 const LOOT = preload("res://art/Portraits.webp")
 const LOGO = preload("res://art/logo.webp")
 const Atlas = preload("res://scripts/atlas.gd")
@@ -21,10 +23,43 @@ const STROKE = Color("#06171c")
 const VOID = Color("#07161c")
 const FILL = Color("#09272d")
 const GRADES = [Color("#78e7ad"), Color("#82cfff"), Color("#dca4ff"), Color("#ffca64"), Color("#ff696a")]
-const KEY_NAMES = ["J", "Q", "E", "R", "Space", "Z", "X", "V", "G"]
-const ACTIONS = ["strike", "lance", "spin", "sky", "dodge", "lotus", "phoenix", "frost", "celestial"]
+const KEY_NAMES = ["J", "Q", "E", "R", "Space", "Z", "X", "V", "G", "4", "5", "6", "7", "8"]
+const ACTIONS = [
+	"strike",
+	"lance",
+	"spin",
+	"sky",
+	"dodge",
+	"lotus",
+	"phoenix",
+	"frost",
+	"celestial",
+	"bolt",
+	"relay",
+	"flash",
+	"prison",
+	"judgment"
+]
 const POSES = [
-	"静候", "疾行", "引剑", "横扫", "破空", "守势", "御风", "流云·起", "流云·承", "流云·落", "踏风", "丹凤燎原", "霜月凝", "万剑归宗"
+	"静候",
+	"疾行",
+	"引剑",
+	"横扫",
+	"破空",
+	"守势",
+	"御风",
+	"流云·起",
+	"流云·承",
+	"流云·落",
+	"踏风",
+	"丹凤燎原",
+	"霜月凝",
+	"万剑归宗",
+	"引雷诀",
+	"奔雷链",
+	"掣电闪",
+	"八方雷狱",
+	"九霄天罚"
 ]
 const QUALITY = ["流畅", "均衡", "精细"]
 var app
@@ -51,6 +86,10 @@ var last_crest = 0.
 var damage = 0.
 var pending = []
 var glyphs = []
+const LINK_TIME = 1.93
+var streak = 0
+var last_contact = -10.
+var thunder_combo = false
 var loot_lines = []
 var awards = []
 var milestone = false
@@ -105,11 +144,13 @@ func tick(dt: float):
 	if app.mode == "gear":
 		book.tick(dt)
 	if app.mode == "play":
+		if g.clock - last_contact > LINK_TIME or g.revive > .0 or g.result:
+			streak = 0
 		var ready_now = g.ready()
 		if ready_now and not can_rise:
 			announce(
 				g.REALMS[g.realm + 1] + "可突破",
-				"按 K 换上「" + g.ROBES[g.realm + 1] + "」并习得" + g.SKILLS[5 + g.realm],
+				"按 K 习得" + g.learned(g.realm + 1) + "，换上「" + g.ROBES[g.realm + 1] + "」",
 				3.281
 			)
 			app.song.play("jade", .338, 1.312)
@@ -154,6 +195,8 @@ func begin():
 
 
 func reset():
+	streak = 0
+	last_contact = -10.
 	zoom_age = .0
 	alert_age = 0.
 	banner_age = 0.
@@ -236,18 +279,21 @@ func first_clear(e):
 	elif e.zone == 14:
 		title = "人间已平"
 		note = "按 O 读后记  ·  85 级可在地图开启天劫"
-		prize("法宝   镇海珠已解锁", JADE)
+		prize("法宝   镇海珠    ·    真传   神霄一剑", JADE)
 	else:
 		var unlocks = PackedStringArray()
 		var pet = g.Cultivation.KEYS.find(e.zone)
 		var focus = g.Cultivation.SANCTUMS.find(e.zone)
-		var art = g.Cultivation.TUTORS.find(e.zone)
 		if pet > 0:
 			unlocks.append("灵宠 " + g.Cultivation.PETS[pet])
 		if focus > 0:
 			unlocks.append("法宝 " + g.Cultivation.RELICS[focus])
-		if art >= 0:
-			unlocks.append("真传 " + g.Cultivation.NAMES[2][art])
+		var volumes = PackedStringArray()
+		for i in g.Cultivation.TUTORS.size():
+			if g.Cultivation.TUTORS[i] == e.zone:
+				volumes.append(g.Cultivation.NAMES[2][i])
+		if volumes.size():
+			unlocks.append("真传 " + "、".join(volumes))
 		if unlocks.size():
 			note = "按 N 修行    ·    " + "    ".join(unlocks)
 	milestone = false
@@ -258,12 +304,17 @@ func first_clear(e):
 func handle(e: Dictionary):
 	match e.kind:
 		"hit":
+			var explode = e.get("discharge", false)
+			if e.get("slot", -1) >= 0 and e.get("beat", 0) >= 0:
+				streak = streak + 1 if g.clock - last_contact <= LINK_TIME else 1
+				last_contact = g.clock
+				thunder_combo = e.slot >= 9
 			damage_text(
 				e.at,
 				e.height + .626,
-				str(e.value),
-				GOLD if e.critical else WHITE,
-				45 if e.critical else 29,
+				("雷爆 " if explode else "") + str(e.value),
+				GOLD if e.critical else CHARGE if e.get("slot", -1) >= 9 else WHITE,
+				42 if e.critical else 33 if explode else 29,
 				.631,
 				((e.id * 29 + g.hit_count * 19) % 92) - 46.
 			)
@@ -314,9 +365,9 @@ func handle(e: Dictionary):
 			last_crest = g.level
 			if not g.boss and not g.boss_ready and g.next_gate <= 0.:
 				announce("等级提升", "云行舟   " + str(e.value) + " 级", 1.214)
-			var index = g.Cultivation.DEGREES.find(e.value)
-			if index >= 0 and g.unlocked(index):
-				prize("新招   " + g.Cultivation.NAMES[1][index] + "    按 N 换招", GOLD)
+			for index in g.Cultivation.DEGREES.size():
+				if g.Cultivation.DEGREES[index] == e.value and g.unlocked(index):
+					prize("新招   " + g.Cultivation.NAMES[1][index] + "    按 N 换招", GOLD)
 			if e.value == 85 and g.journal.cleared():
 				notice("天劫开启    按 M 选择难度", 3.397)
 		"round":
@@ -468,16 +519,25 @@ func slot(box: Rect2, fill: Color, line: Color, bevel = 7.):
 		draw_polyline(p, line, 1.27, true)
 
 
+func skill_icon(p: Vector2, r: float, id: int):
+	medallion(p, r, STORM_ARTS if id >= 10 else ARTS, TRIAL.ICONS[id])
+
+
 func medallion(
 	p: Vector2, r: float, tex: Texture2D, tile: int = -1, fade = 1., angle = 0., tint = Color.WHITE
 ):
 	var pt = PackedVector2Array()
 	var uv = PackedVector2Array()
-	var offset = Vector2(.5, .5) if tile < 0 else Vector2(tile % 4 + .5, floori(tile / 4.) + .5) * .25
+	var tiles = 2 if tex == STORM_ARTS else 4
+	var offset = (
+		Vector2(.5, .5)
+		if tile < 0
+		else Vector2(tile % tiles + .5, floori(float(tile) / tiles) + .5) / tiles
+	)
 	for j in 48:
 		var d = Vector2.from_angle(j * TAU / 48)
 		pt.append(p + r * d)
-		uv.append(offset + d.rotated(angle) * (.492 if tile < 0 else .122))
+		uv.append(offset + d.rotated(angle) * (.492 if tile < 0 else .488 / tiles))
 	draw_polygon(pt, PackedColorArray([Color(tint, fade)]), uv, tex)
 
 
@@ -786,29 +846,33 @@ func arts():
 		Vector2(width - 266., height - 201.),
 		Vector2(width - 188., height - 213.)
 	]
+	for j in 5:
+		centers.append(Vector2(width - 422. + j * 80., height - 302.))
+	var primed = g.foes.any(func(s): return s.conductive > .0 and g.pos.distance_squared_to(s.pos) <= 225.)
 	var hover = -1
 	for i in centers.size():
 		var c = centers[i]
-		var r = [49., 34., 34., 39., 31., 27., 27., 27., 27.][i]
+		var r = [49., 34., 34., 39., 31.][i] if i < 5 else 27.
 		var hot = zone(ACTIONS[i], Rect2(c - Vector2.ONE * (r + 11.), Vector2.ONE * 2. * (r + 11.)), true)
 		var learned = g.unlocked(i)
 		var lock = g.cooldowns[i] > .012
 		var need = i == 3 and g.power < 100.
-		var ready = i == 3 and not lock and not need
-		var color0 = GOLD if i == 0 or i == 3 else Color("#b7e7dc")
+		var detonate = learned and not lock and i in [10, 11] and primed
+		var ready = (i == 3 and not lock and not need) or detonate or g.pending == i
+		var color0 = CHARGE if i >= 9 else GOLD if i == 0 or i == 3 else Color("#b7e7dc")
 		if g.arts.paths[i]:
 			color0 = JADE if g.arts.paths[i] == 1 else ROSE
 		if not learned:
 			color0 = Color("#849c9d")
 		draw_circle(c, r + 6., Color(VOID, .905))
 		draw_arc(c, r + 6, 0, TAU, 64, Color(color0, .637), 1.22, true)
-		medallion(c, r, ARTS, TRIAL.ICONS[i])
+		skill_icon(c, r, i)
 		draw_arc(c, r + 1, .0, TAU, 64, color0, 1.52, true)
 		if ready or hot:
 			draw_arc(c, r + 4, .0, TAU, 72, Color(WHITE, .781 + .216 * sin(time * 4.23)), 2.11, true)
 		if not learned:
 			draw_circle(c, r, Color(VOID, .823))
-			words(TRIAL.REALMS[i - 4], c.x, c.y - 1, 15, DIM, BRUSH)
+			words(TRIAL.REALMS[TRIAL.Cultivation.GATES[i]], c.x, c.y - 1, 15, DIM, BRUSH)
 		elif lock:
 			var remain = minf(1., g.cooldowns[i] / maxf(.001, g.delay(i)))
 			var points = PackedVector2Array([c])
@@ -825,17 +889,30 @@ func arts():
 		if hot:
 			hover = i
 		if ready:
-			diamond(c.x, c.y - r - 6., 5. + 1.46 * sin(time * 5.), GOLD)
+			diamond(c.x, c.y - r - 6., 5. + 1.46 * sin(time * 5.), CHARGE if detonate else GOLD)
+		if detonate:
+			draw_arc(c, r + 7., time * 3., time * 3. + 2.8, 32, CHARGE, 2.18, true)
 	if hover >= 0:
 		var x = width - 439.
-		var top = height - 375.
+		var top = height - 460.
 		slot(Rect2(x, top, 404, 97), Color(VOID, .948), Color(GOLD, .593), 7)
 		words(g.skill_name(hover), x + 22, top + 28, 22, GOLD, BRUSH, -1)
 		var tip = "冷却 %.1f 秒" % g.delay(hover) if hover > 0 else "连续点击或按住"
 		if not g.unlocked(hover):
-			tip = TRIAL.REALMS[hover - 4] + "习得    K 查看"
+			tip = TRIAL.REALMS[TRIAL.Cultivation.GATES[hover]] + "习得    K 查看"
+		elif hover >= 9:
+			tip += "    N 修行"
 		words(tip, x + 381, top + 28, 16, JADE, TEXT, 1)
 		words(g.Cultivation.DESCRIPTIONS[g.arts.paths[hover]][hover], x + 22, top + 66, 18, WHITE, TEXT, -1)
+	elif g.clock < 9.4 and app.profile.options.hints and not g.auto_hunt and not g.engaged:
+		var fade = 1. - smoothstep(7.4, 9.4, g.clock)
+		slot(
+			Rect2(width - 425., height - 393., 323., 35.),
+			Color(VOID, .67 * fade),
+			Color(CHARGE, .41 * fade),
+			9.
+		)
+		words("雷诀    4 引雷挂印    5 雷链引爆    N 换招", width - 264., height - 376., 16, Color(CHARGE, fade), HEAVY)
 
 
 func icons():
@@ -983,6 +1060,10 @@ func world_labels():
 	var camera = app.camera
 	var aim = Vector2(cx, cy)
 	var occupied = []
+	if g.zone != 4:
+		occupied.append(Rect2(width - 467., height - 349., 453., 334.))
+		if streak >= 2 and app.profile.options.numbers:
+			occupied.append(Rect2(width - 237., 259., 208., 85.))
 	trophies(camera, occupied)
 	var labels = occupied.size()
 	var order = g.foes.duplicate()
@@ -1037,6 +1118,9 @@ func world_labels():
 			Color("#fa7452"),
 			false
 		)
+		if s.conductive > .0:
+			stroke(p.x - w * .5, p.y + 3., p.x - w * .5 + w * s.conductive / 6., p.y + 3., CHARGE, 2.7)
+			diamond(p.x + w * .5 + 6, p.y - 15., 4.7, CHARGE)
 		if focused:
 			diamond(p.x - w / 2. - 7, p.y - 2, 3.913, GOLD)
 			diamond(p.x + w / 2. + 7, p.y - 2, 3.913, GOLD)
@@ -1097,6 +1181,25 @@ func receipts():
 		words(line.detail, x + 52, y + 11, 15, Color(WHITE, alpha), TEXT, -1)
 
 
+func combo():
+	if streak < 2 or not app.profile.options.numbers:
+		return
+	var elapsed = g.clock - last_contact
+	var a = 1. - smoothstep(1.44, LINK_TIME, elapsed)
+	var c = Color(CHARGE if thunder_combo else GOLD, a)
+	var x = width - 101.
+	var y = 301.
+	var beat = 1. - smoothstep(.0, .197, elapsed)
+	var left = x - 122.
+	gradient(Rect2(left - 39., y - 32., 208., 75.), Color(VOID, .0), Color(VOID, .677 * a))
+	words(str(streak), x + 2., y - 2., roundi(44. + 11. * beat), c, BRUSH, 1)
+	words("连击", x + 33., y + 5., 19, Color(WHITE, a), BRUSH)
+	stroke(left + 19., y + 29., x + 53., y + 29., Color(VOID, .81 * a), 2.7)
+	var pos = x + 53. - 156. * (1. - elapsed / LINK_TIME)
+	stroke(pos, y + 29., x + 53., y + 29., c, 1.92)
+	diamond(pos, y + 29., 3.69, c)
+
+
 func combat():
 	var opt = app.profile.options
 	gradient(Rect2(0, 0, width, 174), Color("#051a2374"), Color("#05162000"), true)
@@ -1119,6 +1222,7 @@ func combat():
 	target_bar()
 	icons()
 	mission()
+	combo()
 	receipts()
 	var notes = PackedStringArray()
 	if g.arts.pills[0]:
@@ -1202,6 +1306,7 @@ func pause():
 		["点选妖灵", "追击目标，Tab 切换锁定"],
 		["Q / E / R", "飞剑 / 环斩 / 满剑意绝技"],
 		["Z X V G", "随突破依次解锁四式"],
+		["4 至 8", "雷诀，先按 4 挂印再按 5 引爆"],
 		["空格", "踏风闪避，躲开红色预警"],
 		["U / K", "自动修行 / 境界突破"],
 		["B / I", "随身装备 / 套装图鉴"],
@@ -1210,7 +1315,7 @@ func pause():
 		["M / F / P", "地图 / 御剑起落 / 巡游"]
 	]
 	for i in book.size():
-		var row = y + 36. + i * 29.17
+		var row = y + 36. + i * 26.7
 		words(book[i][0], x, row, 17, GOLD, HEAVY, -1)
 		words(book[i][1], x + 117, row, 17, WHITE, TEXT, -1)
 	var fullscreen = app.get_window().mode == Window.MODE_FULLSCREEN
@@ -1220,6 +1325,7 @@ func pause():
 		["music", "背景音乐", p.music],
 		["sound", "环境与战斗音效", p.sound],
 		["shake", "战斗运镜", p.shake],
+		["hitstop", "命中停顿", ["关", "轻快", "厚重"][p.hitstop]],
 		["numbers", "伤害数字", p.numbers],
 		["hints", "入场操作提示", p.hints],
 		["night", "光照    L", "月夜" if p.night else "清晨"],
@@ -1229,12 +1335,12 @@ func pause():
 	words("偏  好", col, y - 10, 22, WHITE, BRUSH, -1)
 	for i in entries.size():
 		var entry = entries[i]
-		var center = y + 36. + i * 40.4
+		var center = y + 32. + i * 36.
 		var state = entry[2]
 		var label = state if state is String else ("开" if state else "关")
 		words(entry[1], col, center, 17, WHITE, TEXT, -1)
-		button(entry[0], label, Rect2(cx + 268, center - 17, 130, 34), false, "", 18)
-		if (i >= 2 and i < 7) or i == 8:
+		button(entry[0], label, Rect2(cx + 268, center - 16, 130, 32), false, "", 18)
+		if state is bool:
 			diamond(cx + 285, center, 4., JADE if state else Color(DIM, .355))
 	var x0 = cx - 400.
 	stroke(x0, cy + 181, cx + 400, cy + 181, Color(GOLD, .373))

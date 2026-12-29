@@ -238,7 +238,7 @@ func receive(id: String) -> bool:
 	elif page == "realm" and id == "replay":
 		if look > 0 and look == g.robe() and shine <= 0.:
 			celebrate()
-			flash(g.REALMS[look] + "    ·    " + g.ROBES[look] + "    ·    " + g.SKILLS[4 + look])
+			flash(g.REALMS[look] + "    ·    " + g.ROBES[look] + "    ·    " + g.learned(look))
 	elif page == "realm" and id == "dress":
 		if look != g.robe() and g.wear_robe(look):
 			app.profile.write(g)
@@ -257,7 +257,7 @@ func receive(id: String) -> bool:
 					"突破"
 					+ g.REALMS[look]
 					+ "    ·    习得"
-					+ g.SKILLS[4 + look]
+					+ g.learned(look)
 					+ "    ·    灵玉 +"
 					+ str(g.REWARDS[look - 1])
 				)
@@ -700,17 +700,19 @@ func realm():
 	h.gradient(Rect2(left + 2, y - 54, WIDTH * .68, 108), Color(h.GOLD, .058), Color(h.VOID, .0))
 	h.words(g.ROBES[look], left + 21, y - 23, 26, h.GOLD, h.BRUSH, -1)
 	h.words(NAMES[look], left + 21, y + 20, 16, h.DIM, h.TEXT, -1)
-	var skill = 4 + look if look else 3
+	var skill = 4 + look if look else 9
 	h.medallion(Vector2(left + 281, y), 30., h.ARTS, g.ICONS[skill])
 	h.draw_arc(Vector2(left + 281, y), 31., 0., TAU, 48, h.GOLD, 1.32, true)
-	h.words(g.SKILLS[skill], left + 332, y - 24, 22, h.WHITE, h.BRUSH, -1)
-	h.keycap(h.KEY_NAMES[skill], right - 37, y - 23)
-	h.words(g.SKILL_TEXT[skill], left + 332, y + 19, 15, h.DIM, h.TEXT, -1)
+	h.words(g.learned(look) if look else "引雷诀、奔雷链", left + 332, y - 24, 21, h.WHITE, h.BRUSH, -1)
+	var keys = ["4 / 5", "Z / 6", "X / 7", "V", "G / 8"]
+	h.keycap(keys[look], right - 42, y - 23)
+	var detail = ["引雷挂印，雷链追敌并引爆", "莲华护体，化电突进斩击沿途敌人", "丹凤燎原，雷狱三震聚敌", "凝结寒月，冻结目标周围的妖灵", "剑阵合围，天罚三击引爆雷印"]
+	h.words(detail[look], left + 332, y + 19, 15, h.DIM, h.TEXT, -1)
 	if g.realm == 4:
 		h.studs(mid, top + 522, WIDTH * .5, 84.)
 		h.words("化 神 圆 满", mid, top + 522, 25, h.GOLD, h.BRUSH)
 		var progress = "等级已满" if g.level == 99 else "仍可提升至 99 级"
-		h.words("九式已开    ·    三卷二十七招    ·    " + progress, mid, top + 575, 18, h.WHITE)
+		h.words("十四式已开    ·    三卷四十二招    ·    " + progress, mid, top + 575, 18, h.WHITE)
 		h.words(
 			"秘境通关   %d 次     ·     人间印   %d / 14" % [g.dungeon_wins, g.journal.total(false)],
 			mid,

@@ -9,6 +9,7 @@ const DEFAULTS = {
 	"music": true,
 	"sound": true,
 	"shake": true,
+	"hitstop": 2,
 	"quality": 1,
 	"hints": true,
 	"numbers": true,
@@ -53,10 +54,14 @@ func read(game):
 				if k == "distance":
 					if (flag is float or flag is int) and is_finite(flag) and flag > 0.:
 						options[k] = clampf(float(flag), Lens.NEAR_DISTANCE, Lens.FAR_DISTANCE)
-				elif k == "quality" and (flag is float or flag is int):
-					options[k] = clampi(int(flag), 0, 2)
-				elif k != "quality" and flag is bool:
+				elif k in ["quality", "hitstop"]:
+					if (flag is float or flag is int) and is_finite(flag):
+						options[k] = clampi(int(flag), 0, 2)
+				elif flag is bool:
 					options[k] = flag
+			# Carry over reduced motion from versions with a single toggle.
+			if not options.shake and not save_data.options.has("hitstop"):
+				options.hitstop = 0
 		return
 
 

@@ -115,7 +115,9 @@ func contact(e: Dictionary):
 	if e.slot != 10 or e.get("beat", 0) == 0:
 		play("body", .557 if heavy else (.397 if e.critical else .307), pitch * (.817 if heavy else 1.087))
 	var path = e.get("path", 0)
-	if e.slot == 7 or (e.slot == 2 and path != 2):
+	if e.slot >= 9:
+		play("snap", force * (1.07 if e.get("discharge", false) else .614), pitch)
+	elif e.slot == 7 or (e.slot == 2 and path != 2):
 		play("shatter", force, pitch)
 	elif e.slot == 6 or (e.slot == 2 and path == 2):
 		play("cinder", force * .872, pitch)
@@ -134,6 +136,12 @@ func contact(e: Dictionary):
 func handle(e: Dictionary):
 	match e.kind:
 		"cast":
+			if e.slot >= 9:
+				play("gather", .32, [1.543, 1.393, 1.46, 1.089, .762][e.slot - 9])
+				if e.slot == 11:
+					play("gust", .392, 1.33)
+				if e.slot == 13:
+					play("focus", .389, .862)
 			match e.slot:
 				0:
 					play("edge" + str(e.chain - 1), .278)
@@ -156,6 +164,24 @@ func handle(e: Dictionary):
 				8:
 					play("focus", .524, .791)
 		"effect":
+			match e.slot:
+				9:
+					play("clap", .47, 1.04)
+					play("roll", .238, 1.19)
+				10:
+					play("arc", .314, 1.164 - .09 * e.tick)
+				11:
+					play("arc", .466, .938)
+					play("edge2", .241, 1.131)
+				12:
+					play("clap", .322, .942 + e.tick * .17)
+					if e.tick == 0:
+						play("roll", .22, .879)
+				13:
+					play("clap", .583 if e.tick == 2 else .369, 1.16 - .192 * e.tick)
+					if e.tick == 2:
+						play("roll", .458, .81)
+						play("verdict", .308, .915)
 			if e.slot in [3, 8] and e.tick == 2:
 				play("quake", .323, .953)
 

@@ -53,7 +53,7 @@ func wipe():
 
 
 func step(dt: float, action: int, elapsed: float, tone: Color, simple: bool):
-	if action != 4:
+	if action not in [4, 11]:
 		phase = 0
 	elif phase < (1 if simple else 2) and elapsed > [.039, .132][phase]:
 		var clone = echoes[phase]

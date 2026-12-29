@@ -37,6 +37,27 @@ func run():
 			click("study")
 			check(g.arts.training[i] == 1, "training")
 		check(g.arts.insight == 138, "debit insight exactly once")
+		click("cult3")
+		await refresh()
+		for i in range(9, 14):
+			click("art" + str(i))
+			await refresh()
+			check(book.training.art == i, "select two-digit skill")
+			for path in [1, 2, 0]:
+				click("path" + str(path))
+				check(g.arts.paths[i] == path, "storm branch " + str(i))
+			click("study")
+			check(g.arts.training[i] == 1, "train thunder")
+		check(g.arts.insight == 123, "debit lightning training")
+		for style in [1, 2, 0]:
+			click("style")
+			check(g.arts.style == style, "switch auto tactics")
+		click("cult0")
+		await refresh()
+		check(book.training.art < 9, "sword and thunder selections independent")
+		click("cult3")
+		await refresh()
+		check(book.training.art == 13, "return to last skill")
 		click("cult1")
 		await refresh()
 		for j in range(1, 4):

@@ -28,6 +28,8 @@ var age = 0.
 var quality = 1
 var reveal = .0
 var vista = .0
+# Distance and lateral offset used only for long-range strikes.
+var extra_range = .0
 var full_length = false
 var sword_raised = false
 
@@ -51,6 +53,7 @@ func _ready():
 
 
 func reset_motion():
+	extra_range = .0
 	cinema.reset()
 	kick = .0
 	shake = .0
@@ -127,7 +130,21 @@ func orbit(d: Vector2, photo: bool):
 
 func gallery(clip: String, whole: bool):
 	full_length = whole
-	sword_raised = clip in ["Raise", "Cleave", "Return", "Ward", "Vermilion", "Frost", "Starfall"]
+	sword_raised = (
+		clip
+		in [
+			"Raise",
+			"Cleave",
+			"Return",
+			"Ward",
+			"Vermilion",
+			"Frost",
+			"Starfall",
+			"Thunderbolt",
+			"Storm",
+			"Judgment"
+		]
+	)
 	if whole:
 		desired = 9.521 if sword_raised else 5.702
 
@@ -155,17 +172,19 @@ func relative(motion: Vector2):
 
 
 func cue(e: Dictionary, auto: bool):
-	if not enabled:
-		return
 	match e.kind:
 		"cast":
+			if not enabled:
+				if e.slot == 4:
+					cinema.clear_impact()
+				return
 			cinema.begin(e, auto)
 			if e.slot in [3, 8]:
 				impact(.043)
 		"hit":
-			cinema.contact(e, auto)
+			cinema.contact(e, auto, enabled)
 		"kill":
-			if e.species == 2:
+			if enabled and e.species == 2:
 				cinema.accent(.354, .79)
 				impact(.173)
 		"impact":
@@ -181,6 +200,33 @@ func impact(amount: float):
 	if enabled:
 		shake = maxf(shake, amount)
 		kick = maxf(kick, amount * .879)
+
+
+func frame_strike(dt: float, g, angle: float, aspect: float, danger: bool) -> Vector3:
+	# Fit a distant target and the swordswoman in one shot. Preserve the
+	# orientation used for movement. Dragging, close-ups and the map view
+	# always take priority. Only widen as much as the separation calls for.
+	var shift = Vector3.ZERO
+	var extra = .0
+	if g.mode in [9, 10, 12, 13] and cinema.manual <= .0:
+		var right = Vector3(cos(angle), .0, -sin(angle))
+		var back = Vector3(sin(angle), .0, cos(angle))
+		var at = g.aim - g.pos
+		var line = Vector3(at.x, .0, at.y)
+		var lateral = right.dot(line)
+		var rear = back.dot(line)
+		var half_width = (radius - rear * .856) * .337 * minf(aspect, 1.95)
+		var width_gap = absf(lateral) - half_width * .69
+		var depth_gap = rear - radius * .34
+		var fit = smoothstep(-.31, 1.86, maxf(width_gap, depth_gap))
+		fit *= smoothstep(3.41, 6., radius) * (1. - smoothstep(13., 27., radius))
+		if g.auto_hunt:
+			fit *= .698
+		var lead = fit * (.304 if danger else .484)
+		shift = right * (lateral * lead) + back * (maxf(.0, rear) * lead)
+		extra = fit * clampf(maxf(.62 * width_gap, .831 * depth_gap), .0, 5.24)
+	extra_range = lerpf(extra_range, extra, 1. - exp(-dt * (12. if extra > extra_range else 4.1)))
+	return shift
 
 
 func aim(dt: float, mode: String, model: Node3D, g):
@@ -225,7 +271,11 @@ func aim(dt: float, mode: String, model: Node3D, g):
 	elif combat:
 		up = lerpf(1.601, 1.271, blend) + minf(radius * .044, .43)
 		field = lerpf(29.73, 38.9, blend)
-		var amount = [0., .32, .66, 1., .0, .28, .56, .58, 1.][g.mode] if g.mode >= 0 else .0
+		var amount = (
+			[0., .32, .66, 1., .0, .28, .56, .58, 1., .54, .37, .68, .91, 1.28][g.mode]
+			if g.mode >= 0
+			else .0
+		)
 		reveal = lerpf(reveal, amount if enabled else .0, 1. - exp(-dt * (8.81 if amount > 0. else 4.96)))
 		field = lerpf(field + reveal * 6.19, 44.8, overlook)
 		up += reveal * .262
@@ -257,6 +307,8 @@ func aim(dt: float, mode: String, model: Node3D, g):
 		tilt += cinema.raise * (1. - overlook)
 		travel += cinema.pull * (1. - overlook)
 		goal += cinema.lead * (1. - overlook)
+		goal += frame_strike(dt, g, turn, aspect, danger)
+		travel += extra_range
 	var look = Vector3(sin(turn) * cos(tilt), sin(tilt), cos(turn) * cos(tilt))
 	var right = Vector3(cos(turn), 0., -sin(turn))
 	goal += Vector3.UP * up + right * (side * radius * aspect * 2. * tan(deg_to_rad(field) * .5))

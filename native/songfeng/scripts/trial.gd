@@ -12,10 +12,11 @@ const ELITE = 3
 const RARE = 4
 const Spoils = preload("res://scripts/spoils.gd")
 const NAMES = ["赤尾狐", "青灯灵", "霜华 · 五尾灵君"]
+const Thunder = preload("res://scripts/thunder.gd")
 const SKILLS = Cultivation.NAMES[0]
-const ICONS = [0, 1, 4, 5, 6, 8, 3, 10, 15]
+const ICONS = [0, 1, 4, 5, 6, 8, 3, 10, 15, 2, 0, 1, 2, 3]
 const SKILL_TEXT = Cultivation.DESCRIPTIONS[0]
-const DELAY = [.0, 2.95, 6.35, 12.6, 1.62, 16., 8.4, 11.3, 19.8]
+const DELAY = [.0, 2.95, 6.35, 12.6, 1.62, 16., 8.4, 11.3, 19.8, 3.81, 5.44, 7.62, 13.18, 21.6]
 const INVOCATIONS = Atlas.INVOCATIONS
 const BEGIN = Vector2(0., 4.68)
 const HOMES = [
@@ -27,9 +28,24 @@ const HOMES = [
 	Vector2(-4.49, -6.51)
 ]
 const COMBO = ["Cut", "Return", "Cleave"]
-const ACTS = ["Cut", "Thrust", "Sweep", "Raise", "Dodge", "Ward", "Vermilion", "Frost", "Starfall"]
-const DURATIONS = [.38, .491, .606, .966, .274, .568, .714, .63, 1.056]
-const MIDPOINT = [.424, .365, .377, .525, .0, .347, .448, .466, .41]
+const ACTS = [
+	"Cut",
+	"Thrust",
+	"Sweep",
+	"Raise",
+	"Dodge",
+	"Ward",
+	"Vermilion",
+	"Frost",
+	"Starfall",
+	"Thunderbolt",
+	"Relay",
+	"Flash",
+	"Storm",
+	"Judgment"
+]
+const DURATIONS = [.38, .491, .606, .966, .274, .568, .714, .63, 1.056, .453, .692, .556, .648, 1.108]
+const MIDPOINT = [.424, .365, .377, .525, .0, .347, .448, .466, .41, .412, .311, .502, .487, .352]
 
 
 class Spirit:
@@ -53,6 +69,7 @@ class Spirit:
 	var variant = 0
 	var dazed = 0.
 	var frost = .0
+	var conductive = .0
 	var burn = .0
 	var embers = 0
 	var hurt = 0.
@@ -99,7 +116,8 @@ class Spirit:
 var random = RandomNumberGenerator.new()
 var foes: Array[Spirit] = []
 var returns: Array[Dictionary] = []
-var cooldowns = [0., 0., 0., 0., 0., 0., 0., 0., 0.]
+var cooldowns = []
+var thunder = Thunder.new()
 var shield = 0
 var protected_for = .0
 var pos = BEGIN
@@ -128,6 +146,7 @@ var power = 66.
 var auto_hunt = false
 var selected: Spirit
 var pursuing = false
+var closing_in = false
 var boss: Spirit
 var next_gate = 0.
 var boss_ready = false
@@ -166,6 +185,8 @@ var synced_wave = false
 
 
 func _init(seed_value = 0):
+	cooldowns.resize(SKILLS.size())
+	cooldowns.fill(.0)
 	if seed_value == 0:
 		random.randomize()
 	else:
@@ -205,6 +226,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
 	if not touring:
 		patrol.stop()
 	settle()
+	thunder.reset()
 	zone = site
 	realm_mask |= 1 << zone
 	time_left = time_limit()
@@ -231,6 +253,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
 	clock = 0.
 	hp = max_health()
 	power = 66.
+	closing_in = false
 	immune = .65
 	revive = 0.
 	pending = -1
@@ -324,6 +347,7 @@ func retry():
 func conclude(won: bool):
 	if result != 0:
 		return
+	thunder.reset()
 	result = 1 if won else -1
 	if not won:
 		patrol.finish(false)
@@ -487,19 +511,27 @@ func set_auto(value: bool):
 		pending = -1
 
 
+func learned(rank: int) -> String:
+	var list = PackedStringArray()
+	for i in SKILLS.size():
+		if Cultivation.GATES[i] == rank:
+			list.append(SKILLS[i])
+	return "、".join(list)
+
+
 func skill_name(slot: int) -> String:
 	return Cultivation.NAMES[arts.paths[slot]][slot]
 
 
 func switch_art(slot: int, path: int) -> bool:
-	if mode == slot or not arts.unlocked(slot, path, self):
+	if mode == slot or thunder.holding(slot) or not arts.unlocked(slot, path, self):
 		return false
 	arts.paths[slot] = path
 	return true
 
 
 func study(slot: int) -> bool:
-	if not unlocked(slot) or mode == slot:
+	if not unlocked(slot) or mode == slot or thunder.holding(slot):
 		return false
 	var cost = arts.study_cost(slot)
 	if not cost or arts.insight < cost:
@@ -517,7 +549,7 @@ func delay(slot: int) -> float:
 
 
 func unlocked(action: int) -> bool:
-	return action >= 0 and action < SKILLS.size() and action <= 4 + realm
+	return arts.unlocked(action, 0, self)
 
 
 func press(action: int, heading = Vector2.ZERO):
@@ -535,15 +567,23 @@ func press(action: int, heading = Vector2.ZERO):
 		dodge_vector = heading.normalized()
 	else:
 		dodge_vector = face
-	if action == 4 and cooldowns[4] <= 0:
-		cast(4)
+	# Begin an available manual spell immediately. A second key from the
+	# same input batch then queues behind it, just as on a faster display.
+	if (action == 4 or (mode < 0 and action >= Thunder.BOLT)) and cooldowns[action] <= .0:
+		cast(action)
 		return true
+	closing_in = false
 	pending = action
-	grace = .256
+	grace = (
+		maxf(.256, span - elapsed + .167)
+		if mode >= 0 and (mode >= Thunder.BOLT or action >= Thunder.BOLT)
+		else .256
+	)
 	return true
 
 
 func cast(slot: int):
+	closing_in = false
 	engaged = true
 	mode = slot
 	elapsed = 0.
@@ -554,7 +594,11 @@ func cast(slot: int):
 	cooldowns[slot] = delay(slot)
 	span = DURATIONS[slot]
 	clip = ACTS[slot]
-	var target = selected if selected and selected.hp > 0 else nearest()
+	var target = selected if selected and selected.hp > 0 else null
+	if not target and slot in [Thunder.CHAIN, Thunder.DASH]:
+		target = thunder.marked_target(self, slot)
+	if not target:
+		target = nearest()
 	if slot != 4:
 		if slot == 0 and target and pos.distance_to(target.pos) > 3.2 + target.body() and not pursuing:
 			target = nearest()
@@ -563,7 +607,7 @@ func cast(slot: int):
 			if direction.length_squared() > .01:
 				face = direction.normalized()
 		aim = target.pos if target else pos + face * 2.5
-		aim = pos + (aim - pos).limit_length(9.37)
+		aim = pos + (aim - pos).limit_length(Thunder.REACH if slot >= Thunder.BOLT else 9.37)
 	if slot == 0:
 		chain = (chain % 3) + 1 if chain_time > 0 else 1
 		chain_time = .986
@@ -576,6 +620,8 @@ func cast(slot: int):
 		immune = .889
 	elif slot == 8:
 		immune = .813
+	elif slot >= Thunder.BOLT:
+		thunder.begin(self, slot, target)
 	elif slot == 4:
 		immune = .531 if arts.paths[slot] == 1 else .368
 		glide = face if dodge_vector.is_zero_approx() else dodge_vector
@@ -628,7 +674,7 @@ func companion(dt: float):
 	events.append({"kind": "partner", "at": target, "pet": arts.pet, "restored": hp - was})
 
 
-func hit(spirit: Spirit, mult: float, source: int, beat = 0):
+func hit(spirit: Spirit, mult: float, source: int, beat = 0, discharge = false, incoming = Vector2.ZERO):
 	if spirit.hp <= 0:
 		return
 	spirit.active = true
@@ -652,12 +698,13 @@ func hit(spirit: Spirit, mult: float, source: int, beat = 0):
 	var amount = roundi(attack() * mult * random.randf_range(.922, 1.09) * (1.73 if crit else 1.))
 	spirit.hurt = .161
 	spirit.hp = maxi(0, spirit.hp - amount)
-	if source not in [3, 8]:
+	if source not in [3, 8, Thunder.SKY]:
 		power = minf(100., power + 5.)
 	if spirit.species != QUEEN and spirit.warning == 0.:
-		spirit.dazed = maxf(spirit.dazed, .093)
-		var n = (spirit.pos - pos).normalized()
-		spirit.pos = border(spirit.pos + n * (.315 if source == 2 else .141))
+		spirit.dazed = maxf(spirit.dazed, (.244 if chain == 3 else .126) if source == 0 else .093)
+		var n = incoming if not incoming.is_zero_approx() else (spirit.pos - pos).normalized()
+		var push = .315 if source == 2 else (.436 if source == 0 and chain == 3 else .141)
+		spirit.pos = border(spirit.pos + n * push)
 	events.append(
 		{
 			"kind": "hit",
@@ -672,7 +719,13 @@ func hit(spirit: Spirit, mult: float, source: int, beat = 0):
 			"beat": beat,
 			"boss": spirit.species == QUEEN,
 			"rig": spirit.rig(),
-			"direction": (spirit.pos - pos).normalized() if spirit.pos != pos else face
+			"discharge": discharge,
+			"direction":
+			(
+				incoming
+				if not incoming.is_zero_approx()
+				else (spirit.pos - pos).normalized() if spirit.pos != pos else face
+			)
 		}
 	)
 	if spirit.hp <= 0:
@@ -680,6 +733,9 @@ func hit(spirit: Spirit, mult: float, source: int, beat = 0):
 
 
 func resolve(slot: int, tick: int):
+	if slot >= Thunder.BOLT:
+		thunder.strike(self, slot, tick)
+		return
 	var path = arts.paths[slot]
 	var origin = aim if slot in [3, 7, 8] else pos
 	if slot == 5:
@@ -772,8 +828,13 @@ func resolve(slot: int, tick: int):
 						s, multiplier * [1., .901, 1.677 if s.species == QUEEN else 1.253][path], slot, tick
 					)
 					n_hits += 1
+	confirm(slot, n_hits)
+
+
+func confirm(slot: int, n_hits: int, first = true):
+	var path = arts.paths[slot]
 	if n_hits > 0:
-		if slot != 3:
+		if slot != 3 and first:
 			power = minf(100., power + 6.)
 		var restore_hp = 2
 		if slot == 0:
@@ -892,6 +953,7 @@ func hurt(amount: int):
 		hp += amount0
 		events.append({"kind": "remedy", "restored": amount0, "at": pos})
 	if hp == 0:
+		thunder.reset()
 		revive = 1.776
 		downs += 1
 		if dungeon():
@@ -1032,6 +1094,7 @@ func enemy_ai(s: Spirit, dt: float):
 	s.moving = false
 	s.hurt = maxf(0., s.hurt - dt)
 	s.dazed = maxf(0., s.dazed - dt)
+	s.conductive = maxf(.0, s.conductive - dt)
 	if s.embers > 0 and revive <= .0:
 		s.burn -= dt
 		if s.burn <= 0.:
@@ -1207,6 +1270,9 @@ func decide_automatic() -> int:
 	var d = pos.distance_to(selected.pos) - selected.body()
 	if realm >= 1 and cooldowns[5] <= .0 and (hp < max_health() * .753 or d < 2.763 and boss):
 		return 5
+	var lightning = thunder.recommend(self, d)
+	if lightning >= 0 and arts.style == 0:
+		return lightning
 	if realm >= 4 and cooldowns[8] <= .0 and d < 8.7 and (boss or foes.size() >= 3):
 		return 8
 	if d < 8.8 and cooldowns[3] <= 0. and power >= 100.:
@@ -1215,6 +1281,8 @@ func decide_automatic() -> int:
 		return 7
 	if realm >= 2 and cooldowns[6] <= .0 and d < 8.61:
 		return 6
+	if lightning >= 0:
+		return lightning
 	if d < 3.253 and cooldowns[2] <= 0.:
 		return 2
 	if d < 8.832 and cooldowns[1] <= 0.:
@@ -1224,12 +1292,45 @@ func decide_automatic() -> int:
 	return -1
 
 
+func approach(dt: float, move: Vector2, holding: bool) -> bool:
+	# Only commit to a short run. WASD, dodge and any new skill take
+	# precedence, and distant enemies never pull a tap across the map.
+	if mode >= 0 or auto_hunt or pursuing or pending > 0 or zone == 4:
+		closing_in = false
+		return false
+	if move.length_squared() > .021:
+		if closing_in:
+			pending = -1
+		closing_in = false
+		return false
+	if pending != 0 and not holding:
+		closing_in = false
+		return false
+	var target = nearest()
+	if not target:
+		return false
+	var d = pos.distance_to(target.pos) - target.body()
+	if d <= 3.383 or d > 7.98:
+		return false
+	if not closing_in:
+		grace = maxf(grace, .832)
+	closing_in = true
+	engaged = true
+	face = steer(pos, target.pos)
+	pos += face * 6.448 * dt
+	running = true
+	clip = "Run"
+	return true
+
+
 func act(dt: float, move: Vector2, holding: bool):
 	if move.length_squared() > .021:
 		if auto_hunt:
 			set_auto(false)
 		pursuing = false
 		engaged = true
+	if approach(dt, move, holding):
+		return
 	var decision = decide_automatic() if auto_hunt else -1
 	if decision == 4 and mode != 4 and immune <= 0.:
 		cast(4)
@@ -1242,7 +1343,7 @@ func act(dt: float, move: Vector2, holding: bool):
 			cast(decision)
 		elif chase and pos.distance_to(selected.pos) < 1.91 + selected.body():
 			cast(0)
-		elif holding and not chase and zone != 4:
+		elif holding and not chase and zone != 4 and move.length_squared() <= .021:
 			cast(0)
 		elif chase:
 			move = steer(pos, selected.pos)
@@ -1264,17 +1365,21 @@ func act(dt: float, move: Vector2, holding: bool):
 			resolve(4, 0)
 		pos += glide * dt * (16.1 - 8.32 * f)
 	else:
-		if mode == 0 and f < .47 and aim.distance_to(pos) > 1.556:
-			pos += face * (2.44 if chain == 3 else 1.905) * dt
+		if mode >= Thunder.BOLT:
+			thunder.move(self, f)
+		if mode == 0 and f < .452:
+			var room = maxf(.0, aim.distance_to(pos) - 1.556)
+			var step = lerpf(2.48 if chain == 3 else 1.905, 8.54, smoothstep(.31, 1.56, room))
+			pos += face * minf(step * dt, room)
 		if mode == 1 and f < .47 and aim.distance_to(pos) > 2.421:
 			pos += face * 4.45 * dt
 		if not struck and f >= MIDPOINT[mode]:
 			struck = true
 			resolve(mode, 0)
-		if mode in [2, 3, 6, 8] and f > .722 and not second:
+		if ((mode in [2, 3, 6, 8] and f > .722) or (mode == Thunder.SKY and f >= .572)) and not second:
 			second = true
 			resolve(mode, 1)
-		if mode in [3, 8] and f > .904 and not third:
+		if ((mode in [3, 8] and f > .904) or (mode == Thunder.SKY and f >= .796)) and not third:
 			third = true
 			resolve(mode, 2)
 	if f >= 1.:
@@ -1343,6 +1448,7 @@ func tick(dt: float, move: Vector2, holding: bool):
 				heal_time = .5
 				hp = mini(max_health(), hp + ceili(max_health() * .019))
 		act(dt, move, holding)
+		thunder.tick(self)
 		companion(dt)
 		pos = border(pos + force * dt)
 		if zone in Atlas.FIELDS or zone == 4:
@@ -1373,6 +1479,7 @@ func tick(dt: float, move: Vector2, holding: bool):
 			return
 		next_gate = maxf(0., next_gate - dt)
 		if next_gate == 0.:
+			thunder.reset()
 			for s in foes:
 				events.append({"kind": "retire", "id": s.id, "at": s.pos})
 			foes.clear()

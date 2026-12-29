@@ -31,6 +31,36 @@ func save_zoom():
 			DirAccess.remove_absolute(path)
 
 
+func sides():
+	var g = app.game
+	var cam = app.camera
+	for i in [9, 10, 12, 13]:
+		for v in [Vector2(-8., 1.), Vector2(8., -1.), Vector2(3., 6.)]:
+			app.start(false)
+			g.selected = g.foes[0]
+			g.selected.pos = g.pos + v
+			g.selected.hp = 999999
+			g.selected.dazed = 2.
+			g.cast(i)
+			for j in ceili(g.span * g.MIDPOINT[i] * 60.):
+				app.simulate(1. / 60.)
+			var p = app.Atlas.world(g.zone, g.selected.pos, g.selected.chest_height())
+			check(cam.is_position_in_frustum(p), "side target visible " + str(v) + " " + str(i))
+			check(
+				cam.is_position_in_frustum(app.hero.position), "hero feet visible " + str(v) + " " + str(i)
+			)
+			check(
+				is_equal_approx(cam.yaw, .0) and is_equal_approx(cam.desired, 7.697),
+				"all offsets temporary"
+			)
+	app.start(false)
+	cam.orbit(Vector2(4., 9.), false)
+	var distance = cam.radius
+	g.cast(9)
+	app.simulate(.273)
+	check(is_equal_approx(distance, cam.radius) and cam.cinema.manual > 0., "preserve orbit")
+
+
 func run():
 	app = load("res://scene/Songfeng.tscn").instantiate()
 	app.rehearsal = true
@@ -41,6 +71,7 @@ func run():
 	g.realm = 4
 	g.level = 86
 	g.journal.wins.fill(4)
+	sides()
 	app.start(false, 1)
 	check(cam.vista > 1., "opening vista on first visit")
 	for i in 32:

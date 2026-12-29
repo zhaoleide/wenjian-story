@@ -61,7 +61,7 @@ func paths():
 	check(not g.choose_partner(2) and not g.choose_focus(1) and not g.brew(0), "no free rewards")
 	g = veteran()
 	var titles = {}
-	for i in 9:
+	for i in g.SKILLS.size():
 		var moves = []
 		for j in 3:
 			check(g.switch_art(i, j), "path available")
@@ -73,8 +73,8 @@ func paths():
 		)
 		var trained = strike(i, 2, 5)
 		check(trained[0] > moves[2][0] or trained[4] < moves[2][4], "training affects skill " + str(i))
-	check(titles.size() == 27, "27 technique names")
-	check(not g.switch_art(9, 0) and not g.switch_art(1, 3) and not g.study(-1), "invalid study choices")
+	check(titles.size() == 42, "42 technique names")
+	check(not g.switch_art(14, 0) and not g.switch_art(1, 3) and not g.study(-1), "invalid study choices")
 	dummy(g)
 	g.switch_art(1, 1)
 	g.press(1)

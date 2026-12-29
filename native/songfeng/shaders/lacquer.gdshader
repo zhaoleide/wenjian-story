@@ -12,6 +12,7 @@ uniform float camera_space=0.;
 uniform vec3 spirit_light=vec3(0.);
 uniform vec3 surge=vec3(0.);
 uniform vec3 contact_glow=vec3(0.);
+uniform float charge=0.;
 uniform bool creature=false;
 uniform bool practice=false;
 uniform float dissolve=0.;
@@ -192,6 +193,11 @@ void fragment(){
     if(practice){
         c=mix(c,vec3(.13,.35,.44),.287);
         amb+=vec3(.046,.547,.646)*(.048+.671*rim);
+    }
+    if(charge>.0){
+        float k0=pos.y+sin(pos.x*5.+pos.z*4.)*.094+.032*sin(pos.x*17.+pos.z*14.);
+        float band=1.-smoothstep(.005,.058,abs(fract(.82*k0+charge*.601)-.5));
+        amb+=vec3(.046,.649,1.408)*smoothstep(.0,.471,charge)*(.38*rim+.744*band);
     }
     amb+=surge*(rim+.093)+contact_glow*(.223+.846*rim);
     glow=mix(glow,vec3(1.73,1.79,1.36)*(.784+.216*sin(grain_pos.y*21.)),release);

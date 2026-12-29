@@ -131,6 +131,7 @@ func run():
 		app.simulate(.071)
 		check(lens.cinema.shot < 0, "interruptible")
 		app.profile.options.shake = false
+		app.profile.options.hitstop = 0
 		app.apply_display()
 		app.start(false)
 		g.cast(8)
@@ -142,6 +143,7 @@ func run():
 			"reduced motion"
 		)
 		app.profile.options.shake = true
+		app.profile.options.hitstop = 2
 		app.apply_display()
 		g.cast(8)
 		app.simulate(.127)

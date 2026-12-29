@@ -15,6 +15,8 @@ SUITES = {
     "hinterland": "HINTERLAND 0 failures",
     "journey": "JOURNEY 0 failures",
     "practice": "PRACTICE 0 failures",
+    "thunder": "THUNDER 0 failures",
+    "stormfx": "STORMFX 0 failures",
     "scholar": "SCHOLAR 0 failures",
     "menagerie": "MENAGERIE 0 failures",
     "raiments": "RAIMENTS 0 failures",

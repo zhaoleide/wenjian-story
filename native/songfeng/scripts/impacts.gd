@@ -1,6 +1,7 @@
 extends RefCounted
 ## Small on-target silhouettes are distinct from the large spell windups.
 ## They use the existing accent pool; never advance the simulation or its RNG.
+const Tempest = preload("res://scripts/tempest.gd")
 const Shard = preload("res://scripts/shards.gd")
 const Crack = preload("res://scripts/fracture.gd")
 var bursts = []
@@ -38,7 +39,7 @@ func family(e: Dictionary) -> int:
 			return Shard.FIRE if path == 2 else Shard.ICE
 		3, 8:
 			return Shard.SUN if path != 1 else Shard.JADE
-		4:
+		4, 9, 10, 11, 12, 13:
 			return Shard.THUNDER
 		5:
 			return Shard.PETAL if path != 2 else Shard.SUN
@@ -68,6 +69,8 @@ func colour(fx, e):
 			return fx.FIRE
 		7:
 			return fx.GLASS if path == 2 else fx.ORCHID
+		9, 10, 11, 12, 13:
+			return Tempest.tint(e)
 		8:
 			return fx.MINT if path == 1 else fx.GOLD
 	return fx.MINT
@@ -80,7 +83,7 @@ func contact(fx, e: Dictionary, center: Vector3):
 		fx.flecks(center, hue, .0, .57, .59, .685, .266, .0, true)
 		return
 	var combo = e.slot == 0 and e.get("chain", 1) == 3
-	var heavy = combo or (e.slot in [3, 8] and tick == 2)
+	var heavy = combo or (e.slot in [3, 8, 13] and tick == 2) or e.get("discharge", false)
 	var k = 1.376 if heavy else (1.172 if e.critical else .911)
 	var turn = .632 if e.id % 2 else -.671
 	fx.flare(center, Color(hue, .817), k * 1.586, k * .824, .193, turn)

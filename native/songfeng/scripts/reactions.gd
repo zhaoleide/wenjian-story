@@ -21,6 +21,8 @@ func strike(hit: Dictionary, role: int, family: String):
 	if motion.is_zero_approx():
 		motion = Vector3.FORWARD
 	var slot: int = hit.slot
+	if slot == 0 and hit.chain in [1, 2]:
+		motion = motion.rotated(Vector3.UP, .423 if hit.chain == 1 else -.423)
 	var finisher = (
 		(slot == 0 and hit.chain == 3) or slot in [3, 8] or (slot == 13 and hit.get("beat", 0) == 2)
 	)
