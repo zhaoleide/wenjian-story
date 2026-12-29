@@ -290,8 +290,10 @@ func handle(e: Dictionary):
 			comets(p + Vector3.UP * .322, Vector3.UP * .363, ROSE, 14 if e.heavy else 6, e.radius * .73)
 			if e.heavy:
 				arc(p + Vector3.UP * .306, Vector3.FORWARD, .094, e.radius, Color(ROSE, .691), .443, true)
+		"rupture":
+			arts.rupture(p, e.zone, e.radius)
 		"hit":
-			arts.contact(e, p + Vector3.UP * (e.size * .936))
+			arts.contact(e, p + Vector3.UP * e.height)
 		"cast":
 			arts.cast(e, p, Vector3(e.face.x, 0., e.face.y))
 		"effect":
@@ -361,7 +363,7 @@ func cycle(dt: float, g, cam: Camera3D):
 		reticle.set_instance_shader_parameter("ink", Color(FILIGREE, .883))
 	for id in warnings.keys():
 		var found = false
-		for s in g.foes:
+		for s in g.hazards if id < 0 else g.foes:
 			if s.id == id and s.warning > 0.:
 				warnings[id].set_instance_shader_parameter("fill", 1. - s.warning / s.duration)
 				warnings[id].set_instance_shader_parameter("spin", time * 1.17)

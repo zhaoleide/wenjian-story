@@ -23,6 +23,7 @@ const SKILL_TEXT = [
 	"剑阵合围三次，重创残血目标"
 ]
 const DELAY = [.0, 2.95, 6.35, 12.6, 1.62, 16., 8.4, 11.3, 19.8]
+const INVOCATIONS = ["霜华奔袭", "千枝破土", "赤羽焚波", "归墟断剑"]
 const BEGIN = Vector2(0., 4.68)
 const HOMES = [
 	Vector2(-2.16, -1.51),
@@ -67,7 +68,14 @@ class Spirit:
 	var feint = false
 
 	func size() -> float:
-		return 1.91 if species == 2 else (.842 if species == 0 else .914)
+		if species == 1:
+			return .914
+		if species == 2:
+			return [1.91, 1.73, 1.54, 1.61][district]
+		return .781 if district == 2 else .842
+
+	func chest_height() -> float:
+		return 1.221 if species == 1 else [.936, 1.094, 1.226, 1.365][district] * size()
 
 	func body() -> float:
 		return 1.052 if species == 2 else (.546 if species == 0 else .474)
@@ -121,7 +129,19 @@ var time_left = .0
 var result = 0
 var again = .0
 var attempt = 0
-var hazards = []
+
+
+# Negative ids let the ground warnings share the same rendering path as a melee warning.
+# A cast is a snapshot of the target's position. Walking out of the circles always works.
+class Hazard:
+	var id: int
+	var aim: Vector2
+	var warning: float
+	var duration: float
+	var radius: float
+
+
+var hazards: Array[Hazard] = []
 var pulse_serial = -1
 var field_tier = 1
 
@@ -475,7 +495,7 @@ func hit(spirit: Spirit, mult: float, source: int):
 			"critical": crit,
 			"id": spirit.id,
 			"slot": source,
-			"size": spirit.size()
+			"height": spirit.chest_height()
 		}
 	)
 	if spirit.hp <= 0:
@@ -644,11 +664,70 @@ func hurt(amount: int):
 		pending = -1
 		mode = -1
 		running = false
+		hazards.clear()
 		events.append({"kind": "down", "at": pos})
 		for spirit in foes:
 			spirit.warning = 0.
 			spirit.delay = 1.33
 			spirit.active = false
+
+
+func hazard(at: Vector2, radius: float, delay: float):
+	var h = Hazard.new()
+	h.id = pulse_serial
+	pulse_serial -= 1
+	h.aim = border(at)
+	h.radius = radius
+	h.duration = delay
+	h.warning = delay
+	for other in hazards:
+		if other.aim.distance_squared_to(h.aim) < 1.44:
+			return
+	hazards.append(h)
+	events.append({"kind": "warning", "at": h.aim, "id": h.id, "time": delay, "radius": radius})
+
+
+func invocation(s: Spirit):
+	var front = s.face
+	var side = front.orthogonal()
+	match zone:
+		1:
+			# A three-step line of roots, running beyond the original target.
+			for j in 3:
+				hazard(pos + front * (j * 2.68), 1.417, .931 + j * .264)
+		2:
+			# The wings mark two outlying flames before the centre erupts.
+			for i in [-1, 1]:
+				hazard(pos + side * 3.166 * i + front * .778, 1.721, .975)
+			hazard(pos, 1.948, 1.404)
+		3:
+			# The swords close in from either side. At half life a delayed pair
+			# covers both ends of the cross, leaving diagonal escape paths.
+			for i in [-1, 1]:
+				hazard(pos + side * 3.053 * i, 1.647, .947)
+			hazard(pos, 1.976, 1.259)
+			if s.hp * 2 <= s.maximum:
+				for i in [-1, 1]:
+					hazard(pos + front * 3.21 * i, 1.514, 1.593)
+
+
+func resolve_hazards(dt: float):
+	if not boss or boss.frost > .0 or revive > .0:
+		return
+	for i in range(hazards.size() - 1, -1, -1):
+		var h = hazards[i]
+		h.warning = maxf(.0, h.warning - dt)
+		if h.warning > 0.:
+			continue
+		hazards.remove_at(i)
+		events.append({"kind": "rupture", "at": h.aim, "zone": zone, "radius": h.radius})
+		if h.aim.distance_squared_to(pos) < h.radius * h.radius:
+			if immune > 0.:
+				events.append({"kind": "evade", "at": pos})
+			else:
+				hurt(roundi([0., 57., 67., 92.][zone] * (1. + minf(.114 * (tier() - 1), 12.))))
+				if revive > .0:
+					return
 
 
 func enemy_ai(s: Spirit, dt: float):
@@ -682,6 +761,10 @@ func enemy_ai(s: Spirit, dt: float):
 	if s.warning > 0.:
 		s.warning = maxf(0., s.warning - dt)
 		if s.warning == 0.:
+			if big and zone != 0 and s.variant == 1:
+				s.lunge = .234
+				s.delay = 1.563
+				return
 			var leap = s.species == FOX or (big and s.variant == 1)
 			var impact = s.aim
 			s.lunge = .234
@@ -699,12 +782,14 @@ func enemy_ai(s: Spirit, dt: float):
 		return
 	if s.lunge > 0.:
 		s.lunge = maxf(0., s.lunge - dt)
-		if s.species == FOX or (big and s.variant == 1):
+		if s.species == FOX or (big and zone == 0 and s.variant == 1):
 			s.pos = s.pos.move_toward(s.aim - s.face * .735, dt * 5.3)
 		return
 	if dist > .022:
 		s.face = delta / dist
 	var reach = [1.586, 5.906, 2.243][s.species]
+	if big and zone != 0 and s.variant == 0:
+		reach = 8.973
 	s.delay = maxf(0., s.delay - dt)
 	if dist > reach + .093:
 		s.pos += steer(s.pos, pos) * s.rate * dt
@@ -717,6 +802,9 @@ func enemy_ai(s: Spirit, dt: float):
 			s.radius = 4.347
 		s.aim = s.pos if big and s.variant != 1 else pos
 		s.warning = s.duration
+		if big and zone != 0 and s.variant == 1:
+			invocation(s)
+			return
 		events.append({"kind": "warning", "at": s.aim, "id": s.id, "time": s.duration, "radius": s.radius})
 	elif s.species != WICK and dist < reach * .764:
 		s.pos -= s.face * .776 * dt
@@ -749,9 +837,31 @@ func avoid(dt: float):
 		a.pos = border(a.pos)
 
 
+func escape_direction() -> Vector2:
+	var best = -INF
+	var path = face
+	for i in 12:
+		var option = face.rotated(TAU * i / 12.)
+		var target = border(pos + option * 3.176)
+		var safe = 6.
+		for h in hazards:
+			safe = minf(safe, target.distance_to(h.aim) - h.radius)
+		var score = safe + .113 * target.distance_to(pos) - .118 * boss.pos.distance_to(target)
+		if score > best:
+			best = score
+			path = option
+	return path
+
+
 func decide_automatic() -> int:
 	if cooldowns[4] <= 0.:
+		for h in hazards:
+			if .0 < h.warning and h.warning <= .246 and h.aim.distance_to(pos) < h.radius + .131:
+				dodge_vector = escape_direction()
+				return 4
 		for spirit in foes:
+			if spirit == boss and zone != 0 and spirit.variant == 1:
+				continue
 			if (
 				spirit.warning > .022
 				and spirit.warning < .197
@@ -892,7 +1002,7 @@ func tick(dt: float, move: Vector2, holding: bool):
 	if revive > 0.:
 		revive = maxf(0., revive - dt)
 		if revive == 0.:
-			pos = BEGIN
+			pos = Atlas.STOPS[zone]
 			hp = max_health()
 			face = Vector2.UP
 			immune = 2.351
@@ -910,6 +1020,8 @@ func tick(dt: float, move: Vector2, holding: bool):
 		if zone == 2 or zone == 4:
 			find_marks()
 		force = force.lerp(Vector2.ZERO, minf(dt * 10.446, 1.))
+	if not hazards.is_empty():
+		resolve_hazards(dt)
 	for i in range(foes.size() - 1, -1, -1):
 		var s = foes[i]
 		if s.hp > 0:

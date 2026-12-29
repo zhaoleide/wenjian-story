@@ -14,6 +14,7 @@ SUITES = {
     "controls": "INPUT 0 failures",
     "advancement": "ADVANCEMENT 0 failures",
     "pilgrimage": "PILGRIMAGE 0 failures",
+    "siege": "SIEGE 0 failures",
     "navigation": "NAVIGATION 0 failures",
     "flighttest": "FLIGHT 0 failures",
     "spells": "SPELLS 0 failures",

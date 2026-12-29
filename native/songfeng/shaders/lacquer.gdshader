@@ -5,6 +5,7 @@ uniform sampler2D grain: source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D silk: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float dusk=0.0;
 uniform float camera_space=0.;
+uniform vec3 spirit_light=vec3(0.);
 uniform vec3 surge=vec3(0.);
 uniform float ember=0.0;
 uniform vec3 aura;
@@ -104,6 +105,7 @@ void fragment(){
     float contrast=mix(.66,1.,smoothstep(.013,.124,f));
     vec3 glow=vec3(0.);
     if(k==5.){
+        if(spirit_light.g>0. && c.r<.49) c=spirit_light*max(c.b,c.g);
         glow=c*(2.16+ember*1.2+sin(TIME*2.44+pos.x*.15+pos.z*.049)*.098+dusk*.711);
         c*=.031;
     }

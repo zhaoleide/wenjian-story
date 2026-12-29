@@ -499,6 +499,56 @@ func strike(e: Dictionary, p: Vector3, dir: Vector3):
 				flecks(p, GOLD, 2., 5.421, 4.768, 1.336, .924)
 
 
+# The red telegraph has elapsed. Keep each strike centred on that exact point.
+func rupture(p: Vector3, site: int, radius: float):
+	var tint = [FROST, FERN, FIRE, ORCHID][site]
+	flare(p + Vector3.UP * .32, tint, radius * 2.553, 3.72, .414, .23)
+	flecks(p, tint, 1., radius, 2.143, .108, .541, .0, true)
+	match site:
+		1:
+			petals(p, radius, Color(FERN, .58), .275)
+			for i in 5 if not simple else 3:
+				var stem = Vector3.BACK.rotated(Vector3.UP, TAU * i / 5.)
+				slash(
+					p + stem * .221 + Vector3.UP * .113,
+					stem,
+					radius * .837,
+					Color(FERN, .668),
+					PI * .5,
+					2.783,
+					.432,
+					.0,
+					stream
+				)
+		2:
+			sigil(p + Vector3.UP * .044, radius, Color(SUN, .647), .516, true)
+			for i in 3:
+				slash(
+					p + Vector3.UP * (.288 + i * .387),
+					Vector3.FORWARD.rotated(Vector3.UP, i * 2.399),
+					radius * (.97 - .168 * i),
+					Color(FIRE, .791),
+					.366,
+					4.721,
+					.563,
+					.044 * i,
+					spiral
+				)
+		3:
+			for i in 3 if not simple else 1:
+				var offset = Vector3.BACK.rotated(Vector3.UP, i * 2.094) * (.193 if i else .0)
+				bolt(
+					p + Vector3.UP * 4.536 + offset * 6.,
+					p + offset - Vector3.UP * .861,
+					2.53,
+					Color(ORCHID, .947),
+					.163,
+					.0
+				)
+			flare(p + Vector3.UP * .785, ORCHID, .571, 5.617, .439, .0, .053)
+			slash(p + Vector3.UP * .231, Vector3.BACK, radius, Color(ORCHID, .637), .121, 4.144, .453, .068)
+
+
 func contact(e: Dictionary, center: Vector3):
 	var color = [blade_colour, FERN, GLASS, GOLD, MINT, FERN, FIRE, ORCHID, GOLD][e.slot]
 	var large = e.critical or e.slot == 3

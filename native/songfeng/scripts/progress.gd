@@ -134,7 +134,9 @@ static func best_rank(index: int, slots: Array) -> int:
 
 func adjust_hp(prior: int):
 	if hp > 0:
-		hp = clampi(hp + max_health() - prior, 1, max_health())
+		# Keep the same life fraction even when an outfit would remove more than
+		# the remaining HP. Round down so repeated swaps cannot create health.
+		hp = clampi(floori(float(hp) * max_health() / prior), 1, max_health())
 
 
 func wear(index: int, rank: int) -> bool:

@@ -183,7 +183,7 @@ func handle(e: Dictionary):
 		"hit":
 			damage_text(
 				e.at,
-				e.size * 1.701,
+				e.height + .626,
 				str(e.value),
 				GOLD if e.critical else WHITE,
 				45 if e.critical else 29,
@@ -611,7 +611,16 @@ func target_bar():
 	gauge(cx - 223, 72, 446, 10, float(s.hp) / s.maximum, Color("#aa4433"), Color("#ff9769"))
 	diamond(cx - 231, 77, 6, GOLD)
 	diamond(cx + 231, 77, 6, GOLD)
-	words(str(s.hp) + " / " + str(s.maximum), cx, 96, 15, WHITE, HEAVY)
+	if g.hazards.is_empty():
+		words(str(s.hp) + " / " + str(s.maximum), cx, 96, 15, WHITE, HEAVY)
+	else:
+		words(str(s.hp) + " / " + str(s.maximum), cx - 134, 97, 15, WHITE, HEAVY)
+		var active = g.hazards[0]
+		for h in g.hazards:
+			if h.warning < active.warning:
+				active = h
+		slot(Rect2(cx + 24, 86, 194, 29), Color("#40171ee0"), ROSE, 6)
+		words(g.INVOCATIONS[g.zone] + "   %.1f 秒" % active.warning, cx + 121, 100, 17, WHITE, HEAVY)
 
 
 func arts():
@@ -724,10 +733,17 @@ func hunt_button(y: float):
 func world_labels():
 	var camera = app.camera
 	var aim = Vector2(cx, cy)
-	for s in g.foes:
+	var occupied = []
+	var order = g.foes.duplicate()
+	if g.selected and g.selected in order:
+		order.erase(g.selected)
+		order.push_front(g.selected)
+	for s in order:
 		if s.age < .329 or s.species == 2:
 			continue
-		var center = Atlas.world(g.zone, s.pos, 2.32 if s.species == 1 or g.zone in [1, 2, 3] else 1.753)
+		var center = Atlas.world(
+			g.zone, s.pos, 2.32 if s.species == 1 else [1.753, 2.316, 2.262, 2.287][g.zone]
+		)
 		if camera.is_position_behind(center):
 			continue
 		var p = camera.unproject_position(center)
@@ -744,6 +760,10 @@ func world_labels():
 			continue
 		var focused = s == g.selected
 		var w = 91 if focused else 73
+		var rect = Rect2(p.x - w * .5 - 3, p.y - 34, w + 6, 39)
+		if occupied.any(func(old): return old.intersects(rect)):
+			continue
+		occupied.append(rect)
 		if focused or not g.auto_hunt or s.hp == s.maximum:
 			words(g.title(s.species), p.x, p.y - 20, 16, GOLD if focused else WHITE, HEAVY)
 		gauge(

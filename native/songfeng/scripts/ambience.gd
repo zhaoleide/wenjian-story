@@ -139,6 +139,8 @@ func handle(e: Dictionary):
 			play("heavy", .436, .731)
 		"level", "revive", "break":
 			play("jade", .349, .766)
+		"rupture":
+			play(["heavy", "rime", "gust", "quills"][e.zone], .331, .678)
 		"impact":
 			if e.heavy:
 				play("heavy", .307, .842)

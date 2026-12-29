@@ -140,7 +140,8 @@ func aim(dt: float, mode: String, model: Node3D, g):
 		up += reveal * .262
 		if g.boss:
 			up += .173
-			field += 1.059
+			# Show the mark underfoot and the taller leaders' faces in the same frame.
+			field += 1.059 if g.zone == 0 else 7.846 * blend
 	elif mode == "gear":
 		side = .207
 		up = lerpf(2.035, 1.196, blend)

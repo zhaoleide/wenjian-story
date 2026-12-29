@@ -528,7 +528,7 @@ func select(p: Vector2):
 	var pick = null
 	var nearest = INF
 	for s in game.foes:
-		var center = Atlas.world(game.zone, s.pos, 1.117 if s.species == 1 else .93 * s.size())
+		var center = Atlas.world(game.zone, s.pos, s.chest_height())
 		if camera.is_position_behind(center):
 			continue
 		var screen = camera.unproject_position(center)
