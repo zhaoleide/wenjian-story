@@ -10,19 +10,28 @@ from mathutils import Vector as V
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / 'output' / 'jianxian'
-GOLD = 0xF5BE5C
-LIGHT = 0xFFE4A0
+GOLD = 0xCC9852
+LIGHT = 0xF6DB9B
 TEAL = 0x11616A
 INK = 0x102D3A
-SKIN = 0xF9CDB6
+SKIN = 0xF8D1C8
 PAPER = 0xFFF8E8
 RUBY = 0xCA2526
-GEM = 0x24C8B5
+GEM = 0x238E81
 SIDES = ((-1, 'R'), (1, 'L'))
 
 
 def xyz(p):
     return V((p[0], -p[2], p[1]))
+
+
+def rest_point(bone, p):
+    # Keep the face, its expression keys, the ornaments and the chain pivots
+    # in the same frame. Scale around the neck joint, never on an animated bone.
+    if bone.startswith(('Head', 'Tress', 'Pendant', 'Ribbon', 'Ponytail')):
+        scale = 0.917
+        return p[0] * scale, 1.938 + (p[1] - 1.938) * scale, 0.009 + (p[2] - 0.009) * scale
+    return p
 
 
 def clamp(t):
@@ -81,19 +90,71 @@ def rgba(c):
     return ((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255, 1)
 
 
+# Swatches are inset by a few threads to avoid bleeding neighbouring colours
+# when the GPU chooses a smaller mipmap in the overhead view.
+SWATCHES = {
+    'Crane': (9, 9, 617, 616),
+    'Porcelain': (638, 10, 1242, 616),
+    'JadeSilk': (10, 640, 616, 1243),
+    'Floral': (637, 635, 1246, 761),
+    'Belt': (635, 776, 1248, 892),
+    'SilkTie': (637, 914, 1244, 1054),
+    'Trim': (637, 1086, 1245, 1239),
+}
+TEXTURES = {
+    'Face': 'face.jpg',
+    'Eyes': 'face.jpg',
+    'Ear': 'face.jpg',
+    'Hairline': 'face.jpg',
+    'JadeDrop': 'face.jpg',
+    'Collar': 'face.jpg',
+    'Locks': 'comb.jpg',
+    'Wisps': 'fibres.png',
+    **{k: 'brocade.jpg' for k in SWATCHES},
+}
+
+
+def swatch(name, u, v):
+    if name not in SWATCHES:
+        return u, 1 - v
+    x, y, w, h = SWATCHES[name]
+    return (mix(x, w, u) / 1254, 1 - mix(y, h, v) / 1254)
+
+
 def finish(name):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     mat.use_backface_culling = False
     tree = mat.node_tree
     bsdf = tree.nodes.get('Principled BSDF')
-    metal = name in ('Ornaments', 'Jian')
-    bsdf.inputs['Roughness'].default_value = 0.36 if metal else 0.72 if name != 'Locks' else 0.49
-    bsdf.inputs['Metallic'].default_value = 0.32 if metal else 0.022
-    if name in ('Face', 'Crane'):
+    metal = name in ('Ornaments', 'Jian', 'Trim')
+    bsdf.inputs['Roughness'].default_value = {
+        'Eyes': 0.185,
+        'Lashes': 0.7,
+        'Face': 0.57,
+        'Ear': 0.65,
+        'Locks': 0.644,
+        'Wisps': 0.66,
+        'Jian': 0.245,
+        'Belt': 0.54,
+        'Trim': 0.414,
+        'Ornaments': 0.32,
+        'Porcelain': 0.67,
+        'Crane': 0.51,
+    }.get(name, 0.62)
+    bsdf.inputs['Metallic'].default_value = (0.42 if name == 'Trim' else 0.59) if metal else 0.0
+    if name in TEXTURES:
         tex = tree.nodes.new('ShaderNodeTexImage')
-        tex.image = bpy.data.images.load(str(OUTPUT / ('face.jpg' if name == 'Face' else 'crane.png')))
-        tex.image.pack()
+        tex.image = bpy.data.images.load(str(OUTPUT / TEXTURES[name]), check_existing=True)
+        if not tex.image.packed_file:
+            tex.image.pack()
+        if name == 'Wisps':
+            cut = tree.nodes.new('ShaderNodeMath')
+            cut.operation = 'GREATER_THAN'
+            cut.inputs[1].default_value = 0.369
+            cut.location = (-260, -115)
+            tree.links.new(tex.outputs['Alpha'], cut.inputs[0])
+            tree.links.new(cut.outputs[0], bsdf.inputs['Alpha'])
     else:
         tex = tree.nodes.new('ShaderNodeVertexColor')
         tex.layer_name = 'Paint'
@@ -114,7 +175,8 @@ class Surface:
 
     def vert(self, pos, c, bind, uv=None):
         i = len(self.coords)
-        self.coords.append(xyz(pos))
+        root = bind if isinstance(bind, str) else next(iter(bind))
+        self.coords.append(xyz(rest_point(root, pos)))
         self.colors.append(rgba(c))
         self.uvs.append(uv)
         if isinstance(bind, str):
@@ -129,7 +191,13 @@ class Surface:
         prev = []
         n = u if closed else u + 1
         for j in range(v + 1):
-            row = [self.vert(*vertex(i / u, j / v)) for i in range(n)]
+            row = []
+            for i in range(n):
+                a, b = i / u, j / v
+                data = vertex(a, b)
+                if len(data) == 3 and self.name in TEXTURES:
+                    data = (*data, swatch(self.name, 1 - abs(2 * a - 1) if closed else a, b))
+                row.append(self.vert(*data))
             if prev:
                 for i in range(u):
                     k = (i + 1) % n
@@ -202,13 +270,14 @@ class Surface:
                 assert len(points) == len(self.coords)
                 shape = obj.shape_key_add(name=label)
                 for entry, point in zip(shape.data, points):
-                    entry.co = xyz(point)
+                    entry.co = xyz(rest_point('Head', point))
         obj.modifiers.new('Deform', 'ARMATURE').object = armature
         for name, groups in self.groups.items():
             assert name in armature.data.bones, name
             group = obj.vertex_groups.new(name=name)
             for w, ids in groups.items():
                 group.add(ids, w, 'REPLACE')
+        assert all((uv is not None) == (self.name in TEXTURES) for uv in self.uvs), self.name
         if self.uvs[0] is not None:
             uv = mesh.uv_layers.new(name='Silk')
             for p in mesh.loops:

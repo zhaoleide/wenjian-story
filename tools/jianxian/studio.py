@@ -4,7 +4,50 @@ import bpy
 from mathutils import Vector
 
 
+def ink_preview(actor):
+    # Preserve the hand-painted tones in the Cycles cameras as well as in
+    # Three. Keep light transport and the glTF PBR material separate from the
+    # camera-facing wash, so the portrait itself doesn't illuminate the collar.
+    for mesh in actor.children:
+        if mesh.type != 'MESH' or mesh.name == 'Wisps':
+            continue
+        mat = mesh.data.materials[0]
+        tree = mat.node_tree
+        bsdf = tree.nodes.get('Principled BSDF')
+        source = bsdf.inputs['Base Color'].links[0].from_socket
+        lit = tree.nodes.get('Material Output')
+        factor = 0.51
+        if mesh.name in {'Face', 'Eyes', 'Ear', 'Skin', 'Lashes', 'Hairline', 'JadeDrop', 'Collar'}:
+            factor = 0.93
+        if mesh.name in {'Jian', 'Ornaments', 'Trim'}:
+            factor = 0.23
+        color = tree.nodes.new('ShaderNodeEmission')
+        color.location = (6, 373)
+        color.inputs['Strength'].default_value = {
+            'Porcelain': 1.37,
+            'SilkTie': 1.62,
+            'Crane': 1.38,
+            'JadeSilk': 1.42,
+        }.get(mesh.name, 1.04)
+        tree.links.new(source, color.inputs['Color'])
+        ray = tree.nodes.new('ShaderNodeLightPath')
+        ray.location = (-510, 830)
+        amt = tree.nodes.new('ShaderNodeMath')
+        amt.location = (-199, 728)
+        amt.operation = 'MULTIPLY'
+        amt.inputs[1].default_value = factor
+        tree.links.new(ray.outputs['Is Camera Ray'], amt.inputs[0])
+        mix = tree.nodes.new('ShaderNodeMixShader')
+        mix.location = (332, 322)
+        tree.links.new(amt.outputs[0], mix.inputs[0])
+        tree.links.new(bsdf.outputs[0], mix.inputs[1])
+        tree.links.new(color.outputs[0], mix.inputs[2])
+        lit.location = (589, 296)
+        tree.links.new(mix.outputs[0], lit.inputs['Surface'])
+
+
 def setup(scene, actor):
+    ink_preview(actor)
     studio = bpy.data.collections.new('Studio')
     scene.collection.children.link(studio)
     scene.world = bpy.data.worlds.new('Dusk')
@@ -55,8 +98,8 @@ def setup(scene, actor):
     light('Fill', (-3.45, -2.81, 2.45), (0.63, 0.82, 1), 189, 3.4)
     light('Moon', (-1.67, 2.26, 3.34), (0.54, 0.92, 1), 219, 1.85)
     light('Gold', (2.1, 1.69, 3.57), (1, 0.62, 0.31), 138, 1.53)
-    camera('Portrait', (2.24, -7, 2.41), (0, 0, 1.91), 1.19)
-    scene.camera = camera('Full length', (-2.2, -9.5, 2.4), (-0.421, 0.02, 1.16), 2.82)
+    camera('Portrait', (2.04, -7, 2.38), (0.017, 0, 1.975), 0.912)
+    scene.camera = camera('Full length', (-2.2, -9.5, 2.4), (-0.302, 0.02, 1.16), 2.82)
     scene.frame_set(39)
     actor.show_in_front = False
     actor.select_set(True)

@@ -3,6 +3,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { clamp, reduced } from './common'
 import { blade, unlit } from './geometry'
+import { paintImmortal } from './ink'
 import type { PlayerModel } from './hero'
 import type { Finish } from './regalia'
 import { Relics } from './relics'
@@ -29,9 +30,14 @@ export class SwordImmortal implements PlayerModel {
   readonly seated = { visible: false }
   readonly relics: Relics
   private readonly rig: T.Object3D
+  private readonly original = new Map<string, T.Color>()
   private readonly hips: T.Object3D
+  private readonly hipsRest: number
   private readonly face: T.SkinnedMesh
+  private readonly lashes: T.SkinnedMesh
   private readonly blink: number
+  private readonly lashBlink: number
+  private readonly soft: number
   private readonly jian: T.Object3D
   private readonly mixer: T.AnimationMixer
   private readonly clips = new Map<string, T.AnimationAction>()
@@ -58,9 +64,10 @@ export class SwordImmortal implements PlayerModel {
       node.frustumCulled = false
       node.castShadow = true
       node.receiveShadow = true
+      const mat = paintImmortal(node)
       if (['JadeSilk', 'Porcelain', 'Crane', 'Ornaments'].includes(node.name)) {
-        node.material = node.material.clone()
-        this.cloth.set(node.name, node.material)
+        this.cloth.set(node.name, mat)
+        this.original.set(node.name, mat.color.clone())
       }
     })
     this.rig.updateMatrixWorld(true)
@@ -81,11 +88,15 @@ export class SwordImmortal implements PlayerModel {
       return mount
     }
     this.hips = bone('Hips')
+    this.hipsRest = this.hips.position.y
     this.face = bone('Face') as T.SkinnedMesh
+    this.lashes = bone('Lashes') as T.SkinnedMesh
     this.blink = this.face.morphTargetDictionary!.Blink
+    this.lashBlink = this.lashes.morphTargetDictionary!.Blink
+    this.soft = this.face.morphTargetDictionary!.Soft
     this.body = socket('Chest', 0, 1.176, -0.035)
-    this.waist = socket('Hips', 0, 1.324, 0.054, 0.66)
-    this.arms = [socket('ForearmR', -0.375, 1.521, -0.009, 0.55), socket('ForearmL', 0.375, 1.521, -0.009, 0.55)]
+    this.waist = socket('Hips', 0, 1.383, 0.054, 0.557)
+    this.arms = [socket('ForearmR', -0.312, 1.505, -0.009, 0.46), socket('ForearmL', 0.312, 1.505, -0.009, 0.46)]
     const grip = (this.grip = bone('Blade'))
     this.authored.copy(grip.quaternion)
     const position = new T.Vector3().setFromMatrixPosition(grip.matrixWorld)
@@ -108,11 +119,30 @@ export class SwordImmortal implements PlayerModel {
   get height() {
     return this.hips.position.y + this.rig.position.y
   }
+  // Bounds over a full turn of each pose. The low viewing angle preserves
+  // the silhouette, and the projection stays still through a stride or swing.
+  wardrobeFrame(moving: boolean, striking: boolean, close: boolean) {
+    if (close)
+      return moving || striking
+        ? { width: 1.45, top: 2.52, low: 1.31, rise: 1.06 }
+        : { width: 0.78, top: 2.495, low: 1.59, rise: 0.39 }
+    const [weapon, robe] = this.relics.styles
+    const spread = robe?.depth ?? 0
+    const sword = (striking ? 5.62 : moving ? 4.66 : 4.02) + (weapon ? 0.49 : 0)
+    const wings = 3.08 + 0.4 * Math.min(7, spread) + 0.274 * Math.max(0, spread - 7) + (striking ? 0.25 : 0)
+    const crest = 2.29 + 0.27 * Math.min(5, spread) + 0.14 * Math.max(0, spread - 5) + (spread >= 5 ? 0.28 : 0)
+    const crown = moving ? 2.64 : 2.53
+    const top = spread < 1.1 ? crown : Math.max(crown, crest + (striking ? 0.73 : moving ? 0.56 : 0))
+    return { width: Math.max(sword, wings), top, low: striking ? -0.36 : -0.19, rise: 1.28 }
+  }
   dye(s: Finish | null) {
     for (const [name, mat] of this.cloth) {
-      mat.color.set(0xffffff)
       mat.emissive.set(0)
-      if (!s) continue
+      if (!s) {
+        mat.color.copy(this.original.get(name)!)
+        continue
+      }
+      mat.color.set(0xffffff)
       if (name === 'Ornaments') mat.color.lerp(new T.Color(s.trim), 0.39)
       else if (name === 'Porcelain') mat.color.lerp(new T.Color(s.silk), 0.45)
       else {
@@ -124,8 +154,10 @@ export class SwordImmortal implements PlayerModel {
   private begin(t: number) {
     const phase = reduced ? 0 : t % 8.68
     const eyelid = phase < 4 ? phase - 2.46 : phase - 6.98
-    this.face.morphTargetInfluences![this.blink] =
-      1 - T.MathUtils.smoothstep(Math.abs(eyelid), 0.014, eyelid < 0 ? 0.083 : 0.122)
+    const blink = 1 - T.MathUtils.smoothstep(Math.abs(eyelid), 0.014, eyelid < 0 ? 0.083 : 0.122)
+    this.face.morphTargetInfluences![this.blink] = blink
+    this.lashes.morphTargetInfluences![this.lashBlink] = blink
+    this.face.morphTargetInfluences![this.soft] = 0.38 + 0.32 * Math.sin(phase * ((2 * Math.PI) / 8.68))
     // The mixer can skip unchanged tracks on pause or during hit-stop.
     this.grip.quaternion.copy(this.authored)
     for (const clip of this.clips.values()) clip.enabled = false
@@ -225,6 +257,7 @@ export class SwordImmortal implements PlayerModel {
       weight += cast
     }
     const rest = (1 - weight) * (1 - this.flight)
+    this.face.morphTargetInfluences![this.soft] *= rest * (1 - this.locomotion)
     this.sample('Fly', (t / 2.3) % 1, (1 - weight) * this.flight)
     this.sample('Run', this.gait, rest * this.locomotion)
     this.sample('Idle', reduced ? 0 : (t / 3.6) % 1, rest * (1 - this.locomotion))
@@ -246,7 +279,7 @@ export class SwordImmortal implements PlayerModel {
     this.sample('Ride', this.ridePhase)
     this.mixer.update(0)
     this.authored.copy(this.grip.quaternion)
-    this.rig.position.y = seat - 1.138
+    this.rig.position.y = seat - this.hipsRest
     this.relics.pose(t, moving, true, air, 0)
     for (const floating of this.halo) floating.visible = false
   }

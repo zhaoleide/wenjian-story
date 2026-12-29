@@ -26,6 +26,11 @@ export interface PlayerModel {
   readonly height: number
   dye(s: Finish | null): void
   presentBlade?(t: number): void
+  wardrobeFrame?(
+    moving: boolean,
+    striking: boolean,
+    close: boolean
+  ): { width: number; top: number; low: number; rise: number }
   pose(
     t: number,
     walking: boolean,

@@ -9,9 +9,28 @@ function model() {
   assert.equal(file.readUInt32LE(0), 0x46546c67)
   assert.equal(file.readUInt32LE(4), 2)
   assert.equal(file.readUInt32LE(8), file.length)
-  assert(file.length < 4 * 1024 * 1024, '角色文件超出离线版预算')
+
   return JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)))
 }
+
+test('压缩后的蒙皮在每个顶点保留完整权重，内嵌角色文件在离线预算内', () => {
+  const glb = readFileSync('assets/jianxian.glb')
+  const g = model()
+  const bin = 28 + glb.readUInt32LE(12)
+  for (const part of g.meshes.flatMap(m => m.primitives)) {
+    const attr = g.accessors[part.attributes.WEIGHTS_0]
+    assert.equal(attr.type, 'VEC4')
+    assert.equal(attr.componentType, 5121)
+    assert.equal(attr.normalized, true)
+    const view = g.bufferViews[attr.bufferView]
+    const offset = bin + (view.byteOffset ?? 0) + (attr.byteOffset ?? 0)
+    for (let n = 0; n < attr.count; n++) {
+      const i = offset + n * (view.byteStride ?? 4)
+      assert.equal(glb[i] + glb[i + 1] + glb[i + 2] + glb[i + 3], 255)
+    }
+  }
+  assert(glb.length < 4 * 1024 * 1024, '角色文件超出离线版预算')
+})
 
 test('女剑仙使用独立骨架、蒙皮权重、内嵌材质和可换装的佩剑', () => {
   const doc = model()
@@ -29,11 +48,37 @@ test('女剑仙使用独立骨架、蒙皮权重、内嵌材质和可换装的�
       assert.notEqual(part.attributes[attr], undefined)
     triangles += doc.accessors[part.indices].count / 3
   }
-  assert(triangles > 4000 && triangles <= 52000, triangles + ' triangles')
+  assert(triangles > 4000 && triangles <= 102000, triangles + ' triangles')
   assert(doc.materials.some(m => m.name === 'Jian'))
   const face = doc.meshes.find(m => m.name === 'Face')
   assert(face.extras.targetNames.includes('Blink') && face.primitives[0].targets[0].POSITION != null)
   assert(doc.materials.some(m => m.name === 'Face' && m.pbrMetallicRoughness.baseColorTexture))
+})
+
+test('近景保留眼球、睫毛、发丝透明边和带独立 UV 的织锦', () => {
+  const g = model()
+  const get = name => {
+    const mesh = g.meshes.find(m => m.name === name)
+    assert(mesh, name)
+    return mesh
+  }
+  const material = name => g.materials[get(name).primitives[0].material]
+  const image = name => {
+    const index = material(name).pbrMetallicRoughness.baseColorTexture?.index
+    assert(index != null, name)
+    return g.images[g.textures[index].source]
+  }
+  assert(get('Lashes').extras.targetNames.includes('Blink'))
+  assert(
+    material('Eyes').pbrMetallicRoughness.roughnessFactor < material('Face').pbrMetallicRoughness.roughnessFactor
+  )
+  assert.equal(material('Wisps').alphaMode, 'MASK')
+  assert.equal(image('Wisps').mimeType, 'image/png')
+  assert.equal(image('Face').name, 'face')
+  for (const cloth of ['Crane', 'Porcelain', 'JadeSilk', 'Trim', 'SilkTie']) {
+    assert.equal(image(cloth).name, 'brocade')
+    assert(get(cloth).primitives.every(p => p.attributes.TEXCOORD_0 != null))
+  }
 })
 
 test('动作库覆盖步态、挥砍、施法、腾空和骑乘，动作轨道可以混合', () => {
@@ -153,9 +198,13 @@ test('场景和试衣镜的骨骼与染色独立，招式、装备和骑乘挂�
   assert.equal(blink(), 0)
   pose(a, 2.46)
   assert(blink() > 0.9)
+  const lashes = node(a, 'Lashes')
+  assert.equal(lashes.morphTargetInfluences[lashes.morphTargetDictionary.Blink], blink())
+  assert(eye.morphTargetInfluences[eye.morphTargetDictionary.Soft] > 0)
   assert.equal(node(b, 'Face').morphTargetInfluences[0], 0)
   pose(a, 2.63)
   assert.equal(blink(), 0)
+  assert.equal(lashes.morphTargetInfluences[lashes.morphTargetDictionary.Blink], 0)
   pose(a, 0)
   const fixed = at(node(b, 'FootL'))
   assert(node(a, 'Jian').visible && !a.sword.visible)
@@ -287,6 +336,57 @@ test('骑乘变速保留发带位置，跑步支撑脚按实走距离保持接�
       fixed ??= foot
       assert(Math.abs(foot.z - fixed.z) < 0.022, [speed, i, '滑步', foot.z - fixed.z])
       assert(Math.abs(foot.y - 0.119) < 0.012, [speed, i, '离地', foot.y])
+    }
+  }
+})
+
+test('试衣镜里平视全身，驻足、疾行、三段挥剑和展开翎羽时均为剑尖与靴底留白', async () => {
+  const { make, Vector3 } = await loadCast()
+  const v = new Vector3()
+  for (const level of [0, 1, 10, 20, 95]) {
+    const h = make()
+    const equipment = [0, 1, 2, 3].map(slot =>
+      level ? { slot, set: 4, level, quality: 4, plus: level < 15 ? 0 : 10 } : null
+    )
+    h.relics.wear(equipment)
+    h.halo.forEach(m => (m.visible = false))
+    for (const motion of ['idle', 'run', 'attack']) {
+      const moving = motion === 'run',
+        striking = motion === 'attack'
+      const { width, top, low, rise } = h.wardrobeFrame(moving, striking, false)
+      const tilt = Math.atan2(rise, 11),
+        c = Math.cos(tilt),
+        s = Math.sin(tilt)
+      // The unadorned actor should fill the available frame at a shallow angle.
+      if (!level && motion === 'idle') {
+        assert(tilt < 0.15)
+        assert(2.35 / (top - low) > 0.81)
+      }
+      let widest = 0,
+        highest = 0,
+        lowest = 0
+      for (let i = 0; i < (striking ? 36 : 13); i++) {
+        const t = i / 21,
+          combo = Math.floor(t / 0.56)
+        const attack = striking && combo < 3 ? Math.max(0, 0.32 - (t % 0.56)) : 0
+        h.pose(t, moving, attack, combo, false, 0, 0, false)
+        h.root.updateMatrixWorld(true)
+        h.root.traverseVisible(m => {
+          if (!m.isMesh) return
+          const stride = m.isSkinnedMesh && m.name !== 'Jian' ? 91 : 9
+          for (let j = 0; j < m.geometry.attributes.position.count; j += stride) {
+            m.getVertexPosition(j, v).applyMatrix4(m.matrixWorld)
+            const r = Math.sqrt(v.x * v.x + v.z * v.z)
+            widest = Math.max(widest, r * 2)
+            highest = Math.max(highest, v.y * c + r * s)
+            lowest = Math.min(lowest, v.y * c - r * s)
+          }
+        })
+      }
+      const label = level + ' 级 ' + motion
+      assert(widest < width, label + ' 左右 ' + widest)
+      assert(highest < top, label + ' 上缘 ' + highest)
+      assert(lowest > low, label + ' 下缘 ' + lowest)
     }
   }
 })

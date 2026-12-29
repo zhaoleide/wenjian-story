@@ -7,15 +7,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
 import bpy
-from attire import boots, dress, hands, skirts, sleeves, sword
-from figure import coronet, face, hair
+from attire import boots, dress, hands, skirts, sleeves, streamers, sword
+from face import face
+from figure import hair
+from coiffure import crest
 from rig import skeleton
+from pack import pack
 from weave import OUTPUT, ROOT, Workshop
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 actor = skeleton()
 w = Workshop()
-for make in [face, hair, coronet, dress, sleeves, hands, boots, skirts, sword]:
+for make in [face, hair, crest, dress, sleeves, hands, boots, skirts, streamers, sword]:
     make(w)
 for piece in w.values():
     print(piece.name, len(piece.coords), 'vertices', len(piece.faces) * 2, 'triangles')
@@ -51,6 +54,7 @@ bpy.ops.export_scene.gltf(
     export_cameras=False,
     export_lights=False,
 )
+pack(dest)
 print('Exported', dest, dest.stat().st_size, 'bytes')
 if '--bind-only' not in sys.argv:
     from studio import setup

@@ -241,6 +241,11 @@ export class MountGallery {
     this.regalia.draw(h, f, t, moving, !!attack, false, ui.closeUp)
     this.shade.draw()
     f.draw()
+    if (h.wardrobeFrame) {
+      const { width, top, low, rise } = h.wardrobeFrame(moving, striking, ui.closeUp)
+      this.render(stage, rect, [width, top, low, 0], rise, ui.angle)
+      return
+    }
     if (ui.closeUp) {
       this.render(stage, rect, [1.45, 2.52, 1.31, 0], 1.06, ui.angle)
       return

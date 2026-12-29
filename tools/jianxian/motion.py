@@ -106,13 +106,13 @@ def action(actor, name, t):
     across = cast if name == 'Sweep' else 0
     slash = (swing * 2 - 1) * sign * strike + (t * 2 - 0.85) * across
     # Shift the mass toward the supporting foot before the shoulders follow the blade.
-    yaw = -0.17 + 0.029 * wave + 0.82 * slash + 0.52 * stab - 0.24 * raise_arm
+    yaw = -0.302 + 0.031 * wave + 0.82 * slash + 0.52 * stab - 0.24 * raise_arm
     lean = 0.021 + 0.14 * strike + 0.28 * stab - 0.13 * raise_arm + 0.17 * ward
-    roll = 0.024 - 0.052 * wave - 0.133 * slash + 0.072 * raise_arm
+    roll = 0.054 - 0.029 * wave - 0.133 * slash + 0.072 * raise_arm
     offset = V(
         (
-            0.019 + 0.009 * wave - 0.057 * force,
-            -0.038 + 0.006 * breath - 0.175 * strike - 0.183 * stab - 0.217 * ward - 0.106 * across,
+            0.056 + 0.008 * wave - 0.057 * force,
+            -0.024 + 0.004 * breath - 0.175 * strike - 0.183 * stab - 0.217 * ward - 0.106 * across,
             0.008 + 0.17 * force,
         )
     )
@@ -143,7 +143,7 @@ def action(actor, name, t):
         right = d < 0
         ph = (t + (0.5 if right else 0)) % 1
         # A short fixed stance, heel lift, passing knee and the new plant.
-        foot = V((d * 0.176, 0.119, -d * 0.116))
+        foot = V((d * 0.086 + 0.018, 0.119, 0.033 - d * 0.121))
         toe = 0
         if run:
             foot = path(
@@ -161,27 +161,27 @@ def action(actor, name, t):
             # Quarter-cycle stance, constant ground speed over a 2.88 unit stride.
             if ph <= 0.25:
                 foot.z = 0.36 - 2.88 * ph
-            foot.x *= d
+            foot.x *= d * 0.533
             toe = 1.02 * sin(pi * clamp((ph - 0.25) / 0.595))
         if cut or spell:
-            foot += force * V((d * 0.132, 0, (-0.318 if d > 0 else 0.439)))
+            foot += force * V((d * 0.218, 0, (-0.366 if d > 0 else 0.391)))
         if fly:
             foot = V((d * 0.08, 0.134, -d * 0.256))
         if dash:
-            foot = V((d * 0.161, 0.181 if right else 0.349, 0.312 if right else -0.543))
+            foot = V((d * 0.109, 0.181 if right else 0.349, 0.312 if right else -0.543))
             toe = 0.13 if right else 0.78
         if ride:
             foot = V((d * 0.578, 0.391, 0.038))
             toe = 0.147
-        p.two('Thigh' + k, 'Calf' + k, foot, V((d * (0.54 if ride else 0.189), 0.023, 1)))
-        p.put('Foot' + k, turn(toe, d * (0.066 if run else 0.197)), True)
+        p.two('Thigh' + k, 'Calf' + k, foot, V((d * (0.54 if ride else (-0.024 if run or dash else 0.12)), 0.023, 1)))
+        p.put('Foot' + k, turn(toe, d * (0.066 if run else (0.087 if right else 0.455))), True)
 
         # The free hand counterbalances the sword arm. A pole keeps the elbow
         # outside the ribcage when the wrist crosses in front of the body.
         p.put('Shoulder' + k, turn(0, -d * (0.09 + 0.128 * strike + 0.167 * cast), d * (0.02 + 0.136 * raise_arm)))
         start = p.origin('Arm' + k)
         if right:
-            arm = V((-0.164 - 0.011 * wave, -0.602 + 0.017 * breath, 0.259 + 0.026 * wave))
+            arm = V((-0.098 - 0.008 * wave, -0.579 + 0.007 * breath, 0.332 + 0.019 * wave))
             if cut:
                 goal = V(
                     (
@@ -200,7 +200,7 @@ def action(actor, name, t):
                 }[name]
                 arm = arm.lerp(V(goal), cast)
         else:
-            arm = V((0.187, -0.642 + 0.019 * breath, -0.027 + 0.032 * wave))
+            arm = V((0.117, -0.677 + 0.005 * breath, -0.082 + 0.021 * wave))
             if cut:
                 arm = arm.lerp(V((0.556, -0.115, -0.343 + 0.1 * sign)), strike)
             if spell:
@@ -222,10 +222,10 @@ def action(actor, name, t):
             arm = V((-0.321, -0.243, -0.47)) if right else V((0.132, -0.277, 0.532))
         if ride:
             arm = V((-0.049 * d, -0.43, 0.428 + 0.044 * wave))
-        p.two('Arm' + k, 'Forearm' + k, start + arm, V((d * 0.643, -0.536, -0.811)))
-        p.put('Hand' + k, turn(0.046 if right else -0.121, 0.036 * d, -d * 0.076))
+        p.two('Arm' + k, 'Forearm' + k, start + arm, V((d * 0.256, -0.487, -0.963)))
+        p.put('Hand' + k, turn(0.046 if right else 0.052, 0.028 if right else -0.193, -d * 0.137))
 
-    direction = V((-0.797, -0.423 + 0.037 * wave, 0.478))
+    direction = V((-0.613, -0.549 + 0.021 * wave, 0.702))
     if cut:
         # Interpolate the horizontal arc and pitch separately. A straight
         # blend between opposite vectors dips the tip through the ground.
@@ -267,7 +267,7 @@ def action(actor, name, t):
             p.put('Ponytail' + str(i), turn(0.017 + (wind + 0.33) * pulse, 0, 0.047 * cos(phase) + 0.106 * lag))
     lifted = 0
     for d, k in SIDES:
-        p.put('Tress' + k, turn(-0.075 + 0.018 * breath + 0.113 * wind, -0.27 * yaw, d * (0.034 * wave + 0.032)))
+        p.put('Tress' + k, turn(-0.067 + 0.018 * breath + 0.97 * wind, -0.27 * yaw, d * (0.034 * wave + 0.032)))
         p.put('Pendant' + k, turn(0.046 * sin(cycle + 0.92) + 0.19 * wind, 0, d * (0.11 + 0.043 * wave)), True)
         for i in range(1, 5):
             phase = cycle - 0.57 * i + d * 0.625
@@ -286,20 +286,52 @@ def action(actor, name, t):
                     'Ribbon' + str(i) + k,
                     turn(0.078 * sin(phase) + 0.046 * cos(phase * 2), 0, 0.119 * cos(phase) + 0.119 * slash),
                 )
+        # Sash ends stream behind the skirt. Start each wave at the knot
+        # and let it propagate down the separate, progressively lighter ties.
+        for i in range(1, 4):
+            phase = cycle - 0.67 * i + 0.81 * d
+            swing = 0.099 * sin(phase) + 0.077 * force
+            if i == 1:
+                p.put(
+                    'Sash1' + k,
+                    turn(
+                        0.078 + 0.627 * wind + 0.205 * force + 0.041 * sin(phase),
+                        0.28 * slash - 0.103 * d,
+                        d * (0.033 + 0.188 * force + 0.038 * wave + (0.523 if ride else 0)),
+                    ),
+                )
+            else:
+                p.put(
+                    'Sash' + str(i) + k,
+                    turn(swing + 0.112 * wind, 0.24 * slash + 0.127 * cos(phase), d * 0.14 * sin(phase)),
+                )
         forward = cos(cycle + 0.61) * d if run else 0
-        angle = 0.084 + wind * 0.5 - 0.32 * forward
+        angle = 0.059 + wind * 0.491 - 0.23 * forward
         if ride:
             angle = -0.14
         knee = p.rot['Hips'].inverted() @ (p.loc['Calf' + k] - p.loc['Hips'])
-        fold = -atan2(max(0, knee.z - 0.112), 0.202 - knee.y)
+        fold = -atan2(max(0, knee.z - (0.053 if run or dash else 0.113)), 0.202 - knee.y)
         if ride:
             fold = -0.96
         lifted = min(lifted, fold)
-        p.put('Fold' + k, turn(fold, d * 0.029 + 0.091 * slash, d * (0.041 + 0.119 * force + (0.44 if ride else 0))))
-        p.put('Hem1' + k, turn(angle, d * 0.063 + 0.235 * slash, d * (0.034 + 0.242 * force + (0.813 if ride else 0))))
+        p.put(
+            'Fold' + k,
+            turn(
+                fold,
+                d * 0.029 + 0.091 * slash,
+                d * (0.034 + 0.146 * force + (0.038 if run or dash else 0) + (0.44 if ride else 0)),
+            ),
+        )
+        p.put(
+            'Hem1' + k,
+            turn(
+                angle, d * 0.063 + 0.235 * slash, d * (0.036 + 0.068 * wind + 0.242 * force + (0.813 if ride else 0))
+            ),
+        )
         p.put('Hem2' + k, turn(0.11 * wind + 0.03 * sin(cycle + d), 0.061 * slash, d * (0.038 + 0.075 * force)))
         p.put(
-            'Hem3' + k, turn(0.087 * sin(cycle + d - 0.88) + 0.137 * wind, 0.09 * slash, d * 0.045 * sin(cycle + 0.81))
+            'Hem3' + k,
+            turn(0.087 * sin(cycle + d - 0.88) + 0.137 * wind, 0.09 * slash, d * 0.045 * sin(cycle + 0.81)),
         )
     p.put('Train1', turn(0.09 + 0.671 * wind + 0.327 * force, 0, 0.134 * wave + 0.232 * slash))
     p.put('Train2', turn(0.057 * wave + 0.078 * wind, 0, 0.052 * sin(cycle - 0.664) + 0.11 * slash))

@@ -1,16 +1,16 @@
 """Bind skeleton. R and L belong to the wearer, not the camera."""
 
 import bpy
-from weave import SIDES, xyz
+from weave import SIDES, xyz, rest_point
 
-HIPS = (0, 1.138, 0)
-SHOULDER = (0.245, 1.786, 0)
-ELBOW = (0.328, 1.421, 0.012)
+HIPS = (0, 1.204, 0)
+SHOULDER = (0.203, 1.788, -0.01)
+ELBOW = (0.294, 1.437, -0.015)
 WRIST = (0.376, 1.102, 0.058)
 PALM = (0.380, 1.023, 0.083)
 GRIP = (-PALM[0], PALM[1], PALM[2])
-THIGH = (0.121, 1.121, 0)
-KNEE = (0.135, 0.621, 0.032)
+THIGH = (0.109, 1.187, 0)
+KNEE = (0.122, 0.654, 0.032)
 ANKLE = (0.149, 0.119, -0.005)
 PONY = [
     (0, 2.287, -0.119),
@@ -34,7 +34,7 @@ def skeleton():
 
     def joint(name, parent, a, b):
         bone = data.edit_bones.new(name)
-        bone.head, bone.tail = xyz(a), xyz(b)
+        bone.head, bone.tail = xyz(rest_point(name, a)), xyz(rest_point(name, b))
         if parent:
             bone.parent = data.edit_bones[parent]
 
@@ -44,14 +44,14 @@ def skeleton():
             joint(k, parent, p, q)
             parent = k
 
-    joint('Hips', None, HIPS, (0, 1.398, 0))
-    joint('Spine', 'Hips', (0, 1.398, 0), (0, 1.619, 0))
-    joint('Chest', 'Spine', (0, 1.619, 0), (0, 1.841, -0.013))
+    joint('Hips', None, HIPS, (0, 1.439, 0))
+    joint('Spine', 'Hips', (0, 1.439, 0), (0, 1.628, 0))
+    joint('Chest', 'Spine', (0, 1.628, 0), (0, 1.841, -0.013))
     joint('Neck', 'Chest', (0, 1.841, -0.013), (0, 1.938, 0.009))
     joint('Head', 'Neck', (0, 1.938, 0.009), (0, 2.258, 0.009))
     linked('Ponytail*', 'Head', PONY)
-    linked('Apron*', 'Hips', [(0, 1.357, 0.15), (0, 1.062, 0.204), (0, 0.814, 0.232), (0, 0.672, 0.26)])
-    linked('Train*', 'Hips', [(0, 1.357, -0.15), (0, 0.98, -0.234), (0, 0.623, -0.375), (0, 0.233, -0.542)])
+    linked('Apron*', 'Hips', [(0, 1.402, 0.15), (0, 1.062, 0.204), (0, 0.814, 0.232), (0, 0.672, 0.26)])
+    linked('Train*', 'Hips', [(0, 1.402, -0.15), (0, 0.98, -0.234), (0, 0.623, -0.375), (0, 0.233, -0.542)])
     for sign, side in SIDES:
 
         def mirror(p):
@@ -89,13 +89,23 @@ def skeleton():
             list(
                 map(
                     mirror,
-                    [(0.176, 1.348, 0.006), (0.253, 0.989, -0.021), (0.342, 0.607, -0.061), (0.451, 0.187, -0.137)],
+                    [(0.176, 1.398, 0.006), (0.253, 0.989, -0.021), (0.342, 0.607, -0.061), (0.451, 0.187, -0.137)],
                 )
             ),
         )
-        joint('Fold' + side, 'Hips', mirror((0.113, 1.344, 0.108)), mirror((0.202, 0.574, 0.244)))
-        joint('Tress' + side, 'Head', mirror((0.135, 2.097, 0.091)), mirror((0.176, 1.57, 0.222)))
-        joint('Pendant' + side, 'Head', mirror((0.154, 2.018, 0.062)), mirror((0.154, 1.927, 0.062)))
+        linked(
+            'Sash*' + side,
+            'Hips',
+            list(
+                map(
+                    mirror,
+                    [(0.149, 1.419, -0.023), (0.262, 1.104, -0.143), (0.362, 0.801, -0.365), (0.531, 0.506, -0.749)],
+                )
+            ),
+        )
+        joint('Fold' + side, 'Hips', mirror((0.113, 1.395, 0.108)), mirror((0.202, 0.574, 0.244)))
+        joint('Tress' + side, 'Head', mirror((0.096, 2.097, 0.083)), mirror((0.176, 1.57, 0.222)))
+        joint('Pendant' + side, 'Head', mirror((0.107, 2.039, 0.018)), mirror((0.107, 1.923, 0.018)))
     joint('Blade', 'HandR', GRIP, (-0.38, 1.023, 1.55))
     bpy.ops.object.mode_set(mode='OBJECT')
     return actor
