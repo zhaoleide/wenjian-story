@@ -23,7 +23,9 @@ const FILL = Color("#09272d")
 const GRADES = [Color("#78e7ad"), Color("#82cfff"), Color("#dca4ff"), Color("#ffca64"), Color("#ff696a")]
 const KEY_NAMES = ["J", "Q", "E", "R", "Space", "Z", "X", "V", "G"]
 const ACTIONS = ["strike", "lance", "spin", "sky", "dodge", "lotus", "phoenix", "frost", "celestial"]
-const POSES = ["静候", "疾行", "引剑", "横扫", "破空", "守势", "御风"]
+const POSES = [
+	"静候", "疾行", "引剑", "横扫", "破空", "守势", "御风", "流云·起", "流云·承", "流云·落", "踏风", "丹凤燎原", "霜月凝", "万剑归宗"
+]
 const QUALITY = ["流畅", "均衡", "精细"]
 var app
 var g

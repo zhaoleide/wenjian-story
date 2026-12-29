@@ -58,9 +58,13 @@ def main():
         assert all(name in actor.data.bones for name in mesh.vertex_groups.keys())
     bpy.data.objects.remove(old, do_unlink=True)
     with bpy.data.libraries.load(str(OUT / "Finery.blend"), link=False) as (refs, finery):
+        finery.actions = list(refs.actions)
         finery.objects = [
             n for n in refs.objects if n in ("Kingfisher", "CloudYoke", "Frostlocks", "SilkVeil")
         ]
+    assert len(finery.actions) == 11
+    for clip in finery.actions:
+        clip.use_fake_user = True
     head = row("点翠与发丝", scene.collection)
     cloth = row("云肩与披帛 · 初境", scene.collection, True)
     source = finery.objects[0].parent
@@ -84,7 +88,7 @@ def main():
     bpy.data.texts.new("云行舟 · 换装").write(
         """展开「装备」和「境界」集合，使用显示器与相机图标同时切换视口及渲染。
 每组保留一项可见。炼气时关闭全部境界集合。初始长剑单独显示，勿与另一把剑叠加。
-选择 YunXingzhou 骨架，在动作编辑器切换动作。Lotus、Phoenix、Moon、Sun 对应四次突破。模型与绑定可编辑，游戏中的染色、光效和技能由 Godot 着色器负责。
+以 Forms_ 开头的 11 段动作为原生版连招和身法。选择 YunXingzhou 骨架，在动作编辑器切换动作。Lotus、Phoenix、Moon、Sun 对应四次突破。模型与绑定可编辑，游戏中的染色、光效和技能由 Godot 着色器负责。
 """
     )
     bpy.context.preferences.filepaths.save_version = 0

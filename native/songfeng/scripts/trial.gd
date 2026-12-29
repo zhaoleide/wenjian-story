@@ -27,7 +27,7 @@ const HOMES = [
 	Vector2(-4.49, -6.51)
 ]
 const COMBO = ["Cut", "Return", "Cleave"]
-const ACTS = ["Cut", "Thrust", "Sweep", "Raise", "Dodge", "Ward", "Thrust", "Sweep", "Raise"]
+const ACTS = ["Cut", "Thrust", "Sweep", "Raise", "Dodge", "Ward", "Vermilion", "Frost", "Starfall"]
 const DURATIONS = [.38, .491, .606, .966, .274, .568, .714, .63, 1.056]
 const MIDPOINT = [.424, .365, .377, .525, .0, .347, .448, .466, .41]
 

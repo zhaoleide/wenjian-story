@@ -12,8 +12,9 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from wardrobe import OUT, Workshop, SIDES, skeleton, pack
-from weave import chain, shade, curve, mix, colors, samples
+from weave import chain, curve, mix, colors, samples
 from attire import trunk, bodice
+from forms import choreograph
 import bpy
 
 BRASS = 0xB36927
@@ -381,6 +382,7 @@ def build():
         print(part.name, len(part.coords))
         part.emit(actor)
     OUT.mkdir(parents=True, exist_ok=True)
+    choreograph(actor)
     path = OUT / "Finery.glb"
     bpy.ops.export_scene.gltf(
         filepath=str(path),
@@ -389,7 +391,12 @@ def build():
         export_skins=True,
         export_vertex_color="MATERIAL",
         export_rest_position_armature=True,
-        export_animations=False,
+        export_animations=True,
+        export_animation_mode="ACTIONS",
+        export_force_sampling=False,
+        export_optimize_animation_size=True,
+        export_anim_slide_to_zero=True,
+        export_frame_range=False,
         export_cameras=False,
         export_lights=False,
     )

@@ -38,14 +38,15 @@ Blender 4.3.2
   output/songfeng/YunWardrobe.blend    云行舟、装备与四次突破外观
   output/songfeng/Shanhai.blend        全景静态地图，含 {count} 个摆件与八处地形
   output/songfeng/Songfeng.blend       松风台与周边山势
-  output/songfeng/Finery.blend         云肩、点翠花钿、发束与披帛
+  output/songfeng/Finery.blend         云肩、点翠花钿、发束、披帛与 11 段剑招身法
   output/songfeng/Regalia.blend        24 个独立的可穿戴部件
   output/songfeng/Set1 至 Set9.blend   九个地域套系，各含二十个可穿戴部件
   output/jianxian/yun-xingzhou.blend   角色、表情与 12 个动作
 
   打开 YunWardrobe，展开「装备」「境界」，用显示器和相机开关切换集合。
   每组保留一项可见。回到炼气可关闭全部境界集合。
-  选中 YunXingzhou 骨架，在动作编辑器里切换 16 个动作。
+  选中 YunXingzhou 骨架，在动作编辑器里切换 27 个动作。
+  Forms_ 开头的为新版攻击和身法，Cut、Return、Cleave 依次接续。
   依次选择 Lotus、Phoenix、Moon、Sun，查看从筑基到化神的四段突破动作。
   全景与角色工程已打包贴图。各独立模型保留网格、顶点色与材质编号。
   Blender 灯光与材质供编辑参考。实时染色、剑光、天气和交互在 Godot 中查看。

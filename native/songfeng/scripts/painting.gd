@@ -29,8 +29,9 @@ const TINTS = {
 }
 
 
-static func adorn(rig: Skeleton3D):
+static func adorn(rig: Skeleton3D, player: AnimationPlayer):
 	var set0 = FINERY.instantiate()
+	preload("res://scripts/forms.gd").bind(player, set0.find_child("AnimationPlayer", true, false))
 	for part in set0.find_children("*", "MeshInstance3D", true, false):
 		part.owner = null
 		part.get_parent().remove_child(part)

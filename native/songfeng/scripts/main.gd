@@ -69,8 +69,24 @@ var initial_pose = Transform3D.IDENTITY
 var start_yaw = 0.
 var art_pick = 0
 var saved_clip = ""
+var saved_speed = 1.
 var saved_time = 0.
-var photo_clips = ["Idle", "Run", "Raise", "Sweep", "Thrust", "Ward", "Fly"]
+var photo_clips = [
+	"Idle",
+	"Run",
+	"Raise",
+	"Sweep",
+	"Thrust",
+	"Ward",
+	"Fly",
+	"Cut",
+	"Return",
+	"Cleave",
+	"Dodge",
+	"Vermilion",
+	"Frost",
+	"Starfall"
+]
 var camera_mode = "home"
 var hit_hold = 0.
 var hero_dyes = []
@@ -96,13 +112,13 @@ func _ready():
 	add_child(actors)
 	add_child(hero)
 	rig = hero.find_children("*", "Skeleton3D", true, false)[0]
-	Painting.adorn(rig)
+	anim = hero.find_child("AnimationPlayer", true, false)
+	Painting.adorn(rig, anim)
 	Painting.paint(hero)
 	for mesh in hero.find_children("*", "MeshInstance3D", true, false):
 		hero_dyes.append(mesh.material_override)
 	face = hero.find_child("Face", true, false)
 	lashes = hero.find_child("Lashes", true, false)
-	anim = hero.find_child("AnimationPlayer", true, false)
 	sword = rig.find_bone("Blade")
 	foot_l = rig.find_bone("FootL")
 	foot_r = rig.find_bone("FootR")
@@ -324,6 +340,7 @@ func open_panel(panel: String, tab = "gear"):
 		start_yaw = hero.rotation.y
 		saved_clip = anim.current_animation
 		saved_time = anim.current_animation_position
+		saved_speed = anim.get_playing_speed()
 		hero.scale = Vector3.ONE
 		hero.rotation.x = 0.
 		hero.rotation.z = 0.
@@ -366,7 +383,7 @@ func resume_game():
 		hero.transform = initial_pose
 		camera.recover()
 		if anim.has_animation(saved_clip):
-			show_animation(saved_clip, 1., true)
+			show_animation(saved_clip, saved_speed if saved_speed > .0 else 1., true)
 			anim.seek(saved_time, true)
 	mode = return_mode
 	camera_mode = mode
@@ -546,9 +563,11 @@ func tap(id: String):
 		"prev", "next":
 			art_pick = posmod(art_pick + (1 if id == "next" else -1), photo_clips.size())
 			show_animation(photo_clips[art_pick], .61, true)
+			camera.gallery(photo_clips[art_pick], camera.full_length)
 		"fullshot":
-			camera.desired = 5.702
+			camera.gallery(photo_clips[art_pick], true)
 		"closeup":
+			camera.gallery(photo_clips[art_pick], false)
 			camera.desired = 1.686
 			camera.yaw = hero.rotation.y + .026
 			camera.pitch = .014
@@ -846,6 +865,12 @@ func hero_pose(dt: float):
 	else:
 		show_animation("Idle", 1.)
 	anim.advance(dt)
+	# A long display frame can contain several combat ticks, including a
+	# telegraph, expiry and the next cast. Match the actual contact phase.
+	if mode == "play" and game.mode >= 0 and game.revive <= .0:
+		var exact = game.elapsed * anim.current_animation_length / game.span
+		if absf(exact - anim.current_animation_position) > .002:
+			anim.seek(exact, true)
 	var blink = 1. - smoothstep(.005, .104, absf(fposmod(age - 1.952, 4.127) - .114))
 	face.set_blend_shape_value(face.find_blend_shape_by_name("Blink"), blink)
 	lashes.set_blend_shape_value(lashes.find_blend_shape_by_name("Blink"), blink)

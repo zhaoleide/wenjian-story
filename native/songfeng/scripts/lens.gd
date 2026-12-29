@@ -19,6 +19,8 @@ var age = 0.
 var quality = 1
 var reveal = .0
 var vista = .0
+var full_length = false
+var sword_raised = false
 
 
 func _ready():
@@ -42,6 +44,8 @@ func _ready():
 func view(mode: String, heading: float):
 	vista = .0
 	if mode == "photo":
+		full_length = false
+		sword_raised = false
 		yaw = heading + .142
 		pitch = .023
 		desired = 3.672
@@ -93,7 +97,15 @@ func orbit(d: Vector2, photo: bool):
 	pitch = clampf(pitch + d.y * .00486, -.168 if photo else -.039, 1.057 if photo else .917)
 
 
+func gallery(clip: String, whole: bool):
+	full_length = whole
+	sword_raised = clip in ["Raise", "Cleave", "Return", "Ward", "Vermilion", "Frost", "Starfall"]
+	if whole:
+		desired = 9.521 if sword_raised else 5.702
+
+
 func zoom(direction: float, photo: bool):
+	full_length = false
 	vista = .0
 	desired = clampf(desired * exp(direction), 1.182 if photo else 2.72, 10.4 if photo else 12.11)
 	lockout = 2.107
@@ -164,6 +176,8 @@ func aim(dt: float, mode: String, model: Node3D, g):
 		field = lerpf(23.7, 32.64, blend) + 7.85 * room
 	if aspect < 1.37:
 		field += clampf((1.37 - aspect) * 21., 0., 12.)
+	if mode == "photo" and sword_raised:
+		up += .851 * smoothstep(5.55, 9.4, radius)
 	if museum and radius < 2.276:
 		up -= .01
 	var look = Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))

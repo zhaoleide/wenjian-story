@@ -141,6 +141,40 @@ def inspect(path):
         garments = {slot + str(j) for slot in ("Shawl", "Jade", "Blade", "Ring") for j in range(5)}
         if path.stem == "Finery":
             assert found == {"Frostlocks", "Kingfisher", "CloudYoke", "SilkVeil"}
+            skills = {
+                "Cut",
+                "Return",
+                "Cleave",
+                "Sweep",
+                "Ward",
+                "Dodge",
+                "Thrust",
+                "Raise",
+                "Vermilion",
+                "Frost",
+                "Starfall",
+            }
+            assert {clip["name"] for clip in doc["animations"]} == {"Forms_" + name for name in skills}
+            for clip in doc["animations"]:
+                angles = {}
+                for track in clip["channels"]:
+                    goal = track["target"]
+                    if goal["path"] != "rotation":
+                        continue
+                    joint = doc["nodes"][goal["node"]]["name"]
+                    span = clip["samplers"][track["sampler"]]
+                    angles[joint] = list(values(span["output"]))
+                assert set(angles) == set(names)
+                for part in ("ArmR", "ArmL", "ForearmR", "ForearmL", "HandR", "Blade"):
+                    keys = angles[part]
+                    for a, b in zip(keys, keys[1:]):
+                        # Avoid a snapped elbow or grip. The absolute quaternion
+                        # dot product must stay above cos(67.5 degrees / 2).
+                        assert abs(sum(x * y for x, y in zip(a, b))) > 0.8314, (
+                            clip["name"],
+                            part,
+                            "joint flips",
+                        )
         elif regional:
             assert found == {path.stem + name for name in garments}
             assert not doc.get("animations")
