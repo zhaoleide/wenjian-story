@@ -8,15 +8,18 @@
 
 ```bash
 blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/wardrobe.py
-python3 tools/songfeng/check_models.py output/songfeng/Regalia.glb
+blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/finery.py
+blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/travellers.py
+python3 tools/songfeng/check_models.py output/songfeng/Regalia.glb output/songfeng/Finery.glb output/songfeng/Travellers.glb
 blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/fitting_room.py
 blender -b output/songfeng/YunWardrobe.blend --python-exit-code 1 --python tools/songfeng/check_blend.py
 ```
 
 - `fitting_room.py` 需要 `output/jianxian/yun-xingzhou.blend`。从 Git 开始时，先按[女剑仙制作说明](../../art/jianxian/README.md)安装依赖并运行 `npm run model:build`。创作工程 ZIP 已含这个文件和四张转换好的贴图，可直接运行上面的命令。
-- 打开 `output/songfeng/YunWardrobe.blend`，展开「境界」「装备」集合，同时切换显示器和相机图标。默认化神配仙品。隐藏全部境界集合可查看炼气。每组装备保留一套，也可单独显隐具体部件。切换初始长剑时先隐藏另一把剑。
-- 选中 `YunXingzhou` 骨架，在动作编辑器切换 16 个动作。[ceremony.py](ceremony.py) 为四次突破额外制作了 Lotus、Phoenix、Moon 和 Sun 四段动作，每段 156 帧，60 帧每秒。检查脚本在每个动作的 5 个时间点计算所有部件的变形范围，能发现错绑和异常位移。衣料交叠还需目视检查。
-- 游戏使用 `native/songfeng/art/Regalia.glb` 和 `jianxian.glb`。重建后从 `output/songfeng/Regalia.glb` 和 `assets/jianxian.glb` 复制相应文件。保留骨骼名、动作名、形态键与同名 `.import` 设置。实时发色、衣料、剑光、日夜与技能以 Godot 为准。
+- 打开 `output/songfeng/YunWardrobe.blend`，展开「境界」「装备」集合，同时切换显示器和相机图标。默认化神配仙品。隐藏全部境界集合并开启「云肩与披帛 · 初境」可查看炼气。每组装备保留一套，也可单独显隐具体部件。切换初始长剑时先隐藏另一把剑。
+- 选中 `YunXingzhou` 骨架，在动作编辑器切换 27 个动作。除了原有的 12 个动作，[finery.py](finery.py) 为云行舟添加点翠发冠、发束、云肩、披帛，并用 [forms.py](forms.py) 制作 11 段以 `Forms_` 开头的剑式与身法。以每秒 60 帧依次播放 Cut、Return、Cleave 可查看流云三连。[ceremony.py](ceremony.py) 为四次突破额外制作了 Lotus、Phoenix、Moon 和 Sun 四段动作，每段 156 帧，60 帧每秒。检查脚本在每个动作的 5 个时间点计算 28 个部件的变形范围，合计检查 3,780 个样本，能发现错绑和异常位移。衣料交叠还需目视检查。
+- 在 `output/songfeng/Travellers.blend` 选择八位同道和对应的佩剑。[travellers.py](travellers.py) 与 [greetings.py](greetings.py) 共用云行舟的骨架规格，分别生成造型和 Walk、Bow、Gather、Rest 四段动作。野外战斗共用 [forms.gd](../../native/songfeng/scripts/forms.gd) 载入的剑招。
+- 重建后把 `output/songfeng/` 中的 `Regalia.glb`、`Finery.glb`、`Travellers.glb` 及 `assets/jianxian.glb` 复制到 `native/songfeng/art/`。保留骨骼名、动作名、形态键与同名 `.import` 设置。实时发色、衣料、剑光、日夜与技能以 Godot 为准。
 
 ### 地域装备与图标
 
@@ -59,7 +62,7 @@ blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemb
 blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/songfeng/check_blend.py
 ```
 
-0.4.0 完整的 `Shanhai.blend` 包含 5,577 个静态摆件与八处地形，重复物件共享网格。材质预览或渲染视图可查看打包的贴图。角色、天气、水面特效、动态草叶与战斗由游戏实时绘制。无图形模式导出会省略花草实例。给 `assemble.py` 加 `-- --world --proof` 可额外渲染一张全景。
+0.5.0 完整的 `Shanhai.blend` 包含 5,577 个静态摆件与八处地形，重复物件共享网格。材质预览或渲染视图可查看打包的贴图。角色、天气、水面特效、动态草叶与战斗由游戏实时绘制。无图形模式导出会省略花草实例。给 `assemble.py` 加 `-- --world --proof` 可额外渲染一张全景。
 
 | 工具 | 用途 |
 | --- | --- |
@@ -67,11 +70,11 @@ blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/son
 | [garden.py](garden.py)、[natural.py](natural.py)、[grove.py](grove.py) | 枫树、山松、竹林、紫藤、花草、湖岸与远山 |
 | [settlement.py](settlement.py)、[artisan.py](artisan.py) | 民居、摊位、匠人、熔炉、问道碑与凌霄剑柱 |
 | [spirits.py](spirits.py)、[bestiary.py](bestiary.py)、[crane.py](crane.py)、[sword.py](sword.py) | 妖灵、首领、丹顶鹤与御剑 |
-| [menagerie.py](menagerie.py)、[roster.py](roster.py) | 根据 [Spirits.json](../../native/songfeng/art/Spirits.json) 为 14 处战区各配置五种妖灵，含沿用的 9 个模型与新增的 61 个模型 |
+| [menagerie.py](menagerie.py)、[roster.py](roster.py)、[relief.py](relief.py) | 根据 [Spirits.json](../../native/songfeng/art/Spirits.json) 为 14 处战区各配置五种妖灵，按八类骨架为 70 种妖灵雕刻细节并保留 555 个动作支点 |
 | [landscapes.py](landscapes.py)、[sanctuaries.py](sanctuaries.py)、[talismans.py](talismans.py) | 各地标志物、秘境、宝匣与法宝 |
 | [forge.py](forge.py)、[layout.py](layout.py) | 几何工具、场景坐标 |
-| [check_models.py](check_models.py) | 默认检查 124 个场景和生物模型，再校验十个换装文件的 204 个部件、骨骼顺序、权重和四段突破动作 |
-| [test.py](test.py)、[package_mac.py](package_mac.py) | 29 组行为测试及 Mac 试玩包导出 |
+| [check_models.py](check_models.py) | 默认检查 124 个场景和生物模型，再校验十个换装文件的 204 个部件、四个新衣饰部件、八位同道与各自的佩剑，包括骨骼顺序、权重与动作 |
+| [test.py](test.py)、[package_mac.py](package_mac.py) | 39 组行为测试及 Mac 试玩包导出 |
 
 空间以米计，glTF 使用 Y 轴向上、角色面向 +Z 的局部坐标。Blender 源文件中对应 `(x, -z, y)`。每件摆件的角度以度为单位，围绕竖轴旋转，`vertical` 指定额外的高度缩放。场景网格的 `COLOR_0` 保存顶点颜色，第一套 UV 对应贴图。导出后用 `round(UV2.x * 16)` 选择表面类型，用 `1 - UV2.y` 还原顶点遮蔽。[land.gd](../../native/songfeng/scripts/land.gd) 按部件名分配材质。
 
@@ -102,7 +105,7 @@ node tools/songfeng/catalogue/test.mjs preview/松风台-五境衣录.html --mov
 ```bash
 python3 tools/songfeng/check_models.py
 python3 tools/songfeng/test.py
-python3 tools/songfeng/package_art.py preview/问剑山海-松风台-0.4.0-工程.zip \
+python3 tools/songfeng/package_art.py preview/问剑山海-松风台-0.5.0-工程.zip \
   --mac output/songfeng/问剑山海-松风台-Mac.zip
 ```
 

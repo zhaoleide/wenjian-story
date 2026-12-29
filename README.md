@@ -6,7 +6,9 @@
 
 **[下载《松风台》Mac 最新试玩包](https://github.com/zhaoleide/wenjian-story/releases/latest/download/Wenjian-Songfeng-macOS.zip)** · [历次发布](https://github.com/zhaoleide/wenjian-story/releases) · [安装与操作](native/README.md)
 
-Mac 版支持 macOS 12 及以上的 Apple 芯片和 Intel 机型。下载后解压即可试玩，使用本地临时签名，未经 Apple 公证。0.4.0 人间界含 15 个地点、70 种妖灵、200 款可换装装备。按 U 原地挂机，I 选择定向掉落，化神后用 M → R 自选巡猎路线。详见[人间界地图与套装](native/README.md#人间界地图与套装)。它与下方的网页版《归灯》分别保存进度。
+**《松风台》0.5.0 · 离线单人**。长按 J 看流云三连，按 U 自动修行，或到照水镇遇见八位[江湖同道](native/README.md#江湖同道)。按 T 近看云行舟的发饰、披帛和剑式。人间界有 15 个地点、70 种妖灵与 200 款装备。按 I 选定向掉落，化神后按 M → R 自选[巡猎路线](native/README.md#让角色自己换图)。
+
+Mac 版支持 macOS 12 及以上的 Apple 芯片和 Intel 机型，使用本地临时签名，未经 Apple 公证。更新可沿用 0.4.0 存档。下方的网页版《归灯》独立保存进度。
 
 这是一款单人离线 3D 仙侠动作角色扮演游戏。从 Git 克隆后，在工程目录依次运行 `npm ci` 和 `npm run build`。如果已下载带离线版的工程包，解压后就能玩。
 

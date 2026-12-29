@@ -63,10 +63,10 @@ func town():
 	progress(1.37)
 	await shot("bow")
 	app.hidden = true
-	frame_eye(Vector3(-.07, 1.41, 18.), Vector3(.31, 1.46, 12.))
+	frame_eye(Vector3(-.96, 1.56, 18.93), Vector3(-.061, 1.45, 12.))
 	await shot("street")
 	progress(1.13)
-	frame_eye(Vector3(-2.7, 1.37, 15.84), Vector3(-1.54, 1.516, 12.4))
+	frame_eye(Vector3(-3.175, 1.49, 19.15), Vector3(-1.14, 1.438, 14.16))
 	await shot("visit")
 	app.tap("night")
 	progress(1.977)
@@ -78,6 +78,17 @@ func town():
 	app.hidden = true
 	frame_eye(Vector3(-.81, 2., 10.821), Vector3(2.3, 2.251, 4.))
 	await shot("night")
+	app.start(false, Atlas.TOWN, Vector2(-.231, 16.812))
+	progress(1.145)
+	app.hidden = true
+	frame_eye(Vector3(3.623, 1.791, 19.44), Vector3(-1.24, 1.186, 15.1))
+	await shot("greeting")
+	frame_eye(Vector3(-.684, 1.465, 14.223), Vector3(2.31, 1.687, 9.55))
+	await shot("walk")
+	app.tap("night")
+	progress(2.203)
+	frame_eye(Vector3(1.24, 1.342, 13.817), Vector3(-.28, 1.746, 7.15))
+	await shot("noon")
 
 
 func fields():
