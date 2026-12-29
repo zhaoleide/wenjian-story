@@ -166,7 +166,7 @@ func update_attire():
 	blades.arts.blade_colour = wardrobe.colour
 	var blade = wardrobe.weapon()
 	blades.equip(blade, rig.get_bone_global_rest(sword))
-	echo.equip(blade)
+	echo.equip(blade, wardrobe.looks.get(wardrobe.fitted, []))
 	ride.band.set_instance_shader_parameter(
 		"tint", Color(wardrobe.colour, .826) if game.gear[0] > 0 else ride.SEA
 	)
@@ -605,7 +605,7 @@ func tap(id: String):
 			ride.halted = not ride.halted
 		"chase":
 			ride.reset_view()
-		"gear", "shelf", "realm", "arts", "journal":
+		"gear", "shelf", "realm", "arts", "journal", "fashion":
 			open_panel("gear", id)
 		"prev", "next":
 			art_pick = posmod(art_pick + (1 if id == "next" else -1), photo_clips.size())
@@ -795,8 +795,15 @@ func _input(e):
 		if key == KEY_T and mode in ["play", "photo", "home"]:
 			tap("back" if mode == "photo" else "photo")
 			return
-		if key in [KEY_B, KEY_I, KEY_K, KEY_N, KEY_O] and mode in ["home", "play", "gear"]:
-			var tab = {KEY_B: "gear", KEY_I: "shelf", KEY_K: "realm", KEY_N: "arts", KEY_O: "journal"}[key]
+		if key in [KEY_B, KEY_I, KEY_K, KEY_N, KEY_O, KEY_9] and mode in ["home", "play", "gear"]:
+			var tab = {
+				KEY_B: "gear",
+				KEY_I: "shelf",
+				KEY_K: "realm",
+				KEY_N: "arts",
+				KEY_O: "journal",
+				KEY_9: "fashion"
+			}[key]
 			tap("back" if mode == "gear" and hud.book.page == tab else tab)
 			return
 		if mode == "home":
@@ -830,6 +837,13 @@ func _input(e):
 				tap(map[key])
 			if key == KEY_TAB:
 				game.lock_next()
+		elif mode == "gear" and hud.book.page == "fashion":
+			if key == KEY_LEFT or key == KEY_RIGHT:
+				tap("earlier" if key == KEY_LEFT else "later")
+			if key in [KEY_ENTER, KEY_KP_ENTER]:
+				tap("tailor")
+			if key in [KEY_1, KEY_2, KEY_3]:
+				tap("pose" + str(key - KEY_1))
 		elif mode == "photo":
 			if key == KEY_LEFT:
 				tap("prev")
@@ -959,6 +973,9 @@ func hero_pose(dt: float):
 		hero.rotation.x = .043 * hit_hold
 		hit_hold = maxf(0., hit_hold - dt * 4.994)
 		hero.scale = Vector3.ONE
+	elif mode == "gear" and hud.book.page == "fashion":
+		var atelier = hud.book.atelier
+		show_animation(atelier.CLIPS[atelier.pose], [1., .762, .521][atelier.pose])
 	elif mode == "gear" and hud.book.shine > .172:
 		show_animation(hud.book.RITES[hud.book.look], 1.)
 	elif mode in ["flight", "soar"]:

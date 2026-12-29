@@ -3,13 +3,14 @@ extends RefCounted
 ## change in Progress. This panel can be opened while a spell is in flight.
 const Atlas = preload("res://scripts/atlas.gd")
 const Items = preload("res://scripts/treasures.gd")
-const PAGES = ["gear", "shelf", "realm", "arts", "journal"]
-const TABS = ["随身", "图鉴", "境界", "修行", "妖录"]
-const SHORTCUTS = ["B", "I", "K", "N", "O"]
+const PAGES = ["gear", "shelf", "realm", "arts", "journal", "fashion"]
+const TABS = ["随身", "图鉴", "境界", "修行", "妖录", "时装"]
+const SHORTCUTS = ["B", "I", "K", "N", "O", "9"]
 const HINTS = ["剑身与剑光", "护腕与指戒", "肩甲与外裳", "腰佩与流苏"]
 const NAMES = ["青玉簪与白绫长裙", "孔雀翎冠与碧羽披风", "丹凤金冠与朱羽长翎", "霜紫长发与月轮霞帔", "银发日冕与金乌羽翼"]
 const BENEFITS = ["攻击", "气血与减伤", "气血与减伤", "攻击与会心"]
 var training = preload("res://scripts/training.gd").new()
+var atelier = preload("res://scripts/atelier.gd").new()
 var journal = preload("res://scripts/bestiary.gd").new()
 var page = "gear"
 var part = 0
@@ -56,6 +57,8 @@ func select(tab):
 	page = tab
 	tuning = false
 	inscribing = false
+	if tab == "fashion":
+		atelier.open(self)
 	if tab == "journal":
 		journal.open(h.app)
 	if tab == "realm":
@@ -82,7 +85,9 @@ func clear_ritual():
 
 func preview():
 	h.app.update_attire()
-	if page == "shelf":
+	if page == "fashion":
+		atelier.preview(self)
+	elif page == "shelf":
 		var tiers = h.app.wardrobe.worn.duplicate()
 		var styles = g.families.duplicate()
 		if set_preview:
@@ -131,6 +136,8 @@ func receive(id: String) -> bool:
 	var app = h.app
 	if id in PAGES:
 		select(id)
+	elif page == "fashion":
+		return atelier.receive(self, id)
 	elif page == "arts":
 		return training.receive(self, id)
 	elif page == "journal":
@@ -297,6 +304,9 @@ func draw():
 	h.shortcut("back", "返回", "Esc", 43, 53, 133.)
 	h.shortcut("night", "清晨" if h.app.profile.options.night else "月夜", "L", 191, 53, 111.)
 	h.words("拖动环视    滚轮缩放", 44, h.height - 56, 17, h.WHITE, h.TEXT, -1)
+	if g.fashion.current >= 0 and page in ["shelf", "realm", "gear"]:
+		var title = g.fashion.NAMES[g.fashion.current]
+		h.words("已穿时装「" + title + "」    按 9 可脱下", 320, 53, 16, h.JADE, h.TEXT, -1)
 	var ghost = (
 		page == "realm" and look != g.robe()
 		or (
@@ -347,7 +357,7 @@ func draw():
 	)
 	h.words("累计斩妖   " + str(g.kills), right, top + 80, 16, h.DIM, h.TEXT, 1)
 	for i in PAGES.size():
-		var r = Rect2(left + i * 126, top + 110, 116, 45)
+		var r = Rect2(left + i * 105, top + 110, 95, 45)
 		h.button(PAGES[i], TABS[i], r, page == PAGES[i], SHORTCUTS[i], 18)
 		if i == 2 and g.ready():
 			h.draw_circle(r.end - Vector2(8., 39.), 5.2, h.ROSE)
@@ -362,6 +372,8 @@ func draw():
 			training.draw(self)
 		"journal":
 			journal.draw(self)
+		"fashion":
+			atelier.draw(self)
 	if hold > 0.:
 		var opacity = smoothstep(.0, .224, hold)
 		var c = h.width * .265

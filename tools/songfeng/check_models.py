@@ -10,7 +10,7 @@ BESTIARY = {row[0] for zone in ROWS for row in zone}
 
 ROOT = Path(__file__).resolve().parents[2]
 LANDMARKS = {
-    "Grotto": {"Vault","Druses","Lattice","Roof"},
+    "Grotto": {"Vault", "Druses", "Lattice", "Roof"},
     "Wayflag": {"Wayflag"},
     "OathLamp": {"OathLamp"},
     "RiftBell": {"RiftBell"},
@@ -136,7 +136,8 @@ def inspect(path):
     found = {n["name"] for n in doc["nodes"] if "mesh" in n}
     assert not LANDMARKS.get(path.stem, set()) - found, (path.stem, found)
     regional = path.stem.startswith("Set")
-    clothing = path.stem in ("Regalia", "Finery", "Travellers") or regional
+    fashion = path.stem.startswith("Look")
+    clothing = path.stem in ("Regalia", "Finery", "Travellers") or regional or fashion
     required = {"POSITION", "NORMAL", "COLOR_0", "TEXCOORD_0", "TEXCOORD_1"}
     if clothing:
         player = (ROOT / "native/songfeng/art/jianxian.glb").read_bytes()
@@ -192,6 +193,9 @@ def inspect(path):
             for clip in doc["animations"]:
                 joints = {doc["nodes"][t["target"]["node"]]["name"] for t in clip["channels"]}
                 assert joints == set(names)
+        elif fashion:
+            assert not doc.get("animations")
+            assert found == {path.stem + suffix for suffix in ("Silk", "Trim", "Comb")}, found
         elif regional:
             assert found == {path.stem + name for name in garments}
             assert not doc.get("animations")
@@ -209,6 +213,8 @@ def inspect(path):
                     assert all(a < b for a, b in zip(times, times[1:]))
         assert all(n.get("skin") == 0 for n in doc["nodes"] if "mesh" in n)
         required = {"POSITION", "NORMAL", "COLOR_0", "WEIGHTS_0", "JOINTS_0"}
+    if fashion:
+        required.add("TEXCOORD_0")
     triangle_count = 0
     facets = 0
     for mesh in doc["meshes"]:
@@ -216,6 +222,34 @@ def inspect(path):
             a = primitive["attributes"]
             if path.stem in BESTIARY:
                 facets += sum(round(brush * 16) == 15 for brush, _ in values(a["TEXCOORD_1"]))
+            if fashion:
+                # Palette roles must be discrete. All UVs are normalized after packing.
+                roles = set(tuple(row[:3]) for row in values(a["COLOR_0"]))
+                assert all(set(row) <= {0, 1} for row in roles)
+                assert len(roles) >= 3
+                assert doc["accessors"][a["TEXCOORD_0"]]["normalized"]
+                used = {
+                    names[bone]
+                    for indices, weights0 in zip(values(a["JOINTS_0"]), values(a["WEIGHTS_0"]))
+                    for bone, weight in zip(indices, weights0)
+                    if weight
+                }
+                if mesh["name"].endswith("Silk"):
+                    assert {
+                        "Hips",
+                        "Spine",
+                        "Chest",
+                        "ArmL",
+                        "ArmR",
+                        "CalfR",
+                        "CalfL",
+                        "Hem3L",
+                        "Hem3R",
+                        "FootL",
+                        "FootR",
+                    } <= used
+                if mesh["name"].endswith("Comb"):
+                    assert "Head" in used
             if clothing:
                 assert all(sum(row) == 255 for row in values(a["WEIGHTS_0"])), mesh["name"]
                 assert all(max(row) < len(names) for row in values(a["JOINTS_0"])), mesh["name"]
@@ -231,6 +265,8 @@ def inspect(path):
             ]
             assert all(0 <= v < count for (v,) in values(primitive["indices"]))
             triangle_count += doc["accessors"][primitive["indices"]]["count"] // 3
+    if fashion:
+        assert 45000 <= triangle_count <= 120000 and size < 4 * 1048576
     if path.stem in BESTIARY:
         assert facets >= 64, (path.stem, "missing fine carving")
         if path.stem in ("MistFox", "SnowQueen", "IceFox", "PeachFox", "CinderFox", "NineTails"):
@@ -255,6 +291,7 @@ if __name__ == "__main__":
         assert not missing, missing
         sources.append(art / "Regalia.glb")
         sources.append(art / "Finery.glb")
+        sources.extend(art / "Silk" / f"Look{j}.glb" for j in range(6))
         sources.append(art / "Travellers.glb")
         sources.extend(art / "Robes" / f"Set{j}.glb" for j in range(1, 10))
     for file in sources:

@@ -7,6 +7,7 @@ var dyes: Array[ShaderMaterial] = []
 var ages = [1., 1.]
 var phase = 0
 var swords: Array[MeshInstance3D] = []
+const FABRIC = ["Porcelain", "JadeSilk", "SilkTie", "Boots"]
 const PARTS = ["Locks", "Face", "Porcelain", "JadeSilk", "SilkTie", "Jian", "Boots"]
 
 
@@ -28,6 +29,7 @@ func setup(rig: Skeleton3D):
 			var n = MeshInstance3D.new()
 			if part.name == "Jian":
 				swords.append(n)
+			n.name = part.name
 			n.mesh = part.mesh
 			n.skin = part.skin
 			n.skeleton = NodePath("..")
@@ -39,10 +41,22 @@ func setup(rig: Skeleton3D):
 		dyes.append(mat)
 
 
-func equip(blade: MeshInstance3D):
+func equip(blade: MeshInstance3D, outfit: Array = []):
 	for copy in swords:
 		copy.mesh = blade.mesh
 		copy.skin = blade.skin
+	for ghost in echoes:
+		for i in FABRIC.size():
+			var target = ghost.get_node(FABRIC[i])
+			var model = (
+				source.get_node(FABRIC[i])
+				if outfit.is_empty()
+				else outfit[i] if i < outfit.size() else null
+			)
+			target.visible = model != null and model.visible
+			if target.visible:
+				target.mesh = model.mesh
+				target.skin = model.skin
 
 
 func wipe():

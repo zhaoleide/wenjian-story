@@ -17,6 +17,8 @@ SUITES = {
     "practice": "PRACTICE 0 failures",
     "thunder": "THUNDER 0 failures",
     "regalia": "REGALIA 0 failures",
+    "atelier": "ATELIER 0 failures",
+    "silk": "SILK 0 failures",
     "survey": "SURVEY 0 failures",
     "wilds": "WILDS 0 failures",
     "trails": "TRAILS 0 failures",

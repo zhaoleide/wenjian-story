@@ -24,6 +24,8 @@ const Runes = preload("res://scripts/runes.gd")
 var runes = Runes.new()
 const Exploration = preload("res://scripts/exploration.gd")
 var wild = Exploration.new()
+const Fashion = preload("res://scripts/fashion.gd")
+var fashion = Fashion.new()
 var hp: int
 var level = 1
 var xp = 0
@@ -392,6 +394,7 @@ func snapshot() -> Dictionary:
 		"arts": arts.snapshot(),
 		"runes": runes.snapshot(),
 		"wild": wild.snapshot(),
+		"fashion": fashion.snapshot(),
 		"families": styles,
 		"marks": traits,
 		"seals": seals.duplicate(),
@@ -509,6 +512,10 @@ func restore(data: Dictionary) -> bool:
 	var outskirts = Exploration.new()
 	if not outskirts.read(data, self):
 		return false
+	var outfits = Fashion.new()
+	if not outfits.read(data, self, outskirts):
+		return false
+	fashion = outfits
 	wild = outskirts
 	runes = engravings
 	patrol = circuit

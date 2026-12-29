@@ -6,7 +6,7 @@
 
 **[下载《松风台》Mac 最新试玩包](https://github.com/zhaoleide/wenjian-story/releases/latest/download/Wenjian-Songfeng-macOS.zip)** · [历次发布](https://github.com/zhaoleide/wenjian-story/releases) · [安装与操作](native/README.md)
 
-**《松风台》0.8.0 · 离线单人**。七处野外按 **Y** 开启[寻踪](native/README.md#野外寻踪)，可安排刷怪范围、探洞、追灯、取宝，也能寻找游荡首领。按 **U** 自动修行，**B → 雷纹** 查看部位特效。回车入场，按 **4 → 5** 引爆雷印，长按 **J** 以第三剑挑飞小妖。滚轮向外或按 **-** 可拉到 36 米俯瞰，按 **0** 回到跟随视角。详见[破防与雷纹](native/README.md#破防与雷纹)及[五招雷诀](native/README.md#五招雷诀)。
+**《松风台》0.9.0 · 离线单人**。按 **9** 进[霓裳衣橱](native/README.md#霓裳衣橱)，免费试穿六套时装。选好主色、辅色、绣线和头饰，再按回车穿上。七处野外按 **Y** 开启[寻踪](native/README.md#野外寻踪)，可安排刷怪范围、探洞、追灯、取宝，也能寻找游荡首领。按 **U** 自动修行，**B → 雷纹** 查看部位特效。回车入场，按 **4 → 5** 引爆雷印，长按 **J** 以第三剑挑飞小妖。滚轮向外或按 **-** 可拉到 36 米俯瞰，按 **0** 回到跟随视角。详见[破防与雷纹](native/README.md#破防与雷纹)及[五招雷诀](native/README.md#五招雷诀)。
 
 按 U 自动修行，或在照水镇和野外遇见八位[江湖同道](native/README.md#江湖同道)。按 T 近看云行舟的发饰、披帛和剑式。人间界有 15 个地点、70 种妖灵与 200 款装备。按 I 选定向掉落，化神后按 M → R 自选[巡猎路线](native/README.md#让角色自己换图)。
 

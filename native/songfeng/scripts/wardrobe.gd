@@ -28,6 +28,27 @@ var colour = Color(.033, .875, .836)
 var cloak = 0
 var worn = [-1, -1, -1, -1]
 var clock = .0
+const MATERIAL = preload("res://shaders/damask.gdshader")
+const HIDE = [
+	"Belt",
+	"Boots",
+	"Collar",
+	"Crane",
+	"Floral",
+	"JadeDrop",
+	"JadeSilk",
+	"Ornaments",
+	"Porcelain",
+	"SilkTie",
+	"Trim",
+	"CloudYoke",
+	"SilkVeil",
+	"Kingfisher"
+]
+var fitted = -1
+var looks = {}
+var tailoring = {}
+var saved = {}
 
 
 func dress(rig: Skeleton3D, player: AnimationPlayer):
@@ -84,6 +105,8 @@ func sync(g):
 		tiers.append(g.rarity[i] if g.gear[i] > 0 else -1)
 	temper = g.temper.duplicate()
 	fit(g.robe(), tiers, g.families)
+	if g.fashion.current >= 0:
+		costume(g.fashion, g.fashion.current, g.fashion.dyes[g.fashion.current])
 
 
 func garment(slot: int) -> MeshInstance3D:
@@ -98,6 +121,7 @@ func weapon() -> MeshInstance3D:
 func fit(rank: int, tiers: Array, schools = [0, 0, 0, 0]):
 	# Only instantiate a school when first equipped or viewed. The meshes
 	# remain on the shared skeleton so later swaps do not perform scene I/O.
+	clear_costume()
 	styles = schools.duplicate()
 	for n in styles:
 		if n > 0 and not items.has("Set%dBlade0" % n):
@@ -171,6 +195,65 @@ func fit(rank: int, tiers: Array, schools = [0, 0, 0, 0]):
 	return colour
 
 
+func clear_costume():
+	if fitted < 0:
+		return
+	plume.erase(tailoring[fitted])
+	for piece in looks[fitted]:
+		piece.hide()
+	for name0 in saved:
+		originals[name0].visible = saved[name0]
+	saved.clear()
+	fitted = -1
+
+
+func load_look(index: int):
+	var base = "Look" + str(index)
+	var tray = load("res://art/Silk/" + base + ".glb").instantiate()
+	var mat = ShaderMaterial.new()
+	mat.shader = MATERIAL
+	mat.set_shader_parameter("look", index)
+	mat.set_shader_parameter("stitches", load("res://art/Silk/Pattern%d.png" % index))
+	tailoring[index] = mat
+	var parts = []
+	for name0 in ["Silk", "Trim", "Comb"]:
+		var part = tray.find_child(base + name0, true, false)
+		part.owner = null
+		part.get_parent().remove_child(part)
+		skeleton.add_child(part)
+		part.skeleton = NodePath("..")
+		part.material_override = mat
+		part.extra_cull_margin = 2.1
+		parts.append(part)
+	looks[index] = parts
+	tray.free()
+
+
+func costume(fashion, index: int, design: Array):
+	if not looks.has(index):
+		load_look(index)
+	clear_costume()
+	for name0 in HIDE:
+		saved[name0] = originals[name0].visible
+		originals[name0].hide()
+	for name0 in ["Locks", "Wisps", "Frostlocks"]:
+		originals[name0].material_override.set_shader_parameter("dye_ratio", .0)
+	for part in items.values():
+		if not String(part.name).contains("Blade"):
+			part.hide()
+	var palette = fashion.palette(index, design)
+	var mat = tailoring[index]
+	for j in 5:
+		mat.set_shader_parameter(["primary", "secondary", "lining", "thread", "jewel"][j], rgb(palette[j]))
+	mat.set_shader_parameter("dusk", dusk)
+	fitted = index
+	for part in looks[index]:
+		part.show()
+	looks[index][2].visible = bool(design[3])
+	originals.Kingfisher.visible = not design[3]
+	plume.append(mat)
+
+
 func tick(t: float, light: Vector3, lantern = Vector4.ZERO):
 	clock = fmod(t, 4096.)
 	for mat in plume:
@@ -181,5 +264,7 @@ func tick(t: float, light: Vector3, lantern = Vector4.ZERO):
 
 func hour(amount: float):
 	dusk = amount
+	if fitted >= 0:
+		tailoring[fitted].set_shader_parameter("dusk", amount)
 	for part in items.values():
 		part.material_override.set_shader_parameter("dusk", amount)

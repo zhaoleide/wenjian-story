@@ -1,0 +1,79 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled;
+
+// Palette roles live on disconnected pieces, so colour changes stay within
+// the fabric they belong to even at a distance. The pattern is linear data.
+uniform sampler2D stitches : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec3 primary;
+uniform vec3 secondary;
+uniform vec3 lining;
+uniform vec3 thread;
+uniform vec3 jewel;
+uniform vec3 aura;
+uniform vec4 lantern;
+uniform float dusk;
+uniform float age;
+uniform int look;
+varying vec3 local;
+varying float role;
+
+void vertex() {
+    local=VERTEX;
+    role=dot(step(vec3(.5),COLOR.rgb),vec3(1.,2.,4.));
+}
+
+void fragment() {
+    int id=int(role+.5);
+    vec3 n=normalize(NORMAL);
+    if (dot(VIEW,n)<0.) n=-n;
+    float central=max(.0,dot(n,VIEW));
+    float rim=pow(1.-min(central,1.),3.13);
+    float key=dot(n,vec3(-.457,.685,.565));
+    float lit=smoothstep(.075,.217,key);
+    vec3 milk=vec3(.967,.881,.773);
+    vec3 cloth=id==1 ? primary : id==2 ? secondary : id==4 ? lining :
+        id==5 ? secondary*.24+vec3(.004,.005,.012) : id==7 ? milk :
+        id==6 ? jewel : id==3 ? thread : vec3(.006,.008,.015);
+    vec3 motif=texture(stitches,UV).rgb;
+    float shine=pow(max(0.,dot(n,normalize(VIEW+vec3(-.71,.53,.17)))),18.);
+    float needle=pow(max(0.,dot(n,normalize(VIEW+vec3(.39,.62,-.48)))),39.);
+    float pleat=sin(dot(local,vec3(53.,19.,4.)) + n.x*4.2);
+    float threadlight=.78+.18*pleat+.15*lit;
+    vec3 silk=cloth*mix(vec3(.451,.498,.632),vec3(1.127,1.053,1.031),
+        smoothstep(-.55,.71,key)*.678+.322*lit);
+    silk+=mix(milk,jewel,.33)*(.086*shine*threadlight+.057*rim);
+    float band=smoothstep(.33,.61,abs(dot(n,vec3(.34,.57,.73))));
+    float glint=pow(.5+.5*cos(local.y*13.+local.x*6.+age*1.83),15.);
+    vec3 metal=thread*(.39+.37*lit+.41*band+.287*rim+glint*.231) +
+        milk*(needle*.88+.25*shine+glint*.218);
+    float pulse=.53+.47*sin(age*4.6+local.y*14.+.86*sin(local.x*7.));
+    vec3 gem=jewel*(.671+.54*lit+.403*rim+.293*pulse)+milk*(needle+.27*shine);
+    if(id==6) silk=gem;
+    if(id==7) silk+=.24*needle;
+    // Snow fur casts a soft blue shadow at its roots.
+    if(look==2 && id==7) silk*=vec3(.917,.956,.995)*(.753+.247*lit);
+    if(id==3) silk=metal;
+    if (look==3) gem+=jewel*1.184*pow(pulse,5.);
+    float embroider=(id==1 || id==2 || id==4) ? 1. : 0.;
+    vec3 rgb=mix(silk,mix(secondary,gem,.511),motif.b*.92*embroider);
+    rgb=mix(rgb,mix(lining,milk,.687)*(.624+.389*lit),motif.g*embroider);
+    rgb=mix(rgb,metal,motif.r*embroider);
+    if(look==3) rgb+=gem*(.21+1.41*pulse*pulse*pulse)*(motif.r*.344+motif.g*.725+(id==6?.745:0.));
+    if(look==5) rgb+=jewel*.287*rim*(.59+.41*pulse);
+    if(id!=3 && id!=6) {
+        // Preserve highlights on ivory fabric under the warm daylight.
+        rgb*=1.-.183*smoothstep(.37,1.03,max(max(rgb.r,rgb.g),rgb.b));
+        rgb*=mix(.89,1.,smoothstep(.08,.64,central));
+    }
+    rgb*=mix(.638,1.,smoothstep(.054,.151,central));
+    float moon=max(.0,dot(n,vec3(-.68,.593,.35)));
+    rgb*=mix(vec3(1.),vec3(.545,.639,.956),dusk);
+    rgb+=dusk*rim*(vec3(.239,.427,.661)*moon+vec3(.276,.107,.069)*max(.0,n.x));
+    if(lantern.w>.0){
+        vec3 delta=(VIEW_MATRIX*vec4(lantern.xyz,1.)).xyz-VERTEX;
+        float brightness=clamp(.72*dot(n,normalize(delta))+.31,.0,1.);
+        float flame=lantern.w*(1.-smoothstep(.173,5.47,length(delta)))*(.12+.88*brightness);
+        rgb+=vec3(1.081,.461,.164)*flame*(.53*rgb+.124+.327*rim)*.862;
+    }
+    ALBEDO=clamp(rgb+aura*(.414*rim+.068*max(.0,-n.y)),vec3(.0),vec3(2.41));
+}

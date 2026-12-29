@@ -21,6 +21,23 @@ blender -b output/songfeng/YunWardrobe.blend --python-exit-code 1 --python tools
 - 在 `output/songfeng/Travellers.blend` 选择八位同道和对应的佩剑。[travellers.py](travellers.py) 与 [greetings.py](greetings.py) 共用云行舟的骨架规格，分别生成造型和 Walk、Bow、Gather、Rest 四段动作。野外战斗共用 [forms.gd](../../native/songfeng/scripts/forms.gd) 载入的剑招。
 - 重建后把 `output/songfeng/` 中的 `Regalia.glb`、`Finery.glb`、`Travellers.glb` 及 `assets/jianxian.glb` 复制到 `native/songfeng/art/`。保留骨骼名、动作名、形态键与同名 `.import` 设置。实时发色、衣料、剑光、日夜与技能以 Godot 为准。
 
+### 霓裳衣橱
+
+[tailor.py](tailor.py) 生成六套共用原角色骨骼的服饰，每套由衣料、配件和可切换头饰三个网格构成。顶点色保存部件类型，主色、辅色、绣线、宝石等八种材质在 [damask.gdshader](../../native/songfeng/shaders/damask.gdshader) 中着色。Blender 工程提供绑定与基础色预览。[damask.mjs](damask.mjs) 使用项目已有的 sharp 将原创矢量图案制成三个通道的遮罩，分别表示金属线、亮丝和撞色。保留每个文件同名的 .import 设置。
+
+~~~bash
+node tools/songfeng/damask.mjs
+blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/tailor.py
+python3 tools/songfeng/check_models.py output/songfeng/damask/Look*.glb
+cp output/songfeng/damask/Look*.glb output/songfeng/damask/Pattern*.png native/songfeng/art/Silk/
+godot --headless --editor --path native/songfeng --import
+CAPTURE_DIR="$PWD/output/songfeng/damask" godot --path native/songfeng --script "$PWD/tools/songfeng/capture/silk.gd" -- --probe
+cp output/songfeng/damask/Silk.png native/songfeng/art/Silk/
+godot --headless --editor --path native/songfeng --import
+~~~
+
+最后一张图集由 Godot 在透明背景上实际渲染，使用原角色、原动作和六套初始配色。仅重建一套可在 Blender 命令末尾加 `-- 3` 等编号。编号与 [fashion.gd](../../native/songfeng/scripts/fashion.gd) 相同，从 0 起。
+
 ### 地域装备与图标
 
 在备好角色骨架后，执行以下命令生成 Set1 到 Set9。也可在第一条命令的最后加 -- 7 只生成震泽套。每个 Blender 工程默认仅显示仙品。游戏中的套系序号、部位和品质顺序与 [treasures.gd](../../native/songfeng/scripts/treasures.gd) 一致，0 保留给松风。
@@ -64,7 +81,7 @@ blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemb
 blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/songfeng/check_blend.py
 ```
 
-0.8.0 完整的 `Shanhai.blend` 包含 9,519 个静态摆件与八处地形，重复物件共享网格。材质预览或渲染视图可查看打包的贴图。角色、天气、水面特效、动态草叶与战斗由游戏实时绘制。无图形模式导出会省略花草实例。给 `assemble.py` 加 `-- --world --proof` 可额外渲染一张全景。
+0.9.0 完整的 `Shanhai.blend` 包含 9,519 个静态摆件与八处地形，重复物件共享网格。材质预览或渲染视图可查看打包的贴图。角色、天气、水面特效、动态草叶与战斗由游戏实时绘制。无图形模式导出会省略花草实例。给 `assemble.py` 加 `-- --world --proof` 可额外渲染一张全景。
 
 | 工具 | 用途 |
 | --- | --- |
@@ -76,7 +93,7 @@ blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/son
 | [landscapes.py](landscapes.py)、[sanctuaries.py](sanctuaries.py)、[talismans.py](talismans.py) | 各地标志物、秘境、宝匣与法宝 |
 | [forge.py](forge.py)、[layout.py](layout.py) | 几何工具、场景坐标 |
 | [check_models.py](check_models.py) | 默认检查 124 个场景和生物模型，再校验十个换装文件的 204 个部件、四个新衣饰部件、八位同道与各自的佩剑，包括骨骼顺序、权重与动作 |
-| [test.py](test.py)、[package_mac.py](package_mac.py) | 50 组行为测试及 Mac 试玩包导出 |
+| [test.py](test.py)、[package_mac.py](package_mac.py) | 52 组行为测试及 Mac 试玩包导出 |
 
 空间以米计，glTF 使用 Y 轴向上、角色面向 +Z 的局部坐标。Blender 源文件中对应 `(x, -z, y)`。每件摆件的角度以度为单位，围绕竖轴旋转，`vertical` 指定额外的高度缩放。场景网格的 `COLOR_0` 保存顶点颜色，第一套 UV 对应贴图。导出后用 `round(UV2.x * 16)` 选择表面类型，用 `1 - UV2.y` 还原顶点遮蔽。[land.gd](../../native/songfeng/scripts/land.gd) 按部件名分配材质。
 
@@ -107,7 +124,7 @@ node tools/songfeng/catalogue/test.mjs preview/松风台-五境衣录.html --mov
 ```bash
 python3 tools/songfeng/check_models.py
 python3 tools/songfeng/test.py
-python3 tools/songfeng/package_art.py preview/问剑山海-松风台-0.8.0-工程.zip \
+python3 tools/songfeng/package_art.py preview/问剑山海-松风台-0.9.0-工程.zip \
   --mac output/songfeng/问剑山海-松风台-Mac.zip
 ```
 

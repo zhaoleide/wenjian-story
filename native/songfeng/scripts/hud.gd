@@ -713,6 +713,7 @@ func home():
 	button("soar", "自由御剑", Rect2(center + 6, middle + 257, 155, 51), false, "F", 19)
 	shortcut("flight", "巡游", "P", 302, height - 49, 113.)
 	shortcut("arts", "修行", "N", width - 417, 51, 112)
+	shortcut("fashion", "时装", "9", width - 663, 51, 112)
 	shortcut("journal", "妖录", "O", width - 540, 51, 112)
 	shortcut("gear", "装备", "B", width - 294, 51, 112)
 	shortcut("realm", "可突破" if g.ready() else "境界", "K", width - 169, 51, 123)
@@ -1024,6 +1025,7 @@ func icons():
 	shortcut("report", "战报", "C", width - 402, 194, 112)
 	shortcut("journal", "妖录", "O", width - 278, 194, 112)
 	shortcut("flight", "巡游", "P", width - 154, 194, 112)
+	shortcut("fashion", "时装", "9", width - 278, 241, 112)
 	if g.zone in Atlas.FIELDS:
 		shortcut("visit", "寻踪", "Y", width - 154, 241, 112)
 		if g.wild.ready(g.zone):
