@@ -6,7 +6,7 @@
 
 **[下载《松风台》Mac 最新试玩包](https://github.com/zhaoleide/wenjian-story/releases/latest/download/Wenjian-Songfeng-macOS.zip)** · [历次发布](https://github.com/zhaoleide/wenjian-story/releases) · [安装与操作](native/README.md)
 
-**《松风台》0.5.0 · 离线单人**。长按 J 看流云三连，按 U 自动修行，或到照水镇遇见八位[江湖同道](native/README.md#江湖同道)。按 T 近看云行舟的发饰、披帛和剑式。人间界有 15 个地点、70 种妖灵与 200 款装备。按 I 选定向掉落，化神后按 M → R 自选[巡猎路线](native/README.md#让角色自己换图)。
+**《松风台》0.5.0 · 离线单人**。长按 J 看流云三连，按 U 自动修行，或在照水镇和野外遇见八位[江湖同道](native/README.md#江湖同道)。按 T 近看云行舟的发饰、披帛和剑式。人间界有 15 个地点、70 种妖灵与 200 款装备。按 I 选定向掉落，化神后按 M → R 自选[巡猎路线](native/README.md#让角色自己换图)。
 
 Mac 版支持 macOS 12 及以上的 Apple 芯片和 Intel 机型，使用本地临时签名，未经 Apple 公证。更新可沿用 0.4.0 存档。下方的网页版《归灯》独立保存进度。
 

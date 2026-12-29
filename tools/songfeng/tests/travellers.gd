@@ -3,6 +3,45 @@ const Atlas = preload("res://scripts/atlas.gd")
 const ROSTER = "res://art/Travellers.glb"
 
 
+func rendered_labels(people) -> Array:
+	var boxes = []
+	app.hud.draw.connect(func(): people.draw_labels(app.hud, boxes), CONNECT_ONE_SHOT)
+	await refresh()
+	return boxes
+
+
+func walk_up(people):
+	var g = app.game
+	app.start(false, Atlas.TOWN)
+	var host = people.guests[0]
+	host.at(Atlas.TOWN, g.pos + Vector2(-1.23, -3.11))
+	host.wait = .0
+	host.talk_cooldown = .0
+	people.hush = .0
+	app.simulate(.087, Vector2.UP)
+	var boxes = await rendered_labels(people)
+	check(g.engaged and host.speech == people.ROSTER[0][2], "walking greeting")
+	check(boxes.any(func(b): return b.size.y > 50.), "show a greeting after movement")
+	app.start(false, 1)
+	var duel = people.hunts[0]
+	var center = Atlas.xz(duel.actor.position).lerp(duel.prey.pos, .5)
+	g.pos = center + Vector2(.0, 3.72)
+	app.simulate(.061, Vector2.UP)
+	check(g.engaged and duel.visible, "walking past a field hunt")
+	var nearby = g.foes[0]
+	nearby.active = true
+	nearby.pos = g.pos + Vector2(2., .0)
+	app.simulate(.024)
+	check(not duel.visible, "clear the space for nearby attacks")
+	nearby.pos = g.pos + Vector2(13., .0)
+	nearby.warning = .447
+	app.simulate(.024)
+	check(not duel.visible, "respect a distant telegraph")
+	nearby.warning = .0
+	app.simulate(.024)
+	check(duel.visible, "restore onlookers after combat ends")
+
+
 func run():
 	app = load("res://scene/Songfeng.tscn").instantiate()
 	app.rehearsal = true
@@ -93,6 +132,7 @@ func run():
 		check(people.visible and people.guests.size() > 0, "restore while playing")
 		app.start(false, 3)
 		check(people.guests.is_empty(), "leave boss rooms clear")
+		await walk_up(people)
 		app.home()
 		check(not people.visible and people.guests.is_empty(), "home cleanup")
 	print("TRAVELLERS ", failures.size(), " failures • ", seen.size(), " on screen • ", states.keys())

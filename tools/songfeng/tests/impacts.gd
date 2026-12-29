@@ -1,6 +1,30 @@
 extends "controls.gd"
 
 
+func warning_surfaces(fx):
+	for district in app.Atlas.FIELDS:
+		var p = app.Atlas.stop(district)
+		fx.district = district
+		for radius in [1.871, 4.347]:
+			fx.handle({"kind": "warning", "at": p, "radius": radius, "id": -1})
+			var stamp = fx.warnings[-1]
+			var tris = stamp.mesh.get_faces()
+			var valid = tris.size() >= 6
+			for i in range(0, tris.size(), 3):
+				var mid = (tris[i] + tris[i + 1] + tris[i + 2]) / 3.
+				for local in [tris[i], tris[i + 1], tris[i + 2], mid]:
+					var point = stamp.transform * local
+					var lift = point.y - app.Atlas.level(district, Vector2(point.x, point.z))
+					valid = valid and lift > .017 and lift < .073
+			check(valid, "visible warning on slope %d, radius %.3f" % [district, radius])
+			fx.wipe()
+	for district in [0, 14]:
+		fx.district = district
+		fx.handle({"kind": "warning", "at": Vector2.ZERO, "radius": 3., "id": 9})
+		check(fx.warnings[9].mesh == fx.plane, "flat arenas keep shared plane")
+		fx.wipe()
+
+
 ## Character scale is in metres. Measure the equipped mesh, including school blades.
 func run():
 	app = load("res://scene/Songfeng.tscn").instantiate()
@@ -92,6 +116,7 @@ func run():
 		check(art.active.any(func(a): return a.what == "debris"), "stone fragments")
 		fx.wipe()
 	check(ground == 5, "ground and air are separate")
+	warning_surfaces(fx)
 	for i in 48:
 		fx.handle(finisher)
 		art.advance(.036, app.camera)

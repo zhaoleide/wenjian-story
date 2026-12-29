@@ -51,6 +51,7 @@ var age = .0
 var zone = -1
 var quality = -1
 var hush = .0
+var combat = false
 
 
 func clear():
@@ -64,6 +65,7 @@ func clear():
 	hide()
 	age = .0
 	hush = .0
+	combat = false
 	zone = -1
 	quality = -1
 
@@ -275,10 +277,28 @@ func step(dt: float, app):
 				stroll(guest, dt, app)
 
 
-func compose(cam: Camera3D, hero: Vector3, combat = false):
+func needs_clear_view(game) -> bool:
+	# Trial.engaged also records ordinary movement and stays set for the
+	# rest of a visit. Only active threats should interrupt sightseeing.
+	if zone not in Atlas.FIELDS:
+		return false
+	if game.mode >= 0 or game.revive > .0 or not game.hazards.is_empty():
+		return true
+	for foe in game.foes:
+		if foe.hp <= 0:
+			continue
+		if foe.warning > .0 or foe.lunge > .0:
+			return true
+		if foe.active and foe.pos.distance_squared_to(game.pos) < 100.:
+			return true
+	return false
+
+
+func compose(cam: Camera3D, hero: Vector3, game):
 	# A passerby between camera and protagonist should never conceal a tell.
 	if not visible:
 		return
+	combat = needs_clear_view(game)
 	var eye = Atlas.xz(cam.global_position)
 	var line = Atlas.xz(hero) - eye
 	var span = maxf(.01, line.length_squared())
@@ -295,7 +315,7 @@ func compose(cam: Camera3D, hero: Vector3, combat = false):
 
 
 func draw_labels(h, occupied: Array):
-	if not visible or h.g.engaged:
+	if not visible or combat:
 		return
 	var cam = h.app.camera
 	var spoken = false

@@ -13,7 +13,7 @@ func run():
 	var target = g.foes[0]
 	target.hp = 100000
 	target.maximum = target.hp
-	target.pos = g.pos + Vector2.RIGHT * 1.9
+	target.pos = g.pos + Vector2.RIGHT * 2.1
 	var enemy = app.living[target.id]
 	enemy.advance(.57, target)
 	g.chain = 3
@@ -33,6 +33,14 @@ func run():
 		var anchor = target.pos
 		var q = enemy.recoil.global_position - enemy.global_position
 		check(q.x > .057 and q.y > .123, "real event launches away from sword")
+		enemy.advance(.057, target)
+		var chest = Vector3.UP * target.chest_height()
+		app.select(app.camera.unproject_position(enemy.recoil.to_global(chest)))
+		check(g.selected == target and g.pursuing, "select the airborne silhouette")
+		g.focus(null, false)
+		app.select(app.camera.unproject_position(enemy.to_global(chest)))
+		check(g.selected == target and g.pursuing, "preserve the grounded target")
+		g.focus(null, false)
 		enemy.advance(.611, target)
 		check(
 			enemy.recoil.transform.is_equal_approx(Transform3D.IDENTITY) and target.pos == anchor,
@@ -102,6 +110,9 @@ func run():
 				types[model.kind] = true
 				model.free()
 		check(types.size() == 8 and saved == g.snapshot(), "all families no reward mutation")
+		target.hp = 0
+		app.select(app.camera.unproject_position(enemy.global_position + chest))
+		check(g.selected != target, "fallen figures cannot intercept a click")
 	print("REACTIONS ", failures.size(), " failures • ", types.size(), " families")
 	await app.song.release_audio()
 	app.queue_free()

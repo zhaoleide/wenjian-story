@@ -1,6 +1,54 @@
 extends "controls.gd"
 
 
+func transitions(g, lens, track):
+	# A dragon's final floor markers outlive its windup. At the end of a
+	# simultaneous finisher the camera normally moves back toward the hero.
+	g.realm = 4
+	g.level = 85
+	g.journal.wins.fill(1)
+	app.start(false, 14)
+	g.spawn(-1)
+	g.boss.phase_two = true
+	g.invocation(g.boss)
+	g.resolve_hazards(1.14)
+	check(g.boss.warning <= .0 and not g.hazards.is_empty(), "delayed dragon marks")
+	var cue = {"kind": "cast", "slot": 3, "span": 1., "at": g.pos, "to": g.pos + Vector2.UP * 4.}
+	lens.cue(cue, false)
+	lens.aim(1., "play", app.hero, g)
+	check(lens.cinema.pull >= .0, "keep the floor visible until the last marker")
+	g.hazards.clear()
+	lens.cue(cue, false)
+	lens.aim(1., "play", app.hero, g)
+	check(lens.cinema.pull < -.04, "allow a close finish on clear ground")
+
+	var event = {"slot": 0, "rig": "knight", "critical": true}
+	track.sounds = true
+	track.tick(3., false, false)
+	track.contact(event)
+	track.play("quake")
+	check("clash" in track.lockout and "quake" in track.lockout, "contact before warp")
+	app.start(false, 4)
+	check(
+		not track.lockout.has("quake") and track.collision_until <= track.phase,
+		"arrival resets sound gates"
+	)
+	check(
+		track.players.all(func(p): return not p.playing or p.stream == track.library.gust),
+		"arrival silences the last encounter"
+	)
+	check(
+		track.day.playing and track.air.playing and "gust" in track.lockout, "keep music, wind and arrival"
+	)
+	app.simulate(.1, Vector2.UP)
+	check(track.bed == .0, "town walks keep exploration music")
+	track.contact(event)
+	app.home()
+	check(
+		track.lockout.is_empty() and not track.players.any(func(p): return p.playing), "home clears impacts"
+	)
+
+
 func run():
 	app = load("res://scene/Songfeng.tscn").instantiate()
 	app.rehearsal = true
@@ -99,6 +147,7 @@ func run():
 		app.simulate(.127)
 		app.home()
 		check(lens.cinema.remaining <= .0 and lens.cinema.shot < 0 and lens.shake == 0., "no home carry")
+	transitions(g, lens, track)
 	if track.has_method("contact"):
 		track.sounds = true
 		track.tick(2., false, false)

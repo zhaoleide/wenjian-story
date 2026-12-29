@@ -17,6 +17,7 @@ var trace = shader(TRACE)
 var emblem = shader(EMBLEM)
 var shade = shader(CONTACT)
 var plane: PlaneMesh
+var warning_grid: Array
 var quad: QuadMesh
 var crescent: ArrayMesh
 var wheel: ArrayMesh
@@ -70,6 +71,11 @@ func _ready():
 	rng.seed = 7522
 	plane = PlaneMesh.new()
 	plane.size = Vector2.ONE
+	var grid = PlaneMesh.new()
+	grid.size = Vector2.ONE
+	grid.subdivide_width = 9
+	grid.subdivide_depth = 9
+	warning_grid = grid.get_mesh_arrays()
 	quad = QuadMesh.new()
 	quad.size = Vector2.ONE
 	crescent = sweep_mesh(3.514, 32, 1.4)
@@ -162,6 +168,20 @@ func sigil(p: Vector3, r: float, type: float, color: Color) -> MeshInstance3D:
 	n.set_instance_shader_parameter("rune", type)
 	n.set_instance_shader_parameter("ink", color)
 	return n
+
+
+func warning_surface(stamp: MeshInstance3D, center_height: float) -> ArrayMesh:
+	# Fit once at spawn. The shader still counts down in the original UV
+	# space, so the outer edge keeps the gameplay radius on a slope.
+	var arrays = warning_grid.duplicate()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for i in vertices.size():
+		var p = stamp.transform * vertices[i]
+		vertices[i].y = Atlas.level(district, Vector2(p.x, p.z)) - center_height
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var mesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 func orient(n: Node3D, direction: Vector3):
@@ -306,6 +326,8 @@ func handle(e: Dictionary):
 				comets(p, Vector3.UP, TURQUOISE, 23, 2.67)
 		"warning":
 			var n = sigil(p + Vector3.UP * .04, e.radius, 0., Color(ROSE, .85))
+			if district in Atlas.FIELDS:
+				n.mesh = warning_surface(n, p.y)
 			warnings[e.id] = n
 		"impact":
 			circle(p, e.radius * 1.13, Color(ROSE, .801), .32, 0., 2.)

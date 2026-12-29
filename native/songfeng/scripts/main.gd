@@ -283,7 +283,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
 	sync(0.)
 	hero_pose(.001)
 	land.eye(camera.position, hero.position)
-	people.compose(camera, hero.position, game.engaged)
+	people.compose(camera, hero.position, game)
 	hud.queue_redraw()
 
 
@@ -298,6 +298,7 @@ func clean_world():
 	echo.wipe()
 	companion.clear()
 	people.clear()
+	song.clear_effects()
 	for node in actors.get_children():
 		node.hide()
 		node.queue_free()
@@ -637,18 +638,25 @@ func select(p: Vector2):
 	var pick = null
 	var nearest = INF
 	for s in game.foes:
-		var center = Atlas.world(game.zone, s.pos, s.chest_height())
-		if camera.is_position_behind(center):
+		if s.hp <= 0:
 			continue
-		var screen = camera.unproject_position(center)
-		var w = screen.distance_to(
-			camera.unproject_position(center + camera.global_basis.x * s.size() * .84)
-		)
-		var radius = maxf(31., w)
-		var d = (screen - p).length()
-		if d < radius and d < nearest:
-			nearest = d
-			pick = s
+		# A launch displaces the visible chest, while the stable ground
+		# anchor remains selectable throughout the same reaction.
+		var centers = [Atlas.world(game.zone, s.pos, s.chest_height())]
+		var model = living.get(s.id)
+		if model and model.recoil.duration > .0:
+			centers.append(model.recoil.to_global(Vector3.UP * s.chest_height()))
+		for center in centers:
+			if camera.is_position_behind(center):
+				continue
+			var screen = camera.unproject_position(center)
+			var w = screen.distance_to(
+				camera.unproject_position(center + camera.global_basis.x * s.size() * .84)
+			)
+			var d = screen.distance_to(p)
+			if d < maxf(31., w) and d < nearest:
+				nearest = d
+				pick = s
 	if pick:
 		game.focus(pick, true)
 	else:
@@ -1018,8 +1026,9 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 			var left = hud.book.shine
 			camera.ceremony = smoothstep(.0, .5, hud.book.RITE_TIME - left) * smoothstep(.003, .502, left)
 			camera.aim(step, camera_mode, hero, game)
-		people.compose(camera, hero.position, game.engaged)
+		people.compose(camera, hero.position, game)
 		land.eye(camera.position, hero.position)
 	song.quiet = offscreen or mode == "pause"
-	song.tick(dt, mode == "play" and game.engaged, mode == "play" and game.running)
+	var battle = mode == "play" and game.zone != Atlas.TOWN and game.engaged
+	song.tick(dt, battle, mode == "play" and game.running)
 	hud.tick(dt)

@@ -212,6 +212,15 @@ func handle(e: Dictionary):
 			play("gust", .194, 1.31)
 
 
+func clear_effects():
+	# Wind and music use dedicated players and keep their continuous fades.
+	for player in players:
+		player.stop()
+	lockout.clear()
+	collision_until = -1.
+	progress = .0
+
+
 func silence():
 	for player in get_children():
 		player.stop()

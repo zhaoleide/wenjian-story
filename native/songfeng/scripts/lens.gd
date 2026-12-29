@@ -249,7 +249,9 @@ func aim(dt: float, mode: String, model: Node3D, g):
 	var tilt = pitch
 	var travel = radius
 	if combat and enabled:
-		cinema.pose(dt, radius, g.boss != null and g.boss.warning > .0)
+		# Staggered floor marks can outlast the boss's own warning.
+		var danger = not g.hazards.is_empty() or (g.boss != null and g.boss.warning > .0)
+		cinema.pose(dt, radius, danger)
 		turn += cinema.swing
 		tilt += cinema.raise
 		travel += cinema.pull
