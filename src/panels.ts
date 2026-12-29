@@ -496,7 +496,7 @@ export class Panels {
           `<button data-do="chapter-${k}" class="${i === k ? 'selected' : ''}" ${k > f ? 'disabled' : ''}><i>${regions[k].chapter}</i>${k > f ? '尚未抵达' : b.title}<span>${k > f ? icon('lock', 14) : s.wishes[k] === 2 ? icon('star', 16) : k < f ? icon('check', 17) : '今'}</span></button>`
       )
       .join('')
-    const lines = (ls: Line[]) => ls.map(([n, t]) => `<p><b>${names[n]}</b>${t}</p>`).join('')
+    const lines = (ls: Line[]) => ls.map(([n, t]) => `<p><b>${names[n]}</b>${j.dialogueText(t)}</p>`).join('')
     const moments = story.steps
       .slice(0, done ? story.steps.length : s.step)
       .map(q => {

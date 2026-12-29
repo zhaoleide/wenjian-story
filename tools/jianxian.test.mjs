@@ -83,6 +83,24 @@ test('称呼随外观切换，不修改章节原文、主角姓名或原存档',
   assert(parseProgress(before))
 })
 
+test('终章回想按当前外观称呼两位同门，切换后仍可重读原文', async () => {
+  const { Game, endings } = await import('./logic.mjs')
+  const g = new Game()
+  g.save.ending = 1
+  const j = g.journey
+  j.recall()
+  j.advance(-1, true)
+  j.advance(1)
+  j.advance(-1, true)
+  assert(j.scene.memory)
+  assert.match(j.read[1], /师姐妹/)
+  g.appearance = 'swordsman'
+  assert.match(j.read[1], /师姐弟/)
+  assert.deepEqual(j.read, endings[1].response.at(-1))
+  j.advance()
+  assert.equal(g.save.ending, 1)
+})
+
 async function loadCast() {
   const { build } = await import('esbuild')
   const bundle = await build({
