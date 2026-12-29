@@ -2,7 +2,7 @@ import * as T from 'three'
 import { $, clamp, reduced, rnd, TAU } from './common'
 import { Brush, polar, vec } from './paint'
 import { orbit } from './fxShape'
-import { Swordsman } from './hero'
+import type { PlayerModel } from './hero'
 import { RelicLight } from './relicLight'
 import { courtMap } from './world'
 import { mounts } from './mounts'
@@ -89,7 +89,6 @@ const framing = {
 }
 export class MountGallery {
   private scene = new T.Scene()
-  private rider = new Swordsman()
   private regalia = new RelicLight(this.scene)
   private camera = new T.OrthographicCamera(-4, 4, 3, -3, 0.1, 48)
   private backdrop = horizon()
@@ -100,7 +99,7 @@ export class MountGallery {
   private time = 0
   private dressing = false
   private height = 0
-  constructor() {
+  constructor(private rider: PlayerModel) {
     const sun = new T.DirectionalLight(0xffedd8, 2.17)
     sun.position.set(4, 7, 4)
     sun.castShadow = true
@@ -119,6 +118,13 @@ export class MountGallery {
     edge.position.y = -0.213
     this.scene.add(this.rider.root, base, edge, new T.HemisphereLight(0xf3faff, 0xb9ddeb, 1.76), sun, this.rim)
     this.scene.background = this.backdrop
+  }
+  useHero(rider: PlayerModel) {
+    if (rider === this.rider) return
+    this.rider.root.removeFromParent()
+    this.rider = rider
+    this.scene.add(rider.root)
+    this.regalia.reset()
   }
   draw(stage: Stage, g: Game, ui: StableUI, dt: number) {
     const rect = $('paddock').getBoundingClientRect()
@@ -216,7 +222,7 @@ export class MountGallery {
     h.halo.forEach(m => (m.visible = false))
     h.relics.wear(ui.items)
     h.pose(t, moving, attack, combo, false, 0, 0, false)
-    if (ui.pose === 0) h.presentBlade(t)
+    if (ui.pose === 0) h.presentBlade?.(t)
     const f = this.mist,
       robe = h.relics.styles[1]
     const accent = robe ?? h.relics.styles.find(Boolean),
@@ -224,7 +230,7 @@ export class MountGallery {
     this.rim.color.setHex(accent?.edge ?? 0x9cecfc)
     f.band(origin, 3.894, 0.022, 0xffd187, 0.84, 0, TAU, 0.014, 0.84, 128)
     f.band(origin, 3.756, 0.065, c, 0.61, 0, TAU, 0.016, 0.02, 128)
-    for (let k = 0; k < 46; k++) {
+    for (let k = 0; k < (ui.closeUp ? 12 : 46); k++) {
       const a = k * 2.3999
       const v = (k * 0.688 + (reduced ? 0 : t * 0.119)) % 1
       const pt = polar(origin, a, 2.3 + (k % 4) * 0.45, 0.13 + v * 3.369)
@@ -232,9 +238,13 @@ export class MountGallery {
       f.glow(pt, 0.034, 0xffebbb, 0.74 * Math.sin(v * Math.PI))
     }
     this.shade.glow(vec(origin, 0.039), 1.28, 0x071621, 0.89, true)
-    this.regalia.draw(h, f, t, moving, !!attack, false)
+    this.regalia.draw(h, f, t, moving, !!attack, false, ui.closeUp)
     this.shade.draw()
     f.draw()
+    if (ui.closeUp) {
+      this.render(stage, rect, [1.45, 2.52, 1.31, 0], 1.06, ui.angle)
+      return
+    }
     const span = robe ? robe.depth : 0
     const top =
       Math.max(3.01, 2.21 + 0.298 * Math.min(5, span) + 0.162 * Math.max(0, span - 5) + (span >= 5 ? 0.298 : 0)) +

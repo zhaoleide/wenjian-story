@@ -2,18 +2,20 @@
 <link rel="icon" href="data:,">
 <meta charset="utf-8">
 <link rel="stylesheet" href="../style.css">
-<canvas id="game"></canvas><div hidden><div id="cover"></div><div id="loading"></div><img id="logo"><button id="start-btn"></button></div>
+<canvas id="game"></canvas><div hidden><div id="cover" hidden><div id="appearance"></div></div><div id="loading"></div><img id="logo"><button id="start-btn"></button></div>
 <script type="module">
 import {startCover} from '../src/cover'
 import {Stage} from '../src/scene'
+import {Cast} from '../src/appearance'
 import {loadFloors} from '../src/world'
 import {learned,spellIds} from '../src/data'
 import {newSave} from '../src/gear'
 import {Game,idle} from '../src/sim'
 const opt=new URLSearchParams(location.search)
-const {renderer,resize}=startCover()
-await loadFloors()
-const stage=new Stage(renderer,Number(opt.get('id'))||0)
+const appearance = opt.get('hero') === 'swordsman' ? 'swordsman' : 'jianxian'
+const {renderer,resize}=startCover(appearance)
+const [hero] = await Promise.all([new Cast().prepare(appearance),loadFloors(renderer)])
+const stage=new Stage(renderer,Number(opt.get('id'))||0,hero)
 const data=newSave()
 data.clears.fill(1)
 data.level=23
@@ -27,6 +29,7 @@ if(opt.has('gear')) {
   }))
 }
 const g=new Game(data,491)
+g.appearance=appearance
 g.enter(stage.world.id)
 g.mode='fight'
 Object.assign(g.player,{x:0,z:2.5,a:opt.has('face')?Number(opt.get('face')):Math.PI})
@@ -80,7 +83,7 @@ function step(dt){
  g.events=[];g.notices=[];stage.draw(g,dt,null)
 }
 window.advanceTime=ms=>{for(let j=0;j<Math.round(ms/1000*60);j++)step(1/60)}
-window.render_game_to_text=()=>JSON.stringify({fps:Math.round(count*1000/(performance.now()-start)),draws:renderer.info.render.calls,tris:renderer.info.render.triangles,models:stage.actors.size,effects:[stage.effects.base.g.drawRange.count,stage.effects.light.g.drawRange.count,stage.effects.danger.g.drawRange.count],...g.state()})
+window.render_game_to_text=()=>JSON.stringify({appearance,fps:Math.round(count*1000/(performance.now()-start)),draws:renderer.info.render.calls,tris:renderer.info.render.triangles,models:stage.actors.size,effects:[stage.effects.base.g.drawRange.count,stage.effects.light.g.drawRange.count,stage.effects.danger.g.drawRange.count],...g.state()})
 window.cast=id=>{if(spellIds.includes(id))g.bind(id,0);return g.cast(id,input)}
 function tick(now){count++;if(!manual)step(Math.min((now-last)*.001,.05));last=now;requestAnimationFrame(tick)}
 step(.0001)

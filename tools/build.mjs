@@ -9,7 +9,7 @@ const js = (
     target: 'es2020',
     write: false,
     legalComments: 'inline',
-    loader: { '.mp3': 'dataurl', '.webp': 'dataurl', '.woff2': 'dataurl' },
+    loader: { '.glb': 'dataurl', '.mp3': 'dataurl', '.webp': 'dataurl', '.woff2': 'dataurl' },
   })
 ).outputFiles[0].text
 const html = read('index.html', 'utf8')

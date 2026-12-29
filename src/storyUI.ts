@@ -12,7 +12,7 @@ export const portrait = (n: number) =>
   n === 11
     ? '<i class="speaker-image courier"></i>'
     : n < 6
-      ? '<i class="speaker-image" style="background-position:' +
+      ? '<i class="speaker-image' + (n === 0 ? ' hero-face' : '') + '" style="background-position:' +
         (n % 3) * 50 +
         '% ' +
         Math.floor(n / 3) * 100 +

@@ -6,7 +6,7 @@ import { Companions } from './companions'
 import { Effects } from './effects'
 import { Model, gold } from './geometry'
 import type { Game } from './sim'
-import { Swordsman } from './hero'
+import type { PlayerModel } from './hero'
 import { RelicLight } from './relicLight'
 import { MountRack } from './mountModels'
 import { Players } from './players'
@@ -43,12 +43,13 @@ export class Stage {
   talking = 0
   profile = 0
   conversation?: Pos
-  hero = new Swordsman()
   regalia = new RelicLight(this.scene)
   zoom = 1.56
   altitude = 0
   steeds = new MountRack()
-  skySword = this.hero.relics.skySword
+  get skySword() {
+    return this.hero.relics.skySword
+  }
   bossZoom = 1
   pan = new T.Vector3()
   cursor = new T.Vector2()
@@ -56,7 +57,8 @@ export class Stage {
   plane = new T.Plane(new T.Vector3(0, 1, 0), 0)
   constructor(
     public renderer: T.WebGLRenderer,
-    id: number
+    id: number,
+    public hero: PlayerModel
   ) {
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFSoftShadowMap
@@ -114,6 +116,13 @@ export class Stage {
   project(p: Pos, h: number) {
     const v = new T.Vector3(p.x, h + this.floor(p.x,p.z), p.z).project(this.lens)
     return { x: ((v.x + 1) * innerWidth) / 2, y: ((1 - v.y) * innerHeight) / 2 }
+  }
+  useHero(hero: PlayerModel) {
+    if (this.hero === hero) return
+    this.hero.root.removeFromParent()
+    this.hero = hero
+    this.scene.add(hero.root)
+    this.regalia.reset()
   }
   reset(id: number) {
     if (id !== this.world.id) {
@@ -206,7 +215,6 @@ export class Stage {
     this.skySword.visible = this.altitude > 0.06
     this.hero.root.position.set(p.x, floor(p.x, p.z) + this.altitude, p.z)
     this.hero.root.rotation.y = p.a
-    this.hero.pose(this.clock, p.move && !inAir, p.attack, p.combo, p.dash > 0, p.casting, fx.art, p.contact, inAir)
     this.hero.root.rotation.x = p.life <= 0 ? 1.45 : 0
     const steed = g.stable.riding && g.stable.active
     if (steed) {
@@ -216,7 +224,10 @@ export class Stage {
       rig.pose(this.clock, dt, p.move, inAir)
       this.skySword.visible = false
       this.hero.sit(this.clock, rig.seat, p.move, inAir)
-    } else this.steeds.hide()
+    } else {
+      this.steeds.hide()
+      this.hero.pose(this.clock, p.move && !inAir, p.attack, p.combo, p.dash > 0, p.casting, fx.art, p.contact, inAir)
+    }
     const alive = new Set<number>()
     for (const e of g.mobs) if (e.hp > 0) alive.add(e.uid)
     for (const [id, model] of this.actors) {

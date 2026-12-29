@@ -212,7 +212,10 @@ const patterns: Pattern[][] = [
   ['cleave', 'beam', 'barrage', 'pounce', 'slam'],
   ['nova', 'deluge', 'beam', 'summon', 'pounce', 'barrage'],
 ]
+export type Appearance = 'jianxian' | 'swordsman'
 export class Game {
+  // Presentation preference, deliberately separate from the three story saves.
+  appearance: Appearance = 'jianxian'
   box: Gearbox
   random: () => number
   mode: Mode = 'ready'

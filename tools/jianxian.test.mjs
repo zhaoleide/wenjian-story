@@ -1,0 +1,221 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+// Inspect the shipped file, not a temporary scene in Blender. The browser must
+// never need a filesystem, a decoder service or a separate texture download.
+function model() {
+  const file = readFileSync('assets/jianxian.glb')
+  assert.equal(file.readUInt32LE(0), 0x46546c67)
+  assert.equal(file.readUInt32LE(4), 2)
+  assert.equal(file.readUInt32LE(8), file.length)
+  assert(file.length < 4 * 1024 * 1024, '角色文件超出离线版预算')
+  return JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)))
+}
+
+test('女剑仙使用独立骨架、蒙皮权重、内嵌材质和可换装的佩剑', () => {
+  const doc = model()
+  assert(doc.buffers.every(b => !b.uri))
+  assert(doc.images.length >= 2 && doc.images.every(i => i.bufferView != null && !i.uri))
+  const names = new Set(doc.skins.flatMap(s => s.joints.map(n => doc.nodes[n].name)))
+  for (const bone of ['Hips', 'Spine', 'Chest', 'Head', 'Ponytail3', 'Blade', 'Apron2']) assert(names.has(bone), bone)
+  for (const side of ['L', 'R'])
+    for (const joint of ['Shoulder', 'Arm', 'Forearm', 'Hand', 'Thigh', 'Calf', 'Foot', 'Ribbon3', 'Hem2', 'Fold'])
+      assert(names.has(joint + side), joint + side)
+  const parts = doc.meshes.flatMap(m => m.primitives)
+  let triangles = 0
+  for (const part of parts) {
+    for (const attr of ['JOINTS_0', 'WEIGHTS_0', 'POSITION', 'NORMAL'])
+      assert.notEqual(part.attributes[attr], undefined)
+    triangles += doc.accessors[part.indices].count / 3
+  }
+  assert(triangles > 4000 && triangles <= 52000, triangles + ' triangles')
+  assert(doc.materials.some(m => m.name === 'Jian'))
+  const face = doc.meshes.find(m => m.name === 'Face')
+  assert(face.extras.targetNames.includes('Blink') && face.primitives[0].targets[0].POSITION != null)
+  assert(doc.materials.some(m => m.name === 'Face' && m.pbrMetallicRoughness.baseColorTexture))
+})
+
+test('动作库覆盖步态、挥砍、施法、腾空和骑乘，动作轨道可以混合', () => {
+  const { animations, nodes } = model()
+  const moving = clip => new Set(clip.channels.map(c => nodes[c.target.node].name))
+  for (const name of [
+    'Idle',
+    'Run',
+    'Cut',
+    'Return',
+    'Cleave',
+    'Raise',
+    'Thrust',
+    'Sweep',
+    'Ward',
+    'Dodge',
+    'Fly',
+    'Ride',
+  ]) {
+    const clip = animations.find(a => a.name === name)
+    assert(clip, name)
+    assert(moving(clip).has('Hips') && moving(clip).has('Chest'), name)
+  }
+  const run = moving(animations.find(a => a.name === 'Run'))
+  for (const bone of ['ThighR', 'CalfR', 'FootR', 'ForearmL', 'Ponytail3', 'Ribbon3L', 'Hem2R', 'FoldL', 'FoldR'])
+    assert(run.has(bone), bone)
+})
+
+test('称呼随外观切换，不修改章节原文、主角姓名或原存档', async () => {
+  const { Game, parseProgress } = await import('./logic.mjs')
+  const g = new Game()
+  const before = JSON.stringify(g.snapshot())
+  const script = [
+    [2, '师弟，你来迟了。师弟五文。'],
+    [0, '师姐，我叫云行舟。'],
+  ]
+  g.journey.show(script)
+  assert.equal(g.appearance, 'jianxian')
+  assert.deepEqual(g.journey.read, [2, '师妹，你来迟了。师妹五文。'])
+  g.appearance = 'swordsman'
+  assert.equal(g.journey.read[1], '师弟，你来迟了。师弟五文。')
+  g.appearance = 'jianxian'
+  g.journey.advance()
+  assert.deepEqual(g.journey.read, script[1])
+  g.journey.advance()
+  assert.equal(JSON.stringify(g.snapshot()), before)
+  assert(parseProgress(before))
+})
+
+async function loadCast() {
+  const { build } = await import('esbuild')
+  const bundle = await build({
+    stdin: {
+      contents: `
+      export {SwordImmortal} from './src/swordImmortal'
+      export {swingAt} from './src/swing'
+      export {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+      export {Vector3} from 'three'`,
+      resolveDir: process.cwd(),
+    },
+    write: false,
+    bundle: true,
+    format: 'cjs',
+    platform: 'node',
+  })
+  const mod = { exports: {} }
+  // Textures are decoded and drawn in the browser suite. These structural
+  // checks need only the geometry, actions, and embedded image containers.
+  new Function('module', 'self', 'createImageBitmap', bundle.outputFiles[0].text)(mod, globalThis, async () => ({
+    width: 1,
+    height: 1,
+  }))
+  const { SwordImmortal, GLTFLoader, Vector3 } = mod.exports
+  const data = readFileSync('assets/jianxian.glb')
+  const template = await new GLTFLoader().parseAsync(
+    data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+    ''
+  )
+  return { make: () => new SwordImmortal(template), Vector3, swingAt: mod.exports.swingAt }
+}
+
+test('场景和试衣镜的骨骼与染色独立，招式、装备和骑乘挂点跟随动画', async () => {
+  const { make, Vector3 } = await loadCast()
+  const a = make(),
+    b = make()
+  const node = (h, n) => h.root.getObjectByName(n)
+  const at = o => o.getWorldPosition(new Vector3())
+  const pose = (h, t, running = false, attack = 0, combo = 0, cast = 0, art = 0, fly = false) => {
+    h.pose(t, running, attack, combo, false, cast, art, false, fly)
+    h.root.updateMatrixWorld(true)
+  }
+  assert.notEqual(node(a, 'Head'), node(b, 'Head'))
+  assert.notEqual(node(a, 'Porcelain').material, node(b, 'Porcelain').material)
+  assert.equal(node(a, 'Face').geometry, node(b, 'Face').geometry)
+  pose(a, 0)
+  pose(b, 0)
+  const eye = node(a, 'Face')
+  const blink = () => eye.morphTargetInfluences[eye.morphTargetDictionary.Blink]
+  assert.equal(blink(), 0)
+  pose(a, 2.46)
+  assert(blink() > 0.9)
+  assert.equal(node(b, 'Face').morphTargetInfluences[0], 0)
+  pose(a, 2.63)
+  assert.equal(blink(), 0)
+  pose(a, 0)
+  const fixed = at(node(b, 'FootL'))
+  assert(node(a, 'Jian').visible && !a.sword.visible)
+  assert(a.halo.every(s => s.position.y > 1.1 && s.position.z < 0))
+  const kit = [0, 1, 2, 3].map(slot => ({ slot, quality: 4, set: 1, level: 95, plus: 10 }))
+  const initial = node(b, 'Porcelain').material.color.getHex()
+  a.relics.wear(kit)
+  pose(a, 0.19, true)
+  assert(fixed.distanceTo(at(node(a, 'FootL'))) > 0.115)
+  assert(fixed.distanceTo(at(node(b, 'FootL'))) < 1e-5)
+  assert.notEqual(node(a, 'Porcelain').material.color.getHex(), initial)
+  assert.equal(node(b, 'Porcelain').material.color.getHex(), initial)
+  assert(!node(a, 'Jian').visible && a.sword.visible && a.relics.wings.length === 2)
+  for (let i = 0; i < 3; i++)
+    for (let step = 0; step < 20; step++) {
+      pose(a, 1 + i + 0.016 * step, false, 0.32 - 0.016 * step, i)
+      assert(at(node(a, 'Blade')).distanceTo(at(a.hand)) < 0.001)
+      const tip = new Vector3(0, 2, 0).applyMatrix4(a.sword.matrixWorld)
+      assert(tip.y > 0.02, '剑尖穿地 ' + [i, step, tip.y])
+    }
+  pose(a, 5, false, 0, 0, 0.27, 2)
+  assert(at(a.hand).y > 2, '举剑引雷')
+  a.sit(8, 1.87, true, false)
+  assert(a.seated.visible && a.relics.sheathed.visible && !a.hand.visible && !node(a, 'Jian').visible)
+  assert(Math.abs(at(node(a, 'Hips')).y - 1.87) < 0.035)
+  assert(at(node(a, 'FootR')).x < -0.4 && at(node(a, 'FootL')).x > 0.4)
+  a.hand.visible = true
+  a.relics.wear([null, null, null, null])
+  pose(a, 10)
+  assert(!a.seated.visible && node(a, 'Jian').visible && !a.sword.visible)
+  assert.equal(node(a, 'Porcelain').material.color.getHex(), initial)
+  assert.equal(a.relics.wings.length, 0)
+})
+
+test('跑动、腾空和命中停顿混合时长剑离地，连斩命中段与光轨同向', async () => {
+  const { make, Vector3, swingAt } = await loadCast()
+  const a = make()
+  a.relics.wear([{ slot: 0, quality: 4, set: 4, level: 95, plus: 10 }, null, null, null])
+  a.root.position.set(-28, 3.7, 114)
+  a.root.rotation.y = -2.35
+  for (const [i, mode] of ['walk', 'run', 'fly'].entries())
+    for (let n = 0; n < 10; n++) {
+      const combo = n % 3,
+        contact = n >= 3
+      const art = n < 6 ? 0 : [2, 8, 4, 1][n - 6]
+      const duration = art ? 0.45 : 0.32
+      const start = i * 50 + n * 2 + 0.135
+      for (let index = -1; index <= 40; index++) {
+        const age = (duration * index) / 40
+        const left = index < 0 ? 0 : duration - age
+        const advance = () =>
+          a.pose(
+            start + age,
+            mode === 'run',
+            art ? 0 : left,
+            combo,
+            false,
+            art ? left : 0,
+            art,
+            contact,
+            mode === 'fly'
+          )
+        const tip = () => {
+          a.root.updateMatrixWorld(true)
+          return a.root.worldToLocal(new Vector3(0, 2, 0).applyMatrix4(a.sword.matrixWorld))
+        }
+        advance()
+        const point = tip()
+        const at = [mode, art || '连斩', combo, contact, index].join(' ')
+        assert(point.y > 0.06, at + ' 剑尖穿地 ' + point.y)
+        if (!art && index === 10) {
+          const pivot = a.root.worldToLocal(a.hand.getWorldPosition(new Vector3()))
+          const { theta, crest, height } = swingAt(combo, age, contact)
+          const target = new Vector3(Math.sin(theta(crest)) * 2.87, height, Math.cos(theta(crest)) * 2.87)
+          assert(point.clone().sub(pivot).angleTo(target.sub(pivot)) < 0.015, at + ' 剑锋离开剑光')
+        }
+        advance()
+        assert(tip().distanceTo(point) < 0.0001, at + ' 暂停后剑尖漂移')
+      }
+    }
+})

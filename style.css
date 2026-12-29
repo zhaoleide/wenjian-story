@@ -140,7 +140,7 @@ svg {
   height: auto;
   filter: invert(10%) sepia(12%) saturate(1200%) hue-rotate(146deg);
 }
-#brand i {
+#brand h1 i {
   position: absolute;
   right: 0;
   top: 45%;
@@ -162,7 +162,7 @@ svg {
   text-shadow: 0 1px 6px white;
   font: 700 clamp(14px, min(1.48vw, 2.5vh), 26px) / 1.5 var(--song);
   letter-spacing: 0.25em;
-  margin: 3.3% 0 9%;
+  margin: 3.3% 0 4.4%;
   white-space: nowrap;
 }
 .motto span {
@@ -189,6 +189,53 @@ svg {
   top: -2px;
   transform: rotate(45deg);
   background: #976b38;
+}
+#appearance {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  margin-bottom: 4.7%;
+  background: #ffeed3db;
+  border: 1px solid #8c673c9e;
+  border-radius: 3em;
+  box-shadow: 0 3px 10px #3524131c, inset 0 0 0 2px #fff4de77;
+  font: 700 clamp(14px, min(1.2vw, 2.1vh), 21px) var(--song);
+}
+#appearance button {
+  display: flex;
+  align-items: center;
+  gap: 0.53em;
+  padding: 3px 1.05em 3px 4px;
+  letter-spacing: 0.08em;
+  border-radius: inherit;
+  white-space: nowrap;
+  color: #4d3829;
+  font: inherit;
+}
+#appearance i {
+  display: block;
+  width: 2.17em;
+  height: 2.17em;
+  border-radius: 50%;
+  background: var(--faces) 0 0 / 300% 200%;
+  border: 1px solid #9d7748;
+}
+#appearance [data-do='jianxian'] i,
+[data-hero='jianxian'] .portrait i,
+[data-hero='jianxian'] .speaker-image.hero-face {
+  background: var(--jianxian) center / cover;
+}
+#appearance button:hover {
+  background: #9d72392b;
+}
+#appearance [aria-pressed='true'],
+#appearance [aria-pressed='true']:hover {
+  color: #ffebbd;
+  background: linear-gradient(140deg, #35675e, #10353d);
+  box-shadow: inset 0 0 0 1px #254448;
+}
+#appearance [aria-pressed='true'] i {
+  border-color: #ffe0a4;
 }
 #brand button {
   pointer-events: auto;
@@ -364,11 +411,11 @@ svg {
     background: linear-gradient(0deg, #0e263aca, #fce6c986 38%, transparent 70%);
   }
   #brand {
-    top: 67%;
+    top: 64%;
     left: 50%;
     width: min(84vw, 69vh);
   }
-  #brand i {
+  #brand h1 i {
     font-size: 2.3vw;
   }
   .motto {
@@ -387,15 +434,24 @@ svg {
   }
 }
 @media (max-height: 540px) and (orientation: landscape) {
+  #appearance {
+    padding: 2px;
+    margin-bottom: 3%;
+    font-size: 13px;
+  }
+  #appearance i {
+    width: 1.85em;
+    height: 1.85em;
+  }
   #brand {
-    width: 43vw;
+    width: min(43vw, 76vh);
   }
   .hero-btn {
     width: 62%;
     font-size: 17px;
   }
   .motto {
-    margin-bottom: 6%;
+    margin-bottom: 3%;
     font-size: 13px;
   }
   #manual {
@@ -4992,6 +5048,22 @@ header .pages {
   color: #d9eae5;
   font-size: 13px;
   text-shadow: 0 1px 4px #000;
+}
+.mirror .close-up {
+  position: absolute;
+  right: 3%;
+  top: 4%;
+  padding: 7px 14px;
+  color: #ffedc4;
+  background: #0d2936dc;
+  border: 1px solid #dbbe88a8;
+  border-radius: 3px;
+  font: bold 14px var(--song);
+}
+.mirror .close-up:hover,
+.mirror .close-up[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: #265755;
 }
 .motions {
   position: absolute;

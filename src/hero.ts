@@ -10,7 +10,40 @@ const hair = 0x15162b,
   blue = 0x19527d,
   skin = 0xf6c79a,
   hem = 0xa0dcdf
-export class Swordsman {
+// Shared sockets used by the world, mount gallery and equipment effects.
+// The two characters have independent meshes and very different joint hierarchies.
+export interface PlayerModel {
+  root: T.Group
+  body: T.Group
+  arms: T.Object3D[]
+  skirt?: T.Mesh
+  waist?: T.Group
+  seated: { visible: boolean }
+  hand: T.Group
+  sword: T.Mesh
+  halo: T.Mesh[]
+  relics: Relics
+  readonly height: number
+  dye(s: Finish | null): void
+  presentBlade?(t: number): void
+  pose(
+    t: number,
+    walking: boolean,
+    attack: number,
+    combo: number,
+    dashing: boolean,
+    casting: number,
+    art: number,
+    contact: boolean,
+    flying?: boolean
+  ): void
+  sit(t: number, seat: number, moving: boolean, air: boolean): void
+}
+
+export class Swordsman implements PlayerModel {
+  get height() {
+    return this.body.position.y
+  }
   root = new T.Group()
   body = new T.Group()
   arms: T.Mesh[] = []
@@ -235,11 +268,6 @@ export class Swordsman {
     this.hand.position.set(0, -0.83, 0.13)
     this.sword = blade().mesh(this.hand, unlit)
     this.sword.position.set(0, 0.27, 0)
-    for (let i = 0; i < 3; i++) {
-      const wing = blade(0x36dfe9).mesh(this.root, unlit)
-      wing.scale.setScalar(i === 1 ? 0.5 : 0.405)
-      this.halo.push(wing)
-    }
     this.relics = new Relics(this)
   }
   dye(s: Finish | null) {
@@ -400,14 +428,6 @@ export class Swordsman {
       }
     }
     this.relics.pose(t, walking, false, flying, Math.max(cast, swing))
-    for (let i = 0; i < 3; i++) {
-      const a = (i - 1) * 0.71 + 0.09 * Math.sin(t * 1.2)
-      this.halo[i].position.set(
-        Math.sin(a) * 1.29,
-        1.55 + 0.12 * Math.sin(t * 3 + i * 2) + 0.19 * cast,
-        -Math.cos(a) * 0.94
-      )
-      this.halo[i].rotation.set(-0.45 - run * 0.55, 0, -a * 0.94)
-    }
+    this.relics.orbitSwords(t, run, cast)
   }
 }

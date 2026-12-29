@@ -1,6 +1,7 @@
 import { saveDestination } from './pilgrimage'
 import { finalCamp, placesAbove } from './otherworld'
 import { startCover } from './cover'
+import { Cast, preferredAppearance, rememberAppearance } from './appearance'
 import { $, clamp, dist, reduced, type Pos } from './common'
 import { icon, button } from './icons'
 import { Game, idle } from './sim'
@@ -18,25 +19,13 @@ import { Gearbox } from './gear'
 import { Drill } from './drill'
 import { books, lessons } from './story'
 import { rank, skills, spellIds } from './data'
-import map0 from '../assets/ink-0.webp'
-import map1 from '../assets/ink-1.webp'
-import map2 from '../assets/ink-2.webp'
-import map3 from '../assets/ink-3.webp'
-import map4 from '../assets/ink-4.webp'
-import map5 from '../assets/ink-5.webp'
-import map6 from '../assets/ink-6.webp'
-import map7 from '../assets/ink-7.webp'
-import end1 from '../assets/end-1.webp'
-import end2 from '../assets/end-2.webp'
-import end3 from '../assets/end-3.webp'
-const endingPics = [end1, end2, end3]
-endingPics.forEach((url, id) => document.documentElement.style.setProperty('--end' + (id + 1), 'url("' + url + '")'))
-const mapPics = [map0, map1, map2, map3, map4, map5, map6, map7]
-mapPics.forEach((url, id) => document.documentElement.style.setProperty('--map' + id, 'url("' + url + '")'))
+
 async function boot() {
   let store = new LocalSave()
-  const cover = startCover(),
-    g = new Game(store.load()),
+  const g = new Game(store.load())
+  g.appearance = preferredAppearance()
+  const cover = startCover(g.appearance),
+    characters = new Cast(),
     hud = new Hud(g),
     sound = new AudioScene()
   const floors = Promise.all([loadFloors(cover.renderer),loadSurfaces(cover.renderer)])
@@ -190,8 +179,10 @@ async function boot() {
     $('start-btn').textContent = '入境中…'
     sound.start()
     try {
-      await floors
-      if (!stage) stage = new Stage(cover.renderer, g.index)
+      const [, hero] = await Promise.all([floors, characters.prepare(g.appearance)])
+      if (!stage) stage = new Stage(cover.renderer, g.index, hero)
+      else stage.useHero(hero)
+      if (gallery) gallery.useHero(characters.preview(g.appearance))
       enter(g.snapshot().stage, g.save.cycle, true)
       store.remember()
     } catch (err) {
@@ -231,6 +222,14 @@ async function boot() {
         stage?.reset(g.index)
         stage?.pan.set(g.player.x, 0, g.player.z)
         step(0, true)
+      }
+      return
+    }
+    if (k === 'jianxian' || k === 'swordsman') {
+      if (!playing && !starting && !panels.menu) {
+        g.appearance = k
+        rememberAppearance(k)
+        cover.choose(k)
       }
       return
     }
@@ -743,10 +742,10 @@ async function boot() {
       stage.draw(preview, dt, null, drill.framing)
       stage.zoom = zoom
     } else if (panels.menu === 'mirror') {
-      gallery ??= new MountGallery()
+      gallery ??= new MountGallery(characters.preview(g.appearance))
       gallery.dress(stage, panels.mirror, dt)
     } else if (panels.menu === 'stable') {
-      gallery ??= new MountGallery()
+      gallery ??= new MountGallery(characters.preview(g.appearance))
       gallery.draw(stage, g, panels.stable, dt)
     } else {
       if (panels.menu && !force) {
@@ -786,6 +785,7 @@ async function boot() {
         ...(playing
           ? g.state()
           : { mode: 'title', canResume: store.active || temporary, level: g.save.level, rank: rank(g.save.level) }),
+        appearance: g.appearance,
         panel: drill ? 'preview' : panels.menu,
         trial: drill?.state(),
         realms:panels.menu==='realm'?panels.realmUI.describe():undefined,

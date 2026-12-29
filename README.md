@@ -2,11 +2,21 @@
 
 上元节，云行舟赶回照水镇，去取和师姐一起订的两盏灯。灯铺掌柜记得两笔定钱，两枚手印，却说从没听过「沈照夜」这个名字。
 
-[在线游玩](https://zhaoleide.github.io/wenjian-story/) · [自动挂机](#自动挂机) · [五界与副本](#五界归灯) · [操作](#操作) · [存档迁移](#存档和备份)
+[在线游玩](https://zhaoleide.github.io/wenjian-story/) · [女剑仙](#女剑仙) · [自动挂机](#自动挂机) · [五界与副本](#五界归灯) · [操作](#操作) · [存档迁移](#存档和备份)
 
 这是一款单人离线 3D 仙侠动作角色扮演游戏。从 Git 克隆后，在工程目录依次运行 `npm ci` 和 `npm run build`。如果已下载带离线版的工程包，解压后就能玩。
 
 用开启硬件加速、支持 WebGL 2 的桌面 Chrome 打开 **`dist/问剑山海-归灯.html`**，点「初入灯市」。这个文件已内置画面、声音和全部游戏逻辑，游玩无需安装依赖或启动服务器。
+
+## 女剑仙
+
+山门默认选中 **女剑仙**。点「男剑客」可以切回原造型，游戏中按 **Esc → 存档并返回山门** 再选。两种外观都扮演云行舟。封面、头像、称呼和人物画卷会随选择变化。等级、装备与剧情沿用当前存档。
+
+- **近看**　读完开场纸笺，按 **B → 试衣镜 → 身上 → 近看**。拖动角色可以转身，点「全身」看服装和剑。切到「疾行」或「挥剑」可观察步态与剑招，点「图鉴」能预览不同套装。
+- **试骑**　按 **C** 打开坐骑谱，选中坐骑后点「试骑」。即使尚未解锁也能预览。
+- **保留选择**　外观偏好由当前浏览器单独记住，三卷存档共用。导出的存档仍可自由切换外观。禁用本地存储时，本页内仍可切换。
+
+静态画稿与角色模型见[女剑仙制作说明](art/jianxian/README.md)，内含剧情插图和结局。常规开发和发布直接使用仓库中的 GLB。需要编辑骨架时可用 Blender 4.3.2 运行 `npm run model:build` 生成工程。
 
 ## 自动挂机
 
@@ -248,6 +258,7 @@ npm run dev
 | [src/data.ts](src/data.ts)、[src/sim.ts](src/sim.ts)、[src/drill.ts](src/drill.ts) | 妖兽、升级表、战斗演算和试招 |
 | [src/gear.ts](src/gear.ts)、[src/storage.ts](src/storage.ts) | 装备、天赋、存档校验与导入导出 |
 | [src/regalia.ts](src/regalia.ts)、[src/relicModels.ts](src/relicModels.ts)、[src/relics.ts](src/relics.ts)、[src/relicLight.ts](src/relicLight.ts) | 装备等级外观、造型、穿戴与流光 |
+| [src/appearance.ts](src/appearance.ts)、[src/swordImmortal.ts](src/swordImmortal.ts)、[src/hero.ts](src/hero.ts) | 主角切换、骨骼动画、剑锋轨迹与装备挂点 |
 | [src/mirrorUI.ts](src/mirrorUI.ts)、[src/mountGallery.ts](src/mountGallery.ts) | 试衣镜、试穿对比、图鉴与三维展示 |
 | [src/mounts.ts](src/mounts.ts)、[src/mountModels.ts](src/mountModels.ts)、[src/mountFx.ts](src/mountFx.ts) | 坐骑解锁、速度、天赋、骨架、步态与特效 |
 | [src/stableUI.ts](src/stableUI.ts)、[src/mountGallery.ts](src/mountGallery.ts) | 坐骑谱、试骑、旋转与换乘 |
@@ -264,6 +275,7 @@ npm test
 npm run test:dungeons
 npm run balance -- 60
 npm run verify
+npm run test:heroine
 npm run test:auto-hunt
 npm run test:realms
 NO_SIDE=1 THUNDER=1 RUN=main-only npm run test:campaign
@@ -276,6 +288,7 @@ npm run test:swarm-perf
 - `npm test` 运行战斗、成长、任务、存档和 Three.js 场景结构测试，自动纳入 `tools/*.test.mjs`。`balance` 使用固定种子对比走位、换装、施法和支线选择。
 - `npm run test:dungeons` 遍历 18 座副本的四档难度，逐段验证死亡重试、退出、读档和分支，报告写入 `output/dungeons.json`。
 - `npm run verify` 依次执行构建、单测、副本验证和离线浏览器测试。需要本机 Chrome 和 WebGL 2。测试涵盖旧档导入、风雷试炼、九域探索、群妖围攻、自动挂机、坐骑换乘、装备试穿、人间全灯愿通关和五界续篇。人间通关从空卷开始，可用上面的 `NO_SIDE=1` 命令另跑优先练雷法的纯主线路线。
+- `npm run test:heroine` 检查标题选角、离线载入、故事称呼、试衣镜近景、返回山门和刷新后读档。
 - `npm run test:auto-hunt` 在五种窗口尺寸下，从空卷验证按键和模拟触屏、挂机战斗、拾取、升级、暂停、手动接管与刷新读档。桌面场景还模拟后台计时、存储空间不足和同卷写入冲突。报告和截图写入 `output/auto-hunt/`。
 - `npm run test:realms` 打开构建出的离线 HTML，通过键鼠和模拟触屏操作。自然升级路线从模拟打完人间八章的 26 级角色开始，走完灵界三域和三座副本。魔、仙、神界的操作检查另用预设角色。报告和截图写入 `output/realms/`，检查网络请求、脚本异常和刷新后存档。
 - 可用 `SCENARIOS=swarm-storm,flight-1,flight-2,flight-3,flight-4 npm run test:realms` 单独检查群雷和跨域往返。游戏用固定步长推进，报告中的帧间隔取自浏览器实际渲染回调，另记录 WebGL 绘制次数与缓冲释放。比较性能时请使用同一设备、分辨率和渲染器。

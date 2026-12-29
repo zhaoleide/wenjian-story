@@ -20,6 +20,7 @@ const pick = (id: string, text: string, chosen: boolean, disabled = false) =>
 export class MirrorUI {
   mode = 0
   pose = 0
+  closeUp = false
   angle = 0.19
   tier = 5
   set = 4
@@ -29,6 +30,7 @@ export class MirrorUI {
   reset(g: Game, it: Gear | null) {
     this.mode = this.tryable(g, it) ? 1 : g.save.items.some(Boolean) ? 0 : 2
     this.pose = 0
+    this.closeUp = false
     this.angle = 0.19
     this.set = it?.set ?? 4
     this.tier = it ? stageOf(it.level) : 5
@@ -40,13 +42,20 @@ export class MirrorUI {
     return !!it && g.save.stash.includes(it)
   }
   state() {
-    return { view: tabs[this.mode], pose: motions[this.pose], angle: fmt(this.angle), gear: displayGear(this.items) }
+    return {
+      view: tabs[this.mode],
+      closeUp: this.closeUp,
+      pose: motions[this.pose],
+      angle: fmt(this.angle),
+      gear: displayGear(this.items),
+    }
   }
   handle(g: Game, it: Gear | null, key: string) {
     const [action, id] = key.split('-')
     const n = Number(id)
     if (action === 'tab' && tabs[n] && (n !== 1 || this.tryable(g, it))) this.mode = n
     else if (action === 'stance' && motions[n]) this.pose = n
+    else if (action === 'closeup') this.closeUp = !this.closeUp
     else if (action === 'reverse') this.angle = (this.angle + Math.PI) % (2 * Math.PI)
     else if (this.mode === 2) {
       if (action === 'tier' && stages[n]) this.tier = n
@@ -115,6 +124,7 @@ export class MirrorUI {
         <aside>${this.mode === 2 || this.tryable(g, it) ? '<kbd>← →</kbd> ' + (this.mode === 2 ? '切换等级' : '对比穿戴') + '　' : ''}<kbd>Esc</kbd> 返回行囊</aside>
         ${button('close', '返回行囊', icon('close', 21), 'close')}</header>
       <div id="paddock"><span class="rotate">↔　拖动旋转</span>
+        <button class="close-up" data-do="closeup" aria-pressed="${this.closeUp}">${this.closeUp ? '全身' : '近看'}</button>
         <div class="motions">${motions.map((name, i) => pick('stance-' + i, name, i === this.pose)).join('')}<button data-do="reverse">转身</button></div>
       </div><article>${info}</article>${lineup}</section>`
     rotateModel(this, $('paddock'), draw)

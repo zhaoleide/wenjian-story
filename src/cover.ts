@@ -1,5 +1,8 @@
 import * as T from 'three'
 import keyart from '../assets/river.webp'
+import female from '../assets/river-jianxian.webp'
+import jianxian from '../assets/jianxian.webp'
+import type { Appearance } from './sim'
 import faces from '../assets/faces.webp'
 import logo from '../assets/logo.webp'
 import arts from '../assets/arts.webp'
@@ -8,10 +11,45 @@ import tempest from '../assets/tempest.webp'
 import thunder from '../assets/thunder.webp'
 import relics from '../assets/relics.webp'
 import { $, reduced, rnd } from './common'
+import map0 from '../assets/ink-0.webp'
+import map1 from '../assets/ink-1.webp'
+import map2 from '../assets/ink-2.webp'
+import map3 from '../assets/ink-3.webp'
+import map4 from '../assets/ink-4.webp'
+import map5 from '../assets/ink-5.webp'
+import map6 from '../assets/ink-6.webp'
+import map7 from '../assets/ink-7.webp'
+import end1 from '../assets/end-1.webp'
+import end2 from '../assets/end-2.webp'
+import end3 from '../assets/end-3.webp'
+import ice from '../assets/ink-2-jianxian.webp'
+import gate from '../assets/ink-7-jianxian.webp'
+import rain from '../assets/end-1-jianxian.webp'
+import lake from '../assets/end-2-jianxian.webp'
+import reunion from '../assets/end-3-jianxian.webp'
 
-export function startCover() {
+const paintings = {
+  swordsman: { map2, map7, end1, end2, end3 },
+  jianxian: { map2: ice, map7: gate, end1: rain, end2: lake, end3: reunion },
+}
+
+export function startCover(initial: Appearance) {
   $<HTMLImageElement>('logo').src = logo
-  const vars: Record<string, string> = { art: keyart, faces, arts, courier, thunder, tempest, relics }
+  const vars: Record<string, string> = {
+    faces,
+    jianxian,
+    arts,
+    courier,
+    thunder,
+    tempest,
+    relics,
+    map0,
+    map1,
+    map3,
+    map4,
+    map5,
+    map6,
+  }
   for (const key in vars) document.documentElement.style.setProperty('--' + key, 'url("' + vars[key] + '")')
   const ctx = $<HTMLCanvasElement>('game').getContext('webgl2', {
     alpha: false,
@@ -30,13 +68,35 @@ export function startCover() {
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 60)
   camera.position.z = 20
-  const image = new T.TextureLoader().load(keyart, () => {
-    resize()
-    $('cover').hidden = false
-    $('loading').hidden = true
-  })
-  image.colorSpace = T.SRGBColorSpace
-  const poster = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: image }))
+  const portraits: Partial<Record<Appearance, T.Texture>> = {}
+  const poster = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial())
+  let chosen = initial
+  function choose(value: Appearance) {
+    if (value === chosen && portraits[value]) return
+    chosen = value
+    document.documentElement.dataset.hero = value
+    for (const [key, url] of Object.entries(paintings[value]))
+      document.documentElement.style.setProperty('--' + key, 'url("' + url + '")')
+    for (const button of $('appearance').querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(value === button.dataset.do))
+    }
+    const show = (image: T.Texture) => {
+      // Switching quickly, entering the game and reduced-motion mode must
+      // not let an old image load over the active choice or the 3D stage.
+      if (value !== chosen) return
+      if (!poster.material.map) poster.material.needsUpdate = true
+      poster.material.map = image
+      if (!$('loading').hidden) {
+        resize()
+        $('cover').hidden = false
+        $('loading').hidden = true
+      }
+      if (!$('cover').hidden) render(0)
+    }
+    const texture = (portraits[value] ??= new T.TextureLoader().load(value === 'jianxian' ? female : keyart, show))
+    texture.colorSpace = T.SRGBColorSpace
+    if (texture.image) show(texture)
+  }
   scene.add(poster)
   const rng = rnd(2000)
   const shards = new T.Shape()
@@ -90,5 +150,6 @@ export function startCover() {
     renderer.render(scene, camera)
   }
   resize()
-  return { renderer, resize, render }
+  choose(initial)
+  return { renderer, resize, render, choose }
 }

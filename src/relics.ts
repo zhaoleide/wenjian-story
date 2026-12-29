@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Swordsman } from './hero'
+import type { PlayerModel } from './hero'
 import { TAU, reduced, clamp } from './common'
 import { blade, lit, unlit, type V } from './geometry'
 import { designKey, finish, type Finish, type Ornament } from './regalia'
@@ -15,7 +15,13 @@ export class Relics {
   moons: T.Mesh[] = []
   sheathed: T.Mesh
   skySword: T.Mesh
-  constructor(private hero: Swordsman) {
+  constructor(private hero: PlayerModel) {
+    for (let i = 0; i < 3; i++) {
+      const floating = blade(0x36dfe9).mesh(hero.root, unlit)
+      floating.scale.setScalar(i === 1 ? 0.5 : 0.405)
+      floating.visible = false
+      hero.halo.push(floating)
+    }
     this.sheathed = new T.Mesh(hero.sword.geometry, unlit)
     this.sheathed.position.set(-0.401, 0.042, -0.476)
     this.sheathed.rotation.set(-0.27, 0.097, -0.863)
@@ -52,7 +58,8 @@ export class Relics {
         this.crest = null
         h.dye(s)
         if (!s) continue
-        parts.push(mantle(s).mesh(h.body), pleats(s).mesh(h.skirt))
+        // Skinned robes have their own embroidered mantle and weighted panels.
+        if (h.skirt) parts.push(mantle(s).mesh(h.body), pleats(s).mesh(h.skirt))
         if (s.tier >= 7) {
           this.crest = crest(s).mesh(h.body, unlit, '天象', [0, 0.751, -0.59])
           parts.push(this.crest)
@@ -75,7 +82,20 @@ export class Relics {
           parts.push(mesh)
           this.moons.push(mesh)
         }
-      } else if (s) parts.push(talisman(s).mesh(h.body, lit))
+      } else if (s) parts.push(talisman(s).mesh(h.waist ?? h.body, lit))
+    }
+  }
+  orbitSwords(t: number, run: number, cast: number) {
+    if (reduced) t = 0
+    const { halo } = this.hero
+    for (let i = 0; i < halo.length; i++) {
+      const a = (i - 1) * 0.71 + 0.09 * Math.sin(t * 1.2)
+      halo[i].position.set(
+        Math.sin(a) * 1.29,
+        1.55 + 0.12 * Math.sin(t * 3 + i * 2) + 0.19 * cast,
+        -Math.cos(a) * 0.94
+      )
+      halo[i].rotation.set(-0.45 - run * 0.55, 0, -a * 0.94)
     }
   }
   pose(t: number, moving: boolean, riding: boolean, air: boolean, attack: number) {
@@ -105,7 +125,7 @@ export class Relics {
     for (let i = 0; i < count; i++) {
       const mesh = this.moons[i],
         angle = t * (0.76 + 0.034 * ring.depth) + (i * TAU) / count + 0.84
-      const y = this.hero.body.position.y + 0.33 + Math.sin(angle * 2 + 0.43) * 0.38 + (riding ? 0.2 : 0)
+      const y = this.hero.height + 0.33 + Math.sin(angle * 2 + 0.43) * 0.38 + (riding ? 0.2 : 0)
       mesh.position.set(Math.sin(angle) * radius, y, Math.cos(angle) * radius * 0.79)
       mesh.rotation.set(0.187, angle + t * 0.89, 0.207 * Math.cos(angle))
       mesh.scale.setScalar((0.611 + clamp(ring.depth / 7) * 0.46) * (riding ? 0.81 : 1))

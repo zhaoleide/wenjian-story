@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { TAU, clamp, reduced, type Pos } from './common'
-import type { Swordsman } from './hero'
+import type { PlayerModel } from './hero'
 import type { V } from './geometry'
 import type { Finish } from './regalia'
 import { Brush, mix, polar, vec } from './paint'
@@ -170,7 +170,7 @@ export class RelicLight {
     f.opacity = before
   }
 
-  private halo(h: Swordsman, s: Finish, t: number) {
+  private halo(h: PlayerModel, s: Finish, t: number) {
     const f = this.f
     const r = 0.42 + 0.054 * s.depth,
       height = 0.751
@@ -199,7 +199,7 @@ export class RelicLight {
       if (i % 10 === 0) this.sparkle(orb(a, 1.181), 0.081, s.edge, 0.89)
     }
   }
-  draw(h: Swordsman, ground: Brush, t: number, moving: boolean, action: boolean, combat: boolean, quiet = false) {
+  draw(h: PlayerModel, ground: Brush, t: number, moving: boolean, action: boolean, combat: boolean, quiet = false) {
     const relics = h.relics,
       { styles, wings, moons } = relics,
       f = this.f
@@ -222,7 +222,7 @@ export class RelicLight {
     }
     h.root.updateMatrixWorld(true)
     const origin = h.root.position
-    const center = at(h.root, 0, h.body.position.y, 0)
+    const center = at(h.root, 0, h.height, 0)
     const blade = riding ? relics.sheathed : air ? relics.skySword : h.sword
     const tip = at(blade, 0, 2),
       hilt = at(blade, 0, 0.094)
@@ -367,7 +367,7 @@ export class RelicLight {
       }
     }
     if (jewel) {
-      const p = at(h.body, 0, 0.13, 0.259)
+      const p = at(h.waist ?? h.body, 0, 0.13, 0.259)
       f.glow(p, 0.32 + 0.064 * jewel.depth, jewel.glow, jewel.shine * 0.695)
       this.sparkle(p, 0.171, jewel.edge, jewel.shine)
       if (!riding) this.seal(air ? f : ground, jewel, origin, t, combat || quiet, air ? origin.y + 0.084 : 0.081)

@@ -147,9 +147,12 @@ export class Journey {
   get short() {
     return this.q && letters[this.i].includes(this.q) ? '雷笺 · ' + headings[this.i] : chapterLabel(this.i)
   }
-  get read() {
+  get read(): Line | undefined {
     const d = this.scene
-    return d && d.lines[d.cursor]
+    const line = d && d.lines[d.cursor]
+    if (line && this.g.appearance === 'jianxian' && line[1].includes('师弟'))
+      return [line[0], line[1].replaceAll('师弟', '师妹')]
+    return line
   }
   get asking() {
     const d = this.scene
