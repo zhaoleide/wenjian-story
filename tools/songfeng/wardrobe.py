@@ -600,6 +600,11 @@ def mantle(p, r):
     for d, k in SIDES:
 
         def line(u, v):
+            # Fold the woven edges towards a bent tip. The inlaid threads
+            # call this same function so they cannot lag behind the cloth.
+            tail = clamp((v - 0.61) / 0.39)
+            width = 1.0 - 0.976 * tail**1.32
+            u = 0.5 + (u - 0.5) * width
             wave = sin(v * 6.49 + u * 2.6 + r) * 0.052
             w = (0.099 + 0.17 * v - 0.085 * pow(v, 3)) * (u - 0.5)
             if r == 1:
@@ -618,14 +623,32 @@ def mantle(p, r):
                 x = 0.183 + 0.718 * v - 0.086 * sin(v * 5)
                 z = -0.031 - 0.431 * v - 0.912 * v * v + w
                 h = 1.408 - 1.257 * v + 0.277 * v * v + 0.356 * (u - 0.5) * v
+            ripple = 0.017 * sin(v * 13.21 + u * 8.41 + r) * sin(v * pi)
+            x += 0.114 * tail**2 - 0.135 * tail + ripple
+            h += 0.118 * sin(tail * pi) * tail + ripple
+            z += 0.057 * sin(pi * v * 2.13) - 0.089 * tail**2
             return d * (x + w), h, z
 
         streamer(p, k, d, line, dark, c)
+        for side in [-1, 1]:
+
+            def flourish(t):
+                v = 0.51 + 0.426 * t
+                return line(0.5 + side * (0.109 + 0.241 * sin(t * tau + 0.38) * sin(t * pi)), v)
+
+            p.line(
+                [flourish(i / 22) for i in range(23)],
+                0.00282,
+                IVORY,
+                lambda t: sashbind(k, 0.51 + 0.426 * t),
+                4,
+            )
+        stone(p, line(0.5, 0.788), 0.514, c, sashbind(k, 0.788))
         if r >= 2:
 
             def train(u, v):
                 x, y, z = line(1 - u, v)
-                return x + d * 0.099 * sin(pi * v), y + 0.164 * v, z - 0.257 * v
+                return x + d * (0.099 * sin(pi * v) - 0.107 * v * v), y + 0.164 * v, z - 0.197 * v
 
             streamer(p, k, d, train, shade(dark, 0.81), IVORY, False)
         # Flowing plumage attached to the shoulder blades, not the hand bones.

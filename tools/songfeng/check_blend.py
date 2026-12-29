@@ -16,6 +16,36 @@ SOURCE = Path(bpy.data.filepath)
 SCENE = bpy.context.scene
 
 
+def check_silk_ends(obj):
+    """The distal corners of each open train meet in a fine taper."""
+    links = defaultdict(list)
+    verts = obj.data.vertices
+    for edge in obj.data.edges:
+        i, j = edge.vertices
+        links[i].append(j)
+        links[j].append(i)
+    tips = set()
+    for vert in verts:
+        if len(links[vert.index]) == 2 and any(
+            obj.vertex_groups[g.group].name.startswith("Sash3") and g.weight > 0.99 for g in vert.groups
+        ):
+            tips.add(vert.index)
+    assert len(tips) == (4 if obj.name == "Realm1" else 8), (obj.name, len(tips))
+    while tips:
+        first = tips.pop()
+        pending = [first]
+        seen = set()
+        while pending:
+            i = pending.pop()
+            if i not in seen:
+                seen.add(i)
+                pending.extend(links[i])
+        (other,) = tips & seen
+        tips.remove(other)
+        spread = (verts[first].co - verts[other].co).length
+        assert 0.0001 < spread < 0.047, (obj.name, "silk taper", spread)
+
+
 def check_armature():
     actor = SCENE.objects["YunXingzhou"]
     assert len(actor.data.bones) == 57
@@ -32,6 +62,8 @@ def check_armature():
     outfits.extend(additions)
     for obj in outfits:
         assert obj.modifiers["Deform"].object == actor, obj.name
+        if obj.name.startswith("Realm"):
+            check_silk_ends(obj)
         for collection in obj.users_collection:
             collection.hide_viewport = False
     bpy.context.view_layer.update()
