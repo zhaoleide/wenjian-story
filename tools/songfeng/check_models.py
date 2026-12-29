@@ -4,7 +4,9 @@ import argparse
 import json
 from pathlib import Path
 from struct import iter_unpack, unpack_from
-from roster import RECIPES
+from roster import RECIPES, ROWS
+
+BESTIARY = {row[0] for zone in ROWS for row in zone}
 
 ROOT = Path(__file__).resolve().parents[2]
 LANDMARKS = {
@@ -193,9 +195,12 @@ def inspect(path):
         assert all(n.get("skin") == 0 for n in doc["nodes"] if "mesh" in n)
         required = {"POSITION", "NORMAL", "COLOR_0", "WEIGHTS_0", "JOINTS_0"}
     triangle_count = 0
+    facets = 0
     for mesh in doc["meshes"]:
         for primitive in mesh["primitives"]:
             a = primitive["attributes"]
+            if path.stem in BESTIARY:
+                facets += sum(round(brush * 16) == 15 for brush, _ in values(a["TEXCOORD_1"]))
             if clothing:
                 assert all(sum(row) == 255 for row in values(a["WEIGHTS_0"])), mesh["name"]
                 assert all(max(row) < len(names) for row in values(a["JOINTS_0"])), mesh["name"]
@@ -211,6 +216,10 @@ def inspect(path):
             ]
             assert all(0 <= v < count for (v,) in values(primitive["indices"]))
             triangle_count += doc["accessors"][primitive["indices"]]["count"] // 3
+    if path.stem in BESTIARY:
+        assert facets >= 64, (path.stem, "missing fine carving")
+        if path.stem in ("MistFox", "SnowQueen", "IceFox", "PeachFox", "CinderFox", "NineTails"):
+            assert {"EarL", "EarR"} <= found
     assert not doc.get("images"), "Keep reusable map textures separate from mesh data"
     print(f"{path.stem:12} {len(found):3} parts  {triangle_count:7} tris   {size / 1048576:.2f} MiB")
 

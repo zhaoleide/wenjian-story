@@ -32,6 +32,7 @@ from forge import (
     samples,
 )
 from terrace import GILT, EDGE, BRONZE
+from relief import scales
 from spirits import NIGHT, BONE, SNOW
 import spirits
 import bestiary as heritage
@@ -1337,6 +1338,7 @@ def wyrm(form, coat, dark, light):
             right = (last - tangent * tangent.dot(last)).normalized()
             down = tangent.cross(right)
             last = right
+            scales(m, p, tangent, right, down, r, i, coat, dark, light)
             ring = []
             for j in range(n):
                 a = tau * j / n

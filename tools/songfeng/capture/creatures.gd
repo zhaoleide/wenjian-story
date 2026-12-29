@@ -14,6 +14,7 @@ func run():
 	var studio = preload("res://scripts/land.gd").new()
 	scene.add_child(studio)
 	studio.visible = false
+	studio.lacquer.set_shader_parameter("creature", true)
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-31, -23, 0)
 	sun.light_energy = 1.11

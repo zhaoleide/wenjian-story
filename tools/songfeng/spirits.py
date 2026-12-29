@@ -194,7 +194,6 @@ def face(white):
     )
     m.oval((-0.017, 1.201, 1.166), (0.013, 0.006, 0.005), 0x90ABC8, GLASS, 6, 4)
     for s in BOTH:
-        ear(m, s, white)
         # Swept cheek feathers break up the silhouette.
         for j in range(3):
             y = 1.23 - j * 0.082
@@ -204,7 +203,13 @@ def face(white):
                     (x * s, y + 0.036, 0.723, 0.105, 0.068),
                     ((x + 0.057) * s, y, 0.691, 0.098, 0.069),
                     ((x + 0.131) * s, y - 0.001, 0.647, 0.072, 0.047),
-                    ((x + 0.248 - j * 0.024) * s, y + 0.047 - 0.042 * j, 0.557 - j * 0.064, 0.002, 0.002),
+                    (
+                        (x + 0.248 - j * 0.024) * s,
+                        y + 0.047 - 0.042 * j,
+                        0.557 - j * 0.064,
+                        0.002,
+                        0.002,
+                    ),
                 ],
                 lambda u, v: colors(chin, BLUE if white else 0xF6AA57, v * v),
                 PAINT,
@@ -435,6 +440,9 @@ def plume(white, k, j):
 def animal(white):
     parts = [torso(white), face(white)]
     for s in BOTH:
+        flap = Carving("EarL" if s > 0 else "EarR", (s * 0.194, 1.389, 0.669))
+        ear(flap, s, white)
+        parts.append(flap)
         parts.extend(limbs(white, s, False))
         parts.extend(limbs(white, s, True))
     for i, k in enumerate([0, -1, 1, -2, 2] if white else [0]):

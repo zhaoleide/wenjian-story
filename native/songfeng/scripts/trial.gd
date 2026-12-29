@@ -628,7 +628,7 @@ func companion(dt: float):
 	events.append({"kind": "partner", "at": target, "pet": arts.pet, "restored": hp - was})
 
 
-func hit(spirit: Spirit, mult: float, source: int):
+func hit(spirit: Spirit, mult: float, source: int, beat = 0):
 	if spirit.hp <= 0:
 		return
 	spirit.active = true
@@ -666,7 +666,12 @@ func hit(spirit: Spirit, mult: float, source: int):
 			"critical": crit,
 			"id": spirit.id,
 			"slot": source,
-			"height": spirit.chest_height()
+			"height": spirit.chest_height(),
+			"chain": chain,
+			"path": arts.paths[source] if source >= 0 else 0,
+			"beat": beat,
+			"boss": spirit.species == QUEEN,
+			"direction": (spirit.pos - pos).normalized() if spirit.pos != pos else face
 		}
 	)
 	if spirit.hp <= 0:
@@ -707,18 +712,18 @@ func resolve(slot: int, tick: int):
 					and (path == 1 or dot > -.36 or dist < .8 or chain == 3)
 				):
 					var bonus = [1., .91, 1.665 if s.species == QUEEN else 1.248][path]
-					hit(s, [.99, 1.09, 1.593][chain - 1] * bonus, slot)
+					hit(s, [.99, 1.09, 1.593][chain - 1] * bonus, slot, tick)
 					n_hits += 1
 			1:
 				var near = dist < [9.97, 10.14, 13.61][path]
 				if near and (dot > [.731, .137, .962][path] or dist < 1.):
-					hit(s, [1.924, 1.626, 3.186][path], slot)
+					hit(s, [1.924, 1.626, 3.186][path], slot, tick)
 					if path == 1:
 						s.pos = border(s.pos + delta.normalized() * .644)
 					n_hits += 1
 			2:
 				if dist < [4.166, 5.651, 4.521][path]:
-					hit(s, (1.43 if tick == 0 else 1.17) * [1., .922, 1.086][path], slot)
+					hit(s, (1.43 if tick == 0 else 1.17) * [1., .922, 1.086][path], slot, tick)
 					if path == 1:
 						s.frost = .28 if s.species == QUEEN else 1.17
 					if path == 2:
@@ -727,15 +732,15 @@ func resolve(slot: int, tick: int):
 					n_hits += 1
 			3:
 				if dist < [4.893, 7.197, 3.22][path]:
-					hit(s, [1.776, 1.46, 2.511][path], slot)
+					hit(s, [1.776, 1.46, 2.511][path], slot, tick)
 					n_hits += 1
 			4:
 				if path == 2 and dist < 3.368:
-					hit(s, 1.248, slot)
+					hit(s, 1.248, slot, tick)
 					n_hits += 1
 			5:
 				if dist < [3.14, 3.761, 5.42][path]:
-					hit(s, [1.034, .728, 2.647][path], slot)
+					hit(s, [1.034, .728, 2.647][path], slot, tick)
 					if s.species != QUEEN:
 						s.pos = border(s.pos + delta.normalized() * (2.163 if path == 2 else 1.057))
 					n_hits += 1
@@ -744,13 +749,13 @@ func resolve(slot: int, tick: int):
 					dist < [9.21, 6.45, 11.73][path]
 					and (path == 1 or dot > (.883 if path == 2 else .626) or dist < 1.1)
 				):
-					hit(s, (1.381 if tick == 0 else 1.09) * [1., .86, 1.63][path], slot)
+					hit(s, (1.381 if tick == 0 else 1.09) * [1., .86, 1.63][path], slot, tick)
 					s.embers = [3, 5, 1][path]
 					s.burn = .499
 					n_hits += 1
 			7:
 				if dist < [4.27, 6.115, 3.786][path]:
-					hit(s, [2.364, 1.891, 3.192][path], slot)
+					hit(s, [2.364, 1.891, 3.192][path], slot, tick)
 					s.frost = [.475, .776, .203][path] if s.species == QUEEN else [1.678, 2.991, .468][path]
 					if path == 2:
 						power = minf(100., power + 15.)
@@ -762,7 +767,9 @@ func resolve(slot: int, tick: int):
 						multiplier *= 1.397
 					if path == 1 and s.species != QUEEN:
 						s.pos = border(s.pos.move_toward(origin, 1.868))
-					hit(s, multiplier * [1., .901, 1.677 if s.species == QUEEN else 1.253][path], slot)
+					hit(
+						s, multiplier * [1., .901, 1.677 if s.species == QUEEN else 1.253][path], slot, tick
+					)
 					n_hits += 1
 	if n_hits > 0:
 		if slot != 3:
@@ -1029,7 +1036,7 @@ func enemy_ai(s: Spirit, dt: float):
 		if s.burn <= 0.:
 			s.burn += .499
 			s.embers -= 1
-			hit(s, .388, 6)
+			hit(s, .388, 6, -1)
 			if s.hp <= 0:
 				return
 	if s.frost > 0.:

@@ -8,6 +8,9 @@ uniform float dusk=0.0;
 uniform float camera_space=0.;
 uniform vec3 spirit_light=vec3(0.);
 uniform vec3 surge=vec3(0.);
+uniform bool creature=false;
+uniform float dissolve=0.;
+varying vec3 grain_pos;
 uniform float ember=0.0;
 uniform vec3 aura;
 uniform vec3 origin;
@@ -23,6 +26,7 @@ varying vec3 view_dir;
 
 
 void vertex(){
+    grain_pos=VERTEX;
     pos = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
     world_n=normalize(MODEL_NORMAL_MATRIX * NORMAL);
     brush=floor(UV2.x*16.+.5);
@@ -55,6 +59,15 @@ void fragment(){
     float k=brush;
     vec3 mist=mix(vec3(.395,.59,.716),vec3(.036,.086,.154),dusk)*local_tint;
     if(camera_space>0. && pos.y>.117 && dot(pos.xz,pos.xz)>144. && length(view_dir)<camera_space) discard;
+    float release = 0.;
+    if (dissolve>.0){
+        // Keep the edge attached to each falling limb in object space.
+        vec2 plane = grain_pos.xz + .72*grain_pos.y*vec2(.58,1.);
+        float ink = .69*valnoise(plane*6.1) + .31*valnoise(plane*21.);
+        float sweep = ink*.79 + .21*smoothstep(-.38,1.23,grain_pos.y);
+        if (sweep<dissolve) discard;
+        release = (1.-smoothstep(.0,.127,sweep-dissolve))*smoothstep(.0,.137,dissolve);
+    }
     vec3 eye=normalize(view_dir);
     vec3 normal=normalize(world_n);
     if(dot(normal,eye)<0.) normal=-normal;
@@ -126,6 +139,25 @@ void fragment(){
     }
     if(k==6.) glow+=c*(.122+rim*.696);
     if(k==12.) glow+=c*.39;
+    if(creature){
+        // Preserve colour through the lightest fur. Etched metal and
+        // layered tufts have a different roughness response under the sun.
+        float white=max(c.r,max(c.g,c.b));
+        c*=mix(1.,.772,smoothstep(.21,1.,white));
+        if(k==0. || k==15.){
+            float flow = grain_pos.x*.674 + grain_pos.z*.714;
+            float nap = 16.*flow+sin(grain_pos.y*7.+flow*2.3)*1.34;
+            float strands = .5+.5*sin(nap*3.8+2.1*cos(4.7*nap+grain_pos.y*5.12));
+            float fibre = mix(.5,strands,1.-smoothstep(.4,1.7,fwidth(nap)*3.8));
+            float gloss = pow(max(.0,dot(normal,normalize(eye+vec3(-.644,.681,.359)))),6.);
+            c *= vec3(.846,.88,.945)+vec3(.107,.099,.082)*(sky+fibre*.51);
+            c *= .903+.12*fibre+.047*cos(nap);
+            glow += (.042+.088*fibre)*gloss*c;
+            if(k==15.) glow+=vec3(.053,.06,.073)*rim;
+        }
+        if(k==1.) c*=.894+.128*sky;
+        glow*=.77;
+    }
     c*=mix(1.,contrast,skin*.79+metal*.33);
     vec3 bounce=mix(vec3(.192,.163,.189),vec3(.383,.451,.583),sky);
     vec3 spec=vec3(.23,.138,.082)*metal*sky*rim;
@@ -142,7 +174,13 @@ void fragment(){
     }
     vec3 offset=pos-origin;
     amb+=aura*(.071+.091*c)*max(.0,1.-dot(offset,offset)/18.)*sky;
+    if(creature){
+        amb*=mix(vec3(.73,.797,.904),vec3(1.014,1.036,1.071),sky);
+        amb+=vec3(.081,.164,.225)*rim*(1.-sky*.56);
+        amb+=vec3(.39,.16,.084)*metal*pow(max(0.,dot(normal,normalize(eye+vec3(-.712,.145,.192)))),29.);
+    }
     amb+=surge*(rim+.093);
+    glow=mix(glow,vec3(1.73,1.79,1.36)*(.784+.216*sin(grain_pos.y*21.)),release);
     ALBEDO=clamp(c*clamp(occ,.0,1.)*(1.-haze),vec3(0.),vec3(1.65));
     EMISSION=clamp(mix(amb+glow,mist,haze),vec3(.0),vec3(3.));
 }

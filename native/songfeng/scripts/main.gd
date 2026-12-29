@@ -913,6 +913,8 @@ func sync(dt: float):
 				elif event.slot == 2 and event.tick == 1 or event.slot == 0 and event.chain == 3:
 					camera.impact(.068)
 			"hit":
+				if living.has(event.id):
+					living[event.id].struck(event)
 				if event.critical:
 					camera.impact(.116)
 					slow = maxf(slow, .059)
@@ -921,7 +923,7 @@ func sync(dt: float):
 			"kill", "retire":
 				if living.has(event.id):
 					var model = living[event.id]
-					model.retire()
+					model.retire(event.kind == "retire")
 					dead.append(model)
 					living.erase(event.id)
 				if event.kind == "kill" and event.species == 2:

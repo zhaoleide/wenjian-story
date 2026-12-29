@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from forge import make, OUT
 from check_models import inspect
 from roster import RECIPES
+from relief import finish
 from functools import partial
 
 LIBRARY = {
@@ -81,5 +82,6 @@ LIBRARY.update({name: "menagerie.make_creature" for name in RECIPES})
 for name in (sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []) or LIBRARY:
     module, fn = LIBRARY[name].split(".")
     build = getattr(import_module(module), fn)
-    make(name, partial(build, *RECIPES[name]) if name in RECIPES else build)
+    model = partial(build, *RECIPES[name]) if name in RECIPES else build
+    make(name, partial(finish, name, model))
     inspect(OUT / "models" / f"{name}.glb")

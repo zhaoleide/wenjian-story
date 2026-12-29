@@ -5,6 +5,7 @@ const Atlas = preload("res://scripts/atlas.gd")
 var species: int
 var kind: String
 var body: Node3D
+var recoil = preload("res://scripts/reactions.gd").new()
 var mat: ShaderMaterial
 var shadow: MeshInstance3D
 var joints = {}
@@ -21,6 +22,10 @@ var last = Vector2.ZERO
 var roll = 0.
 
 
+func _init():
+	add_child(recoil)
+
+
 func model_for(spirit) -> String:
 	return Atlas.models[spirit.district][spirit.species][0]
 
@@ -30,9 +35,10 @@ func setup(spirit, land, art):
 	kind = spirit.rig()
 	radius = spirit.size()
 	body = land.carving(model_for(spirit), false, false)
-	add_child(body)
+	recoil.add_child(body)
 	mat = land.lacquer.duplicate()
 	mat.set_shader_parameter("camera_space", .0)
+	mat.set_shader_parameter("creature", true)
 	mat.set_shader_parameter("aura", Vector3.ZERO)
 	for part in body.find_children("*", "MeshInstance3D", true, false):
 		part.material_override = mat
@@ -40,6 +46,9 @@ func setup(spirit, land, art):
 		if String(part.name).begins_with("Tail"):
 			plumes.append(part)
 	if kind == "beast":
+		for ear in ["EarL", "EarR"]:
+			if joints.has(ear):
+				joints[ear].reparent(joints.Head, true)
 		for id in ["ForeL", "ForeR", "RearL", "RearR"]:
 			joints["Paw" + id].reparent(joints[id], true)
 	if kind in ["knight", "titan"]:
@@ -60,6 +69,11 @@ func setup(spirit, land, art):
 	advance(.0, spirit)
 
 
+func struck(event: Dictionary):
+	if not dead:
+		recoil.strike(event, species, kind)
+
+
 func advance(dt: float, s):
 	if dead:
 		return
@@ -69,17 +83,28 @@ func advance(dt: float, s):
 	locomotion = lerpf(locomotion, moving, 1. - exp(-dt * 13.41))
 	var walk = locomotion
 	var age_scale = smoothstep(0., .37, elapsed)
-	var jump = sin(s.lunge / .234 * PI) if s.lunge > 0. else 0.
-	var duck = 1. - s.warning / maxf(.001, s.duration) if s.warning > 0. else 0.
+	# Wind up early enough to cross the hit point precisely as the tell expires.
+	# Keep the last shoulder pose into the return, including on slow frames.
+	var jump = .0
+	var duck = .0
+	if s.warning > .0 or s.lunge > .0:
+		var until_hit: float = s.warning if s.warning > .0 else s.lunge - .234
+		var windup = 1. - smoothstep(.106, maxf(.119, s.duration), until_hit)
+		duck = windup * smoothstep(-.008, .163, until_hit)
+		jump = (1. - smoothstep(-.017, .119, until_hit)) * smoothstep(-.234, -.036, until_hit)
 	var stagger = sin(clampf(s.hurt / .16, 0., 1.) * PI)
 	var travelled = s.pos.distance_to(last)
 	gait += minf(.977, travelled / maxf(.2, .37 * radius)) * (1.17 if species == 2 else 1.46)
 	rotation.y = lerp_angle(rotation.y, atan2(s.face.x, s.face.y), 1. - exp(-dt * 12.67))
+	recoil.step(dt, s.warning > .0 or s.frost > .0)
+	stagger = maxf(stagger * .64, recoil.weight)
 	last = s.pos
 	position = Vector3(s.pos.x, Atlas.level(s.district, s.pos), s.pos.y)
 	body.scale = Vector3.ONE * radius * (.162 + .838 * age_scale)
 	mat.set_shader_parameter("surge", Vector3(.92, .43, .162) * stagger + Vector3(.614, .137, .011) * duck)
-	shadow.set_instance_shader_parameter("density", age_scale * (.95 - .42 * jump))
+	shadow.set_instance_shader_parameter(
+		"density", age_scale * (.95 - .42 * jump) * (1. - minf(.63, recoil.position.y))
+	)
 	if s.embers > 0:
 		mat.set_shader_parameter("surge", Vector3(1.173, .132, .014) * (.816 + .321 * sin(s.age * 13.)))
 	if s.frost > 0.:
@@ -88,8 +113,8 @@ func advance(dt: float, s):
 	if kind == "wisp":
 		body.position.y = 1.221 * radius + .14 * sin(creature_time) + .278 * duck + .093 * stagger
 		body.rotation.z = .098 * sin(creature_time * .637) + .22 * stagger
-		body.rotation.x = .16 * walk - .27 * duck
-		joints.Halo.rotation.z = s.age * .568 + duck * 1.371
+		body.rotation.x = .16 * walk - .27 * duck + .196 * jump
+		joints.Halo.rotation.z = s.age * .568 + duck * 1.371 - .629 * jump
 		for key in ["CordL", "CordR"]:
 			joints[key].rotation.x = (
 				-.53 * walk + .327 * sin(creature_time * 1.133 + (0. if key == "CordL" else .67))
@@ -119,6 +144,13 @@ func advance(dt: float, s):
 	joints.Chest.scale.y = 1. + .019 * sin(creature_time)
 	for side in [-1, 1]:
 		var lr = "L" if side > 0 else "R"
+		if joints.has("Ear" + lr):
+			var flick = pow(maxf(.0, cos(creature_time * 1.54 + .783 * side)), 14.)
+			joints["Ear" + lr].rotation = Vector3(
+				-.144 * walk + .28 * duck - .48 * stagger + .129 * flick,
+				side * (.11 + .096 * flick - .33 * duck),
+				-side * (.083 * flick + .286 * stagger + .054 * walk)
+			)
 		for leg in ["Fore", "Rear"]:
 			var t = gait + (PI if (side > 0) == (leg == "Fore") else 0.)
 			var lift = maxf(0., cos(t))
@@ -164,7 +196,7 @@ func bird(s, t: float, walk: float, duck: float, jump: float, stagger: float):
 
 
 func duelist(s, t: float, walk: float, duck: float, jump: float, stagger: float):
-	var swing = smoothstep(.0, .81, duck)
+	var swing = duck
 	var lean = (1. - smoothstep(.18, .63, duck)) * duck
 	var breath = sin(t * 1.201)
 	body.position.y = radius * (.154 + .072 * breath + .046 * walk + .23 * swing - .154 * jump)
@@ -247,17 +279,17 @@ func coil(t: float, walk: float, duck: float, jump: float, stagger: float):
 			joints["Arm" + side].rotation.x = .296 * sign0 * sin(t) - .491 * duck + .487 * jump
 
 
-func retire():
+func retire(vanished = false):
 	dead = true
 	fall = 0.
+	recoil.fall(kind, joints, radius, vanished)
 
 
 func fade(dt):
-	fall = minf(1., fall + dt * 1.852)
-	var t = smoothstep(.0, 1., fall)
-	body.rotation.z += dt * .881
-	body.scale = Vector3.ONE * radius * (1. - .957 * t)
-	body.position.y += dt * .496
-	mat.set_shader_parameter("surge", Vector3(.28, .836, .84) * sin(fall * PI))
+	fall = minf(1., fall + dt * (2.92 if recoil.dissolve_only else 1.704))
+	recoil.release(fall)
+	var t = smoothstep(.233, .994, fall)
+	mat.set_shader_parameter("dissolve", t)
+	mat.set_shader_parameter("surge", Vector3(.038, .248, .312) * sin(fall * PI))
 	shadow.set_instance_shader_parameter("density", 1. - t)
 	return fall >= 1.
