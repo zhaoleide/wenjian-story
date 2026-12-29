@@ -311,3 +311,31 @@ func restore(data: Dictionary) -> bool:
 	record = mini(int(data.record), 999999) if modern else 0
 	hp = max_health()
 	return true
+
+
+func discover(index: int) -> bool:
+	if index < 0 or index > 2 or (relics & (1 << index)) != 0:
+		return false
+	relics |= 1 << index
+	funds += 35
+	events.append({"kind": "discover", "index": index})
+	return true
+
+
+func price(rank: int) -> int:
+	return [55, 115, 235, 426, 1080][rank]
+
+
+func make_score(rank: int) -> int:
+	return mini(MAX_SCORE, 5 + level + 2 * maxi(stage, realm * 4) + 3 * rank)
+
+
+func craft(slot: int, rank: int) -> bool:
+	if slot < 0 or slot > 3 or rank < 0 or rank > realm:
+		return false
+	var score = make_score(rank)
+	if score <= locker[slot * 5 + rank] or funds < price(rank):
+		return false
+	funds -= price(rank)
+	equip({"id": -1, "slot": slot, "rank": rank, "rating": score})
+	return true

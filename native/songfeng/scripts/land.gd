@@ -1,5 +1,6 @@
 extends Node3D
 
+var regions = preload("res://scripts/regions.gd").new()
 var season = preload("res://scripts/season.gd").new()
 var water: ShaderMaterial
 var heavens: ShaderMaterial
@@ -14,6 +15,9 @@ var props: Dictionary = {}
 var details = []
 var natural = {}
 const SCANS = {
+	"Meadow": "grass_medium_01",
+	"Lace": "flower_heliophila",
+	"Ursinia": "flower_ursinia",
 	"Granite": "boulder_01",
 	"Limestone": "rock_face_01",
 	"Slate": "rock_face_02",
@@ -77,7 +81,7 @@ func _ready():
 	leaves.set_shader_parameter("foliage", preload("res://art/maple.webp"))
 	for kind in SCANS:
 		var base = "res://art/Nature/" + SCANS[kind]
-		var plant = kind in ["Needles", "Fern", "Sorrel"]
+		var plant = kind in ["Needles", "Fern", "Sorrel", "Meadow", "Lace", "Ursinia"]
 		var surface = shader(
 			preload("res://shaders/sprays.gdshader") if plant else preload("res://shaders/ravine.gdshader")
 		)
@@ -101,7 +105,7 @@ func _ready():
 		obj.rotation.y = deg_to_rad(row.angle)
 		obj.scale = Vector3(1., row.vertical, 1.) * row.scale
 	var lake = PlaneMesh.new()
-	lake.size = Vector2(441, 441)
+	lake.size = Vector2(1074, 1074)
 	water = shader(preload("res://shaders/water.gdshader"))
 	water.render_priority = -116
 	water.set_shader_parameter("range_map", preload("res://art/ranges.webp"))
@@ -109,6 +113,8 @@ func _ready():
 	ripples.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(season)
 	season.arrange(layout)
+	add_child(regions)
+	regions.setup(self, layout)
 
 
 func carving(model: String, horizon: bool, shadowless: bool) -> Node3D:
@@ -116,7 +122,9 @@ func carving(model: String, horizon: bool, shadowless: bool) -> Node3D:
 		props[model] = load("res://art/Stage/" + model + ".glb")
 	var obj: Node3D = props[model].instantiate()
 	for part: MeshInstance3D in obj.find_children("*", "MeshInstance3D", true, false):
-		part.material_override = natural.get(String(part.name), leaves if part.name == "Leaves" else lacquer)
+		part.material_override = natural.get(
+			String(part.name), leaves if part.name == "Leaves" else lacquer
+		)
 		if model in ["Thicket", "Garden"]:
 			details.append([part, model == "Thicket"])
 			part.visibility_range_end = 21. if model == "Thicket" else 31.
@@ -134,6 +142,7 @@ func hour(amount: float):
 	dusk = amount
 	for m in [heavens, lacquer, leaves, water] + natural.values():
 		m.set_shader_parameter("dusk", dusk)
+	regions.hour(amount)
 	season.hour(amount)
 	key.light_color = Color("#ffe7ca").lerp(Color("#95c8ff"), dusk)
 	key.light_energy = lerpf(.908, .422, dusk)
@@ -142,6 +151,7 @@ func hour(amount: float):
 
 
 func quality(level: int):
+	regions.quality(level)
 	season.quality(level)
 	for item in details:
 		var plant: GeometryInstance3D = item[0]
@@ -156,6 +166,7 @@ func wind(t: float):
 
 
 func eye(camera_pos: Vector3, actor: Vector3):
+	regions.update_camera(camera_pos, actor)
 	var dist = camera_pos.distance_to(actor + Vector3.UP * 1.36)
 	var threshold = maxf(0., dist - 1.224) if camera_pos.length_squared() > 135. else .0
 	lacquer.set_shader_parameter("camera_space", threshold)

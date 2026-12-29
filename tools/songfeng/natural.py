@@ -61,6 +61,7 @@ def scan(asset, index, budget):
     mesh.update()
     coords = mesh.uv_layers.active
     lookup, pts, faces = {}, [], []
+    used_faces = set()
     low = V(tuple(min(p[d] for p in pos) for d in range(3)))
     high = V(tuple(max(p[d] for p in pos) for d in range(3)))
     size = high - low
@@ -78,7 +79,11 @@ def scan(asset, index, budget):
                 lookup[key] = len(pts)
                 pts.append(((p.x / size.x, p.y / size.y, p.z / size.z), (u, 1 - v)))
             ids.append(lookup[key])
-        faces.append(ids)
+        # Decimation can merge adjacent triangles with the same UVs.
+        face = tuple(sorted(ids))
+        if len(set(face)) == 3 and face not in used_faces:
+            faces.append(ids)
+            used_faces.add(face)
     bpy.data.meshes.remove(mesh)
     return pts, faces
 

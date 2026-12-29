@@ -10,6 +10,16 @@ from forge import make, OUT
 from check_models import inspect
 
 LIBRARY = {
+    "House": "settlement.dwelling",
+    "Stall": "settlement.fruits",
+    "Pottery": "settlement.ceramics",
+    "Stele": "settlement.stone",
+    "Pillar": "settlement.needle",
+    "Grass": "grove.pasture",
+    "Calendula": "grove.calendula",
+    "Lace": "grove.lace",
+    "Bamboo": "grove.bamboo",
+    "Wisteria": "grove.blossom",
     "Court": "terrace.court",
     "Parapet": "terrace.parapet",
     "Steps": "terrace.steps",

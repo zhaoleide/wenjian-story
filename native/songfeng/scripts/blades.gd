@@ -25,6 +25,8 @@ var spark: ArrayMesh
 var crystal: PrismMesh
 var trail: MeshInstance3D
 var ribbon: ImmediateMesh
+var district = 0
+const Atlas = preload("res://scripts/atlas.gd")
 var history = []
 var warnings = {}
 var drops = {}
@@ -85,8 +87,8 @@ func _ready():
 	trail.set_instance_shader_parameter("dye", Color(TURQUOISE, .714))
 
 
-static func point(p: Vector2, h: float = 0.) -> Vector3:
-	return Vector3(p.x, h, p.y)
+func point(p: Vector2, h: float = .0) -> Vector3:
+	return Vector3(p.x, h + Atlas.level(district, p), p.y)
 
 
 func object(parent, shape: Mesh, finish: Material) -> MeshInstance3D:
@@ -291,9 +293,9 @@ func handle(e: Dictionary):
 		"hit":
 			arts.contact(e, p + Vector3.UP * (e.size * .936))
 		"cast":
-			arts.cast(e, p, point(e.face))
+			arts.cast(e, p, Vector3(e.face.x, 0., e.face.y))
 		"effect":
-			arts.strike(e, p, point(e.face))
+			arts.strike(e, p, Vector3(e.face.x, 0., e.face.y))
 		"kill":
 			comets(p + Vector3.UP, Vector3.UP * .39, WARM if e.species == 2 else TURQUOISE, 18, 1.413)
 		"level", "revive":
@@ -316,7 +318,9 @@ func stream(dt: float, rig: Skeleton3D, bone: int, attack: int):
 		if history[i].age > .148:
 			history.remove_at(i)
 	if attack >= 0 and attack != 4 and dt > .0:
-		var blade_frame = rig.global_transform * rig.get_bone_global_pose(bone)
+		var blade_frame = (
+			global_transform.affine_inverse() * rig.global_transform * rig.get_bone_global_pose(bone)
+		)
 		history.append(
 			{"age": 0., "a": blade_frame * (Vector3.UP * .271), "b": blade_frame * (Vector3.UP * 1.491)}
 		)

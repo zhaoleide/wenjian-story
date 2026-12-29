@@ -1,6 +1,7 @@
 extends Node3D
 ## Motion for the hand-built foxes and shrine spirits. Feet counterrotate at their own pivots.
 
+const Atlas = preload("res://scripts/atlas.gd")
 var species: int
 var body: Node3D
 var mat: ShaderMaterial
@@ -25,6 +26,8 @@ func setup(spirit, land, art):
 	body = land.carving(["MistFox", "Wick", "SnowQueen"][species], false, false)
 	add_child(body)
 	mat = land.lacquer.duplicate()
+	mat.set_shader_parameter("camera_space", .0)
+	mat.set_shader_parameter("aura", Vector3.ZERO)
 	for part in body.find_children("*", "MeshInstance3D", true, false):
 		part.material_override = mat
 		joints[String(part.name)] = part
@@ -57,7 +60,7 @@ func advance(dt: float, s):
 	gait += minf(.977, travelled / maxf(.2, .37 * radius)) * (1.17 if species == 2 else 1.46)
 	rotation.y = lerp_angle(rotation.y, atan2(s.face.x, s.face.y), 1. - exp(-dt * 12.67))
 	last = s.pos
-	position = Vector3(s.pos.x, 0., s.pos.y)
+	position = Vector3(s.pos.x, Atlas.level(s.district, s.pos), s.pos.y)
 	body.scale = Vector3.ONE * radius * (.162 + .838 * age_scale)
 	mat.set_shader_parameter("surge", Vector3(.92, .43, .162) * stagger + Vector3(.614, .137, .011) * duck)
 	shadow.set_instance_shader_parameter("density", age_scale * (.95 - .42 * jump))

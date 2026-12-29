@@ -161,7 +161,7 @@ func aim(dt: float, mode: String, model: Node3D, g):
 		kick = 0.
 	var target = focus + side_shake * shake * .211
 	position = target + look * (radius - kick)
-	position.y = maxf(position.y, .314)
+	position.y = maxf(position.y, model.position.y + .26)
 	look_at(target)
 	fov = field if snap else lerpf(fov, field - 5.46 * kick, 1. - exp(-dt * 8.6))
 	optics.visible = quality > 0 and not combat

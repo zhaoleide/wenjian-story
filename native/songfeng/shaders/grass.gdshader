@@ -1,0 +1,39 @@
+shader_type spatial;
+render_mode unshaded,cull_disabled,fog_disabled;
+uniform float dusk;
+uniform bool autumn;
+uniform vec3 traveler;
+uniform float clip_distance=38.;
+varying vec3 paint;
+varying float dust;
+void vertex(){
+	vec3 pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	vec3 offset=pos-traveler;
+	float faraway=distance(pos,CAMERA_POSITION_WORLD);
+	float stubble=1.-smoothstep(.57*clip_distance,clip_distance,faraway);
+	float flatten=1.-smoothstep(.26,1.03,length(offset.xz));
+	float wind=sin(pos.x*.716+pos.z*.613+TIME*1.61);
+	float fit=UV.y;
+	float field=sin(pos.x*.646+sin(pos.z*.467))+cos(pos.z*.799-pos.x*.153);
+	float streak=sin(2.433*pos.z+2.081*wind+.883*pos.x);
+	float gleam=clamp(.428+.293*field+.14*wind+.162*COLOR.r,.0,1.);
+	vec3 deep=autumn?vec3(.104,.072,.091):vec3(.011,.064,.042);
+	vec3 mid=autumn?vec3(.463,.282,.236):vec3(.131,.279,.092);
+	vec3 gold=autumn?vec3(.863,.619,.31):vec3(.578,.616,.134);
+	paint=mix(deep,mix(mid,gold,gleam),(.049+.934*pow(fit,.782))*(.71+.233*COLOR.r+.162*streak));
+	paint+=fit*fit*vec3(.051,.069,.067);
+	if(UV.x>.51){
+		vec3 light0=autumn?vec3(1.09,.684,.631):vec3(.38,.676,1.);
+		paint=mix(light0,vec3(1.146,1.063,.816),COLOR.r)*(.733+.297*fit);
+	}
+	paint*=mix(vec3(1.),vec3(.177,.267,.443),dusk);
+	paint=mix(paint,mix(vec3(.395,.59,.716),vec3(.036,.086,.154),dusk),1.-exp(-max(.0,faraway-7.)*.0069));
+	vec3 sway=vec3(.091*wind+.027*streak,.0,.041*wind-.013*streak);
+	sway.xz+=offset.xz*flatten*.836;
+	sway.y=-flatten*.196;
+	vec3 bend=inverse(mat3(MODEL_MATRIX))*sway;
+	VERTEX+=bend*(fit*fit);
+	VERTEX.y*=stubble;
+	dust=faraway;
+}
+void fragment(){ALBEDO=paint;}

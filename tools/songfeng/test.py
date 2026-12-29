@@ -13,6 +13,8 @@ SUITES = {
     "ranks": "RANKS 0 failures",
     "controls": "INPUT 0 failures",
     "advancement": "ADVANCEMENT 0 failures",
+    "pilgrimage": "PILGRIMAGE 0 failures",
+    "navigation": "NAVIGATION 0 failures",
     "flighttest": "FLIGHT 0 failures",
     "spells": "SPELLS 0 failures",
     "clearance": "CLEARANCE 0 intersections",

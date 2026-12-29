@@ -550,7 +550,7 @@ func advance(dt: float, cam: Camera3D):
 					spot += a.turn.z * .413
 				else:
 					if absf(a.turn.z.y) > .88:
-						var toward = cam.global_position - spot
+						var toward = to_local(cam.global_position) - spot
 						var lateral = a.turn.z.cross(toward)
 						if lateral.length_squared() > .0001:
 							basis0.x = lateral.normalized()

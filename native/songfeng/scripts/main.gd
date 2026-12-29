@@ -1,4 +1,5 @@
 extends Node3D
+const Atlas = preload("res://scripts/atlas.gd")
 const Painting = preload("res://scripts/painting.gd")
 const Trial = preload("res://scripts/trial.gd")
 const Puppet = preload("res://scripts/spirits.gd")
@@ -16,6 +17,9 @@ const KINDS = {
 	"celestial": 8
 }
 
+var sky = preload("res://scripts/soar.gd").new()
+var map_return = "home"
+var next_port = 0
 var land = preload("res://scripts/land.gd").new()
 var wardrobe = preload("res://scripts/wardrobe.gd").new()
 var hero = preload("res://art/jianxian.glb").instantiate()
@@ -80,6 +84,7 @@ func _ready():
 	get_window().title = "问剑山海 · 松风台"
 	Engine.max_fps = 60
 	add_child(land)
+	land.regions.update_signs(game.relics)
 	add_child(ride)
 	ride.setup(land)
 	add_child(actors)
@@ -144,7 +149,7 @@ func apply_display():
 	var limit = [1382400., 2550000., 7500000.][q]
 	# Multisampled depth does not resolve on every software/Metal device.
 	# Use a single depth sample for portraits and lake reflections.
-	var portrait = camera_mode != "play"
+	var portrait = camera_mode not in ["play", "soar"]
 	var cap = .792 if q == 0 else (1.22 if portrait else 1.)
 	view.scaling_3d_scale = clampf(minf(sqrt(limit / pixels), cap), .486, 1.22)
 	view.mesh_lod_threshold = [6.8, 3.26, 1.26][q]
@@ -161,7 +166,7 @@ func apply_display():
 	song.music = profile.options.music
 	song.sounds = profile.options.sound
 	land.quality(q)
-	land.water.set_shader_parameter("steps", [0, 14, 22][q] if camera_mode == "flight" else 0)
+	land.water.set_shader_parameter("steps", [0, 14, 22][q] if camera_mode in ["flight", "soar"] else 0)
 	blades.simple = q == 0
 	if hud:
 		hud.queue_redraw()
@@ -200,14 +205,20 @@ func quit_game():
 	get_tree().quit()
 
 
-func start(automatic: bool):
+func start(automatic: bool, site = 0, arrival = Vector2.INF):
+	if site < 0 or site >= Atlas.ORIGINS.size() or not Atlas.open(site, game):
+		return
 	clean_world()
-	game.start(automatic)
+	game.start(automatic, site, arrival)
+	actors.position = Atlas.ORIGINS[site]
+	blades.position = actors.position
+	blades.district = site
+	dirty = true
 	mode = "play"
 	camera_mode = "play"
 	apply_display()
 	hidden = false
-	hero.position = Vector3(game.pos.x, .002, game.pos.y)
+	hero.position = Atlas.world(game.zone, game.pos, .002)
 	hero.rotation = Vector3(0., PI, 0.)
 	camera.view("play", PI)
 	camera.aim(0., "play", hero, game)
@@ -240,6 +251,11 @@ func clean_world():
 
 func home():
 	clean_world()
+	game.zone = 0
+	game.pos = Vector2.ZERO
+	actors.position = Vector3.ZERO
+	blades.position = Vector3.ZERO
+	blades.district = 0
 	game.foes.clear()
 	game.selected = null
 	game.auto_hunt = false
@@ -271,7 +287,7 @@ func open_panel(panel: String, tab = "gear"):
 		hud.book.open(hud, tab)
 	hidden = false
 	pressed = 0
-	if panel in ["photo", "gear", "flight"]:
+	if panel in ["photo", "gear", "flight", "soar"]:
 		actors.visible = false
 		blades.visible = false
 		camera.save()
@@ -282,28 +298,37 @@ func open_panel(panel: String, tab = "gear"):
 		hero.scale = Vector3.ONE
 		hero.rotation.x = 0.
 		hero.rotation.z = 0.
-		hero.position.y = .002
+		hero.position.y = Atlas.world(game.zone, game.pos, .002).y
 		art_pick = 0
 		show_animation("Idle", 1., true)
 		anim.advance(.472)
 		camera_mode = panel
 		apply_display()
-		if panel == "flight":
+		if panel in ["flight", "soar"]:
 			for decal in [shadow, left_foot, right_foot]:
 				decal.visible = false
-			ride.begin()
 			show_animation("Fly", 1., true)
-			ride.advance(0., hero, camera)
+			if panel == "soar":
+				sky.begin(self, next_port)
+			else:
+				ride.begin()
+				ride.advance(.0, hero, camera)
 		else:
 			camera.view(panel, start_yaw)
 	hud.queue_redraw()
 
 
 func resume_game():
+	if mode == "map":
+		mode = map_return
+		pressed = 0
+		hud.queue_redraw()
+		return
 	if mode == "gear":
 		hud.book.close()
-	if mode in ["photo", "gear", "flight"]:
-		if mode == "flight":
+	if mode in ["photo", "gear", "flight", "soar"]:
+		if mode in ["flight", "soar"]:
+			ride.cranes.visible = true
 			ride.visible = false
 			for decal in [shadow, left_foot, right_foot]:
 				decal.visible = true
@@ -322,11 +347,87 @@ func resume_game():
 	hud.queue_redraw()
 
 
+func chart(port = -1):
+	if mode == "gear":
+		resume_game()
+	if mode not in ["home", "play", "soar"]:
+		return
+	map_return = mode
+	mode = "map"
+	hidden = false
+	pressed = 0
+	next_port = port if port >= 0 else Atlas.next_stop(game)
+	hud.queue_redraw()
+
+
+func lift(port = -1):
+	if mode == "map":
+		resume_game()
+	if port >= 0 and not Atlas.open(port, game):
+		return
+	if mode == "soar":
+		sky.guide(port)
+		return
+	if mode not in ["play", "home"]:
+		return
+	if mode == "play" and game.revive > .0:
+		hud.notice("凝神回气后方可御剑")
+		return
+	next_port = port
+	song.play("gust", .39)
+	open_panel("soar")
+
+
+func arrive(site: int, p: Vector2):
+	var same = return_mode == "play" and site == game.zone
+	var hunting = return_mode == "play" and game.auto_hunt
+	var angle = sky.yaw
+	resume_game()
+	if same:
+		game.pos = game.border(p)
+		game.mode = -1
+		game.pending = -1
+		game.clip = "Idle"
+		game.running = false
+		game.pursuing = false
+		game.force = Vector2.ZERO
+		game.immune = maxf(game.immune, .59)
+		game.find_marks()
+		blades.history.clear()
+		echo.wipe()
+		sync(.0)
+		song.play("gust", .217)
+	else:
+		start(hunting, site, p)
+	if site == 4 and game.pos.distance_to(Atlas.STOPS[8]) < 3.:
+		angle = -PI * .5
+	if site == 4 and game.pos.distance_to(Atlas.STOPS[5]) < 3.:
+		angle = .0
+	camera.yaw = angle
+	camera.pitch = .264
+	camera.last_view = ""
+	camera.lockout = 1.617
+	game.face = Vector2.UP.rotated(-angle)
+	hero.rotation.y = angle + PI
+	hero_pose(.001)
+	camera.aim(.0, "play", hero, game)
+	hud.notice("抵达  ·  " + Atlas.ROUTES[site], 1.48)
+	profile.write(game)
+
+
+func smith() -> bool:
+	return game.zone == 4 and game.pos.distance_to(Atlas.STOPS[8]) <= 3.71
+
+
 func tap(id: String):
 	if id == "" or id == "block":
 		return
 	if not KINDS.has(id):
 		song.play("tap", .207)
+	if mode == "map" and (id.begins_with("route") or id.begins_with("point")):
+		next_port = int(id.substr(5))
+		hud.queue_redraw()
+		return
 	if mode == "gear" and hud.book.receive(id):
 		hud.queue_redraw()
 		return
@@ -347,6 +448,25 @@ func tap(id: String):
 			open_panel("photo")
 		"flight":
 			open_panel("flight")
+		"soar":
+			lift()
+		"land":
+			if mode == "soar":
+				sky.descend(game)
+		"center":
+			sky.reset_view()
+		"map":
+			chart()
+		"engage":
+			if mode == "map" and Atlas.open(next_port, game):
+				lift(next_port)
+		"visit":
+			if mode == "play" and smith():
+				open_panel("gear", "shelf")
+			elif mode == "play" and game.result:
+				game.retry()
+		"workshop":
+			chart(8)
 		"hold":
 			ride.halted = not ride.halted
 		"chase":
@@ -363,7 +483,7 @@ func tap(id: String):
 			camera.yaw = hero.rotation.y + .026
 			camera.pitch = .014
 		"auto":
-			if mode == "play":
+			if mode == "play" and game.zone != 4:
 				game.set_auto(not game.auto_hunt)
 				hud.notice("自动修行已开启" if game.auto_hunt else "切换为手动", 1.4)
 		"night":
@@ -387,7 +507,9 @@ func tap(id: String):
 			)
 		_:
 			if mode == "play" and KINDS.has(id):
-				if not game.unlocked(KINDS[id]):
+				if game.zone == 4 and id != "dodge":
+					hud.notice("镇内休战，按 M 前往野外", 1.38)
+				elif not game.unlocked(KINDS[id]):
 					hud.notice(Trial.REALMS[KINDS[id] - 4] + " 后习得" + Trial.SKILLS[KINDS[id]], 1.42)
 				elif not game.press(KINDS[id], direction()) and id == "sky" and game.power < 100.:
 					hud.notice("剑意未满，命中敌人可积攒剑意", 1.42)
@@ -406,7 +528,7 @@ func select(p: Vector2):
 	var pick = null
 	var nearest = INF
 	for s in game.foes:
-		var center = Vector3(s.pos.x, 1.117 if s.species == 1 else .93 * s.size(), s.pos.y)
+		var center = Atlas.world(game.zone, s.pos, 1.117 if s.species == 1 else .93 * s.size())
 		if camera.is_position_behind(center):
 			continue
 		var screen = camera.unproject_position(center)
@@ -449,12 +571,32 @@ func _input(e):
 			else:
 				tap("back")
 			return
-		if key == KEY_H and mode in ["play", "photo", "home", "flight"]:
+		if key == KEY_H and mode in ["play", "photo", "home", "flight", "soar"]:
 			hidden = not hidden
 			hud.queue_redraw()
 			return
-		if key == KEY_F and mode in ["play", "flight", "home"]:
+		if key == KEY_M and mode in ["map", "play", "home", "soar", "gear"]:
+			tap("back" if mode == "map" else "map")
+			return
+		if mode == "map":
+			if key == KEY_F:
+				tap("soar")
+			elif key in [KEY_ENTER, KEY_KP_ENTER]:
+				tap("engage")
+			elif key in [KEY_UP, KEY_DOWN]:
+				next_port = posmod(next_port + (1 if key == KEY_DOWN else -1), Atlas.ROUTES.size())
+			return
+		if key == KEY_Y and mode == "play":
+			tap("visit")
+			return
+		if key == KEY_P and mode in ["play", "home", "flight"]:
 			tap("back" if mode == "flight" else "flight")
+			return
+		if key == KEY_F and mode in ["play", "home", "soar", "flight"]:
+			tap("land" if mode == "soar" else "back" if mode == "flight" else "soar")
+			return
+		if mode == "soar" and key == KEY_C:
+			tap("center")
 			return
 		if key == KEY_T and mode in ["play", "photo", "home"]:
 			tap("back" if mode == "photo" else "photo")
@@ -508,7 +650,7 @@ func _input(e):
 	if e is InputEventMouseButton:
 		var b = e.button_index
 		if b == MOUSE_BUTTON_WHEEL_DOWN or b == MOUSE_BUTTON_WHEEL_UP:
-			if e.pressed and mode in ["play", "photo", "gear", "flight"]:
+			if e.pressed and mode in ["play", "photo", "gear", "flight", "soar"]:
 				zoom((.104 if b == MOUSE_BUTTON_WHEEL_DOWN else -.104) * clampf(e.factor, .18, 2.1))
 			return
 		if b not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
@@ -531,9 +673,9 @@ func _input(e):
 		hud.cursor = e.position
 		if pressed:
 			moved += e.relative.length()
-			if mode in ["play", "photo", "gear", "flight"] and moved > 5.:
+			if mode in ["play", "photo", "gear", "flight", "soar"] and moved > 5.:
 				turn(e.relative)
-	if mode in ["play", "photo", "gear", "flight"]:
+	if mode in ["play", "photo", "gear", "flight", "soar"]:
 		if e is InputEventMagnifyGesture:
 			zoom(-log(maxf(e.factor, .15)))
 		if e is InputEventPanGesture:
@@ -541,14 +683,18 @@ func _input(e):
 
 
 func zoom(delta: float):
-	if mode == "flight":
+	if mode == "soar":
+		sky.zoom(delta)
+	elif mode == "flight":
 		ride.zoom(delta)
 	else:
 		camera.zoom(delta, mode != "play")
 
 
 func turn(motion: Vector2):
-	if mode == "flight":
+	if mode == "soar":
+		sky.orbit(motion)
+	elif mode == "flight":
 		ride.orbit(motion)
 	else:
 		camera.orbit(motion, mode != "play")
@@ -565,13 +711,16 @@ func show_animation(title: String, speed: float, now = false):
 
 
 func update_shadow():
-	shadow.position = Vector3(hero.position.x, .028, hero.position.z)
+	var floor0 = Atlas.world(game.zone, game.pos).y
+	shadow.position = Vector3(hero.position.x, floor0 + .028, hero.position.z)
 	shadow.rotation.y = hero.rotation.y
 	for pair in [[left_foot, foot_l], [right_foot, foot_r]]:
 		var at = rig.global_transform * rig.get_bone_global_pose(pair[1])
 		var pad: MeshInstance3D = pair[0]
-		pad.position = Vector3(at.origin.x, .031, at.origin.z)
-		pad.set_instance_shader_parameter("density", .691 * (1. - smoothstep(.135, .361, at.origin.y)))
+		pad.position = Vector3(at.origin.x, floor0 + .031, at.origin.z)
+		pad.set_instance_shader_parameter(
+			"density", .691 * (1. - smoothstep(.135, .361, at.origin.y - floor0))
+		)
 		pad.rotation.y = hero.rotation.y
 
 
@@ -586,7 +735,7 @@ func hero_pose(dt: float):
 		elif game.mode >= 0:
 			speed = anim.get_animation(title).length / game.span
 		show_animation(title, speed)
-		hero.position = Vector3(game.pos.x, .002, game.pos.y)
+		hero.position = Atlas.world(game.zone, game.pos, .002)
 		if game.mode in [3, 8]:
 			hero.position.y += .316 * sin(game.elapsed / game.span * PI)
 		if game.mode == 4:
@@ -601,7 +750,7 @@ func hero_pose(dt: float):
 		hero.rotation.x = .043 * hit_hold
 		hit_hold = maxf(0., hit_hold - dt * 4.994)
 		hero.scale = Vector3.ONE
-	elif mode == "flight":
+	elif mode in ["flight", "soar"]:
 		show_animation("Fly", 1.)
 	elif mode == "photo":
 		if not anim.is_playing():
@@ -627,7 +776,7 @@ func hero_pose(dt: float):
 		light = Vector3(fx.high_colour.r, fx.high_colour.g, fx.high_colour.b) * fx.resonance
 	wardrobe.tick(age, light)
 	land.lacquer.set_shader_parameter("aura", light)
-	land.lacquer.set_shader_parameter("origin", blades.arts.pivot)
+	land.lacquer.set_shader_parameter("origin", blades.to_global(blades.arts.pivot))
 	for dye in hero_dyes:
 		dye.set_shader_parameter("aura", light)
 
@@ -668,7 +817,11 @@ func sync(dt: float):
 			"wound":
 				camera.impact(.083)
 				hit_hold = 1.
-			"gear", "level", "break":
+			"discover":
+				land.regions.update_signs(game.relics)
+				song.play("jade", .321)
+				profile.write(game)
+			"verdict", "gear", "level", "break":
 				if event.kind == "gear" and event.improved:
 					update_attire()
 				dirty = true
@@ -703,17 +856,20 @@ func _process(raw: float):
 		Input.is_physical_key_pressed(KEY_J)
 		or (pressed == MOUSE_BUTTON_LEFT and moved <= 6.1 and hold_time >= .165)
 	)
-	simulate(dt, direction(), hold)
+	var vertical = (
+		int(Input.is_physical_key_pressed(KEY_SPACE)) - int(Input.is_physical_key_pressed(KEY_SHIFT))
+	)
+	simulate(dt, direction(), hold, float(vertical))
 
 
-func simulate(dt: float, move = Vector2.ZERO, holding = false):
+func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 	elapsed += dt
 	var goal = 1. if profile.options.night else 0.
 	if land.dusk != goal:
 		lighting(move_toward(land.dusk, goal, dt * .826))
 	slow = maxf(0., slow - dt)
 	var step = dt * (.536 if slow > 0. else 1.)
-	if mode != "pause":
+	if mode not in ["pause", "map"]:
 		age += step
 		land.wind(age)
 		if mode == "play":
@@ -722,6 +878,8 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false):
 		hero_pose(step)
 		if mode == "flight":
 			ride.advance(step, hero, camera)
+		elif mode == "soar":
+			sky.advance(step, self, move, vertical)
 		else:
 			camera.aim(step, camera_mode, hero, game)
 		land.eye(camera.position, hero.position)

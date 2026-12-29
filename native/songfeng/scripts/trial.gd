@@ -2,7 +2,9 @@ extends "res://scripts/progress.gd"
 ## Songfeng Terrace combat runs independently of rendering, save I/O and input events.
 ## Coordinates are metres on the X/Z plane. Every action uses simulation time.
 
-const LIMIT = 12.16
+const Atlas = preload("res://scripts/atlas.gd")
+const LIMIT = Atlas.LIMITS[0]
+const DURATION = 90.
 const FOX = 0
 const WICK = 1
 const QUEEN = 2
@@ -40,6 +42,7 @@ class Spirit:
 	var id: int
 	var slot: int
 	var species: int
+	var district = 0
 	var hp: int
 	var maximum: int
 	var pos: Vector2
@@ -114,6 +117,13 @@ var dodge_vector = Vector2.ZERO
 var force = Vector2.ZERO
 var engaged = false
 var zone = 0
+var time_left = .0
+var result = 0
+var again = .0
+var attempt = 0
+var hazards = []
+var pulse_serial = -1
+var field_tier = 1
 
 
 func _init(seed_value = 0):
@@ -124,16 +134,36 @@ func _init(seed_value = 0):
 	hp = max_health()
 
 
+func tier() -> int:
+	return stage if zone == 0 else field_tier
+
+
+func title(kind: int) -> String:
+	return Atlas.OPPONENTS[zone][kind]
+
+
 func threshold() -> int:
+	if zone in [1, 2, 3]:
+		return [0, 8, 10, 9][zone]
 	return mini(10, 6 + floori(float(stage - 1) / 2.))
 
 
-func start(automatic: bool):
+func start(automatic: bool, site = 0, arrival = Vector2.INF):
+	if not Atlas.open(site, self) or site >= Atlas.ORIGINS.size():
+		return false
 	settle()
+	zone = site
+	realm_mask |= 1 << zone
+	time_left = DURATION if zone == 3 else .0
+	result = 0
+	attempt = 1
+	again = .0
+	hazards.clear()
+	field_tier = encounter_level()
 	foes.clear()
 	events.clear()
 	returns.clear()
-	pos = BEGIN
+	pos = Atlas.bound(zone, Atlas.STOPS[zone] if arrival == Vector2.INF else arrival)
 	face = Vector2.UP
 	force = Vector2.ZERO
 	glide = Vector2.ZERO
@@ -157,17 +187,124 @@ func start(automatic: bool):
 	cooldowns.fill(0.)
 	protected_for = .0
 	shield = 0
-	auto_hunt = automatic
+	auto_hunt = automatic and zone != 4
 	count = 0
 	wave = 1
 	marks = 0
 	sessions = 0
 	downs = 0
 	idle_time = 0.
+	heal_time = .0
+	if zone == 4:
+		find_marks()
+		return true
+	if zone == 2:
+		find_marks()
 	for i in 4:
 		spawn(i)
-	returns.append({"slot": 4, "after": 1.1})
-	returns.append({"slot": 5, "after": 2.56})
+	if zone != 3:
+		for i in range(4, 9 if zone in [1, 2] else 6):
+			returns.append({"slot": i, "after": 1.1 + (i - 4) * 1.46})
+	return true
+
+
+func encounter_level() -> int:
+	if zone == 0:
+		return stage
+	if zone == 4:
+		return 1
+	var base = [1, 3, 7, 16][zone]
+	return maxi(base, mini(186, roundi(level * .56) + zone + int(best * .28)))
+
+
+func find_marks():
+	if zone == 4 and pos.length() <= 4.:
+		discover(0)
+	elif zone == 2:
+		for i in [1, 2]:
+			if pos.distance_squared_to(Atlas.LANDMARKS[i]) <= 6.25:
+				discover(i)
+
+
+func retry():
+	if result == 0 or zone != 3:
+		return
+	attempt += 1
+	wave += 1
+	time_left = DURATION
+	again = .0
+	count = 0
+	result = 0
+	field_tier = encounter_level()
+	pos = Atlas.STOPS[3]
+	face = Vector2.UP
+	hp = max_health()
+	power = 66.
+	revive = .0
+	immune = 1.
+	force = Vector2.ZERO
+	cooldowns.fill(.0)
+	for i in 4:
+		spawn(i)
+	events.append({"kind": "round", "stage": stage})
+
+
+func conclude(won: bool):
+	if result != 0:
+		return
+	result = 1 if won else -1
+	var elapsed0 = clampi(ceili((DURATION - time_left) * 10.), 1, 900)
+	if won:
+		dungeon_wins += 1
+		funds += 136
+		if record == 0 or elapsed0 < record:
+			record = elapsed0
+	again = 5.
+	boss = null
+	boss_ready = false
+	selected = null
+	pursuing = false
+	mode = -1
+	clip = "Idle"
+	shield = 0
+	protected_for = .0
+	pending = -1
+	revive = .0
+	running = false
+	engaged = false
+	for s in foes:
+		if s.hp > 0:
+			events.append({"kind": "retire", "id": s.id, "at": s.pos})
+	foes.clear()
+	returns.clear()
+	hazards.clear()
+	settle()
+	events.append({"kind": "verdict", "won": won, "used": elapsed0})
+
+
+func border(p: Vector2) -> Vector2:
+	return p.limit_length(LIMIT) if zone == 0 else Atlas.bound(zone, p)
+
+
+func steer(p: Vector2, goal: Vector2) -> Vector2:
+	var line = p.direction_to(goal)
+	if zone not in [1, 2]:
+		return line
+	for row in Atlas.GROVES:
+		var d = Vector2(row.x, row.y) - p
+		var along = d.dot(line)
+		if along < .0 or along > minf(row.z + 2.87, p.distance_to(goal)):
+			continue
+		var offset = absf(d.cross(line))
+		if offset >= row.z + .29:
+			continue
+		var side = 1. if d.cross(line) >= .0 else -1.
+		var toward = d.normalized()
+		return (
+			(toward.orthogonal() * side + toward * clampf((d.length() - row.z - .59) * .44, -.28, .98))
+			. normalized()
+		)
+	return line
 
 
 func spawn(slot: int):
@@ -175,23 +312,34 @@ func spawn(slot: int):
 	var s = Spirit.new()
 	s.id = serial
 	s.slot = slot
+	s.district = zone
 	var big = slot < 0
 	s.species = QUEEN if big else (WICK if (slot + wave) % 3 == 0 else FOX)
-	var center = Vector2(0., -5.) if big else HOMES[slot]
+	var wild = zone in [1, 2]
+	var spots = Atlas.WILD_ORIGINS if wild else HOMES
+	var center = Vector2(0., -5.) if big else spots[slot]
+	if zone == 3:
+		center *= 1.16
 	if clock > 0.:
 		center = center.rotated(.47 * (wave - 1) + random.randf_range(-.171, .171))
 	if center.distance_to(pos) < 3.:
 		center = -center
-	s.home = center
+	s.home = border(center)
 	s.pos = s.home
 	s.aim = pos
 	s.face = (pos - s.pos).normalized()
-	s.maximum = roundi([151., 122., 1248.][s.species] * (1. + minf(37., .163 * (stage - 1))))
+	s.maximum = roundi(
+		(
+			[151., 122., 1248.][s.species]
+			* (1. + minf(37., .163 * (tier() - 1)))
+			* ([1.33, 1.31, 1.91][s.species] if zone == 3 else 1.)
+		)
+	)
 	s.hp = s.maximum
 	s.delay = .92 + random.randf_range(.07, .941)
 	s.rate = [2.596, 1.621, 2.97][s.species] * random.randf_range(.93, 1.066)
 	s.age = .0
-	s.active = big or (engaged and clock >= 2.)
+	s.active = big or zone == 3 or (zone == 0 and engaged and clock >= 2.)
 	foes.append(s)
 	if big:
 		boss = s
@@ -229,7 +377,7 @@ func lock_next():
 
 
 func set_auto(value: bool):
-	auto_hunt = value
+	auto_hunt = value and zone != 4
 	pursuing = false
 	if not value:
 		pending = -1
@@ -240,7 +388,13 @@ func unlocked(action: int) -> bool:
 
 
 func press(action: int, heading = Vector2.ZERO):
-	if not unlocked(action) or revive > 0 or cooldowns[action] > .14:
+	if (
+		result
+		or (zone == 4 and action != 4)
+		or not unlocked(action)
+		or revive > 0
+		or cooldowns[action] > .14
+	):
 		return false
 	if action == 3 and power < 100.:
 		return false
@@ -312,7 +466,7 @@ func hit(spirit: Spirit, mult: float, source: int):
 	if spirit.species != QUEEN and spirit.warning == 0.:
 		spirit.dazed = maxf(spirit.dazed, .093)
 		var n = (spirit.pos - pos).normalized()
-		spirit.pos = (spirit.pos + n * (.315 if source == 2 else .141)).limit_length(LIMIT)
+		spirit.pos = border(spirit.pos + n * (.315 if source == 2 else .141))
 	events.append(
 		{
 			"kind": "hit",
@@ -367,7 +521,7 @@ func resolve(slot: int, tick: int):
 				if dist < 3.14:
 					hit(s, 1.034, slot)
 					if s.species != QUEEN:
-						s.pos = (s.pos + delta.normalized() * 1.057).limit_length(LIMIT)
+						s.pos = border(s.pos + delta.normalized() * 1.057)
 					n_hits += 1
 			6:
 				if dist < 9.21 and (dot > .626 or dist < 1.1):
@@ -399,7 +553,7 @@ func fell(s: Spirit):
 	kills += 1
 	quest_hit(zone, big)
 	sessions += 1
-	var gain = (219 if big else 29) + mini(stage, 100) * 3
+	var gain = (219 if big else 29) + mini(tier(), 100) * 3
 	funds += 55 if big else 5
 	xp += gain
 	power = minf(100., power + (33. if big else 11.))
@@ -419,9 +573,15 @@ func fell(s: Spirit):
 		var slot = left if left >= 0 else random.randi_range(0, 3)
 		var roll = random.randf()
 		var rank = 3 if big or roll > .947 else (2 if roll > .75 else (1 if roll > .351 else 0))
-		if (big and (stage % 5 == 0 or zone == 3)) or (stage >= 3 and roll > .986):
+		if (
+			(big and (zone == 3 or (zone == 0 and stage % 5 == 0) or (zone in [1, 2] and wave % 5 == 0)))
+			or (tier() >= 3 and roll > .986)
+		):
 			rank = 4
-		var stat = mini(MAX_SCORE, 2 + level + 2 * stage + rank * 3 + random.randi_range(0, 3))
+		var stat = mini(
+			MAX_SCORE,
+			2 + level + 2 * tier() + rank * 3 + random.randi_range(0, 3) + (9 if big and zone == 3 else 0)
+		)
 		var item = {
 			"kind": "drop",
 			"slot": slot,
@@ -434,11 +594,15 @@ func fell(s: Spirit):
 		pickups.append(item)
 		events.append(item.duplicate())
 	if big:
-		best = maxi(best, stage)
-		stage = mini(9999, stage + 1)
+		if zone == 0:
+			best = maxi(best, stage)
+			stage = mini(9999, stage + 1)
+		else:
+			field_tier = encounter_level()
 		count = 0
 		wave += 1
 		next_gate = 2.241
+		hazards.clear()
 		boss = null
 		events.append({"kind": "break", "stage": stage, "at": s.pos})
 	elif not boss and not boss_ready and next_gate <= 0.:
@@ -448,7 +612,13 @@ func fell(s: Spirit):
 			returns.clear()
 			returns.append({"slot": -1, "after": 1.073})
 		else:
-			returns.append({"slot": s.slot, "after": random.randf_range(2.199, 3.785)})
+			if zone == 3:
+				if count == 4:
+					for j in 5:
+						returns.append({"slot": j, "after": .976 + .336 * j})
+					events.append({"kind": "reinforce"})
+			else:
+				returns.append({"slot": s.slot, "after": random.randf_range(2.199, 3.785)})
 
 
 func hurt(amount: int):
@@ -469,6 +639,8 @@ func hurt(amount: int):
 	if hp == 0:
 		revive = 1.776
 		downs += 1
+		if zone == 3:
+			time_left = maxf(.0, time_left - 4.)
 		pending = -1
 		mode = -1
 		running = false
@@ -516,7 +688,7 @@ func enemy_ai(s: Spirit, dt: float):
 			s.delay = random.randf_range(1.51, 2.37) if not big else 1.079
 			events.append({"kind": "impact", "at": impact, "radius": s.radius, "id": s.id, "heavy": big})
 			if impact.distance_to(pos) < s.radius:
-				var strength = [22., 28., 62.][s.species] * (1. + minf(.114 * (stage - 1), 12.))
+				var strength = [22., 28., 62.][s.species] * (1. + minf(.114 * (tier() - 1), 12.))
 				if immune > 0.:
 					events.append({"kind": "evade", "at": pos})
 				else:
@@ -535,7 +707,7 @@ func enemy_ai(s: Spirit, dt: float):
 	var reach = [1.586, 5.906, 2.243][s.species]
 	s.delay = maxf(0., s.delay - dt)
 	if dist > reach + .093:
-		s.pos += (s.face * s.rate * dt)
+		s.pos += steer(s.pos, pos) * s.rate * dt
 		s.moving = true
 	elif s.delay <= 0.:
 		s.variant = (s.variant + 1) % 3
@@ -574,7 +746,7 @@ func avoid(dt: float):
 		if delta.length() < safe_dist and a.warning <= 0. and mode != 4:
 			var away = delta.normalized() if delta.length() > .011 else -face
 			a.pos = a.pos.lerp(pos + away * safe_dist, minf(1., dt * 12.03))
-		a.pos = a.pos.limit_length(LIMIT)
+		a.pos = border(a.pos)
 
 
 func decide_automatic() -> int:
@@ -591,7 +763,7 @@ func decide_automatic() -> int:
 					out = (pos - spirit.pos).normalized()
 				if out.length_squared() < .45:
 					out = -face
-				if (pos + out * 3.).length() > LIMIT:
+				if border(pos + out * 3.).distance_to(pos + out * 3.) > .2:
 					out = -pos.normalized()
 				dodge_vector = out
 				return 4
@@ -645,10 +817,10 @@ func act(dt: float, move: Vector2, holding: bool):
 			cast(decision)
 		elif chase and pos.distance_to(selected.pos) < 1.91 + selected.body():
 			cast(0)
-		elif holding and not chase:
+		elif holding and not chase and zone != 4:
 			cast(0)
 		elif chase:
-			move = pos.direction_to(selected.pos)
+			move = steer(pos, selected.pos)
 	if mode < 0:
 		if move.length_squared() > .001:
 			face = move.normalized()
@@ -692,6 +864,20 @@ func advance(delta: float, move = Vector2.ZERO, holding = false):
 
 func tick(dt: float, move: Vector2, holding: bool):
 	clock += dt
+	if zone == 3:
+		if result:
+			if move.length_squared() > .021:
+				set_auto(false)
+			if auto_hunt:
+				again -= dt
+				if again <= 0.:
+					retry()
+			return
+		time_left -= dt
+		if time_left <= 0.:
+			time_left = 0.
+			conclude(false)
+			return
 	for i in cooldowns.size():
 		cooldowns[i] = maxf(0., cooldowns[i] - dt)
 	chain_time = maxf(0., chain_time - dt)
@@ -720,7 +906,9 @@ func tick(dt: float, move: Vector2, holding: bool):
 				heal_time = .5
 				hp = mini(max_health(), hp + ceili(max_health() * .019))
 		act(dt, move, holding)
-		pos = (pos + force * dt).limit_length(LIMIT)
+		pos = border(pos + force * dt)
+		if zone == 2 or zone == 4:
+			find_marks()
 		force = force.lerp(Vector2.ZERO, minf(dt * 10.446, 1.))
 	for i in range(foes.size() - 1, -1, -1):
 		var s = foes[i]
@@ -739,6 +927,10 @@ func tick(dt: float, move: Vector2, holding: bool):
 	while not pickups.is_empty() and pickups[0].after <= 0.:
 		equip(pickups.pop_front())
 	if next_gate > 0.:
+		if zone == 3:
+			next_gate = .0
+			conclude(true)
+			return
 		next_gate = maxf(0., next_gate - dt)
 		if next_gate == 0.:
 			for s in foes:
@@ -748,6 +940,6 @@ func tick(dt: float, move: Vector2, holding: bool):
 			pursuing = false
 			boss_ready = false
 			count = 0
-			for i in 6:
+			for i in 6 if zone == 0 else 9:
 				returns.append({"slot": i, "after": .072 + i * .446})
 			events.append({"kind": "round", "stage": stage})

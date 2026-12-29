@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "output" / "songfeng" / "polyhaven"
 TEXTURES = ROOT / "native" / "songfeng" / "art" / "Nature"
 MANIFEST = json.loads(Path(__file__).with_suffix(".json").read_text())
-AGENT = "SongfengStudio/0.2 (https://github.com/zhaoleide/wenjian-story; Godot desktop)"
+AGENT = "SongfengStudio/0.3 (https://github.com/zhaoleide/wenjian-story; Godot desktop)"
 
 
 def source(name):
@@ -30,7 +30,12 @@ def acquire(offline):
         if not path.is_file() and not offline:
             url = entry["url"]
             if (
-                not url.startswith("https://dl.polyhaven.org/file/ph-assets/Models/")
+                not url.startswith(
+                    (
+                        "https://dl.polyhaven.org/file/ph-assets/Models/",
+                        "https://dl.polyhaven.org/file/ph-assets/Textures/",
+                    )
+                )
                 or url.split("/")[-1] != name
             ):
                 raise ValueError(url)

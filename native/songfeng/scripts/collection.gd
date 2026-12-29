@@ -128,6 +128,16 @@ func receive(id: String) -> bool:
 		hold = .0
 		set_preview = false
 		preview()
+	elif page == "shelf" and id == "make" and app.smith():
+		if g.craft(part, grade):
+			h.app.sync(.0)
+			set_preview = false
+			preview()
+			app.profile.write(g)
+			app.song.play("jade", .36)
+			flash("铸造完成    " + g.tag(part, grade))
+		else:
+			flash("灵玉不足，击败妖灵可获得灵玉")
 	elif page == "shelf" and id == "outfit":
 		set_preview = not set_preview
 		preview()
@@ -294,7 +304,34 @@ func gear():
 
 func shelf():
 	h.words("已收集  " + str(g.pieces()) + " / 20", left, top + 194, 18, h.JADE, h.HEAVY, -1)
-	h.words("同款只留最高分，多余掉落化为灵玉", right, top + 194, 16, h.DIM, h.TEXT, 1)
+	if h.app.smith():
+		if grade > g.realm:
+			h.words(
+				"铸造" + g.RANKS[grade] + "品需达到" + g.REALMS[grade], right, top + 194, 17, h.GOLD, h.TEXT, 1
+			)
+		elif g.locker[part * 5 + grade] >= g.make_score(grade):
+			h.words("已收藏同款，当前铸造无法提升评分", right, top + 194, 16, h.DIM, h.TEXT, 1)
+		else:
+			h.words(
+				"铸造评分 " + str(mini(g.MAX_SCORE, g.make_score(grade) + g.temper[part])),
+				right - 212,
+				top + 194,
+				17,
+				h.GOLD,
+				h.TEXT,
+				1
+			)
+			h.button(
+				"make",
+				"铸造  " + str(g.price(grade)) + " 灵玉",
+				Rect2(right - 194, top + 174, 194, 40),
+				g.funds >= g.price(grade),
+				"",
+				17
+			)
+	else:
+		h.words("同款只留最高分", right - 191, top + 194, 16, h.DIM, h.TEXT, 1)
+		h.button("workshop", "前往铸剑坊", Rect2(right - 167, top + 174, 167, 39), false, "", 17)
 	var tone = h.GRADES[grade]
 	for i in 4:
 		for r in 5:
@@ -431,4 +468,4 @@ func realm():
 	if g.ready():
 		h.button("ascend", "突破" + g.REALMS[r + 1], Rect2(right - 201, top + 725, 201, 54), true, "", 21)
 	else:
-		h.words("完成历练后突破", right, top + 752, 18, h.GOLD, h.BRUSH, 1)
+		h.button("map", "历练引路", Rect2(right - 201, top + 725, 201, 54), false, "M", 20)

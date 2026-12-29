@@ -7,6 +7,8 @@ const FACE = preload("res://art/jianxian.webp")
 const ARTS = preload("res://art/arts.webp")
 const LOOT = preload("res://art/relics.webp")
 const LOGO = preload("res://art/logo.webp")
+const Atlas = preload("res://scripts/atlas.gd")
+var travel = preload("res://scripts/travel_ui.gd").new()
 const TRIAL = preload("res://scripts/trial.gd")
 const WHITE = Color("#fff8e7")
 const DIM = Color("#c8d4ce")
@@ -124,6 +126,8 @@ func begin():
 	total_start = g.kills
 	if g.auto_hunt:
 		notice("自动修行已开启", 1.693)
+	if g.zone == 3:
+		announce("凌霄阙", "九十秒内击退两波剑卫与守阙人", 2.6, true)
 
 
 func reset():
@@ -164,7 +168,7 @@ func damage_text(
 	glyphs.append(
 		{
 			"t": 0.,
-			"world": Vector3(p.x, y, p.y),
+			"world": Atlas.world(g.zone, p, y),
 			"label": label,
 			"tone": color,
 			"size": font_size,
@@ -199,17 +203,37 @@ func handle(e: Dictionary):
 			damage_text(e.at, 1.016, "阅历 +" + str(e.gain), JADE, 17, .807, 31.)
 		"spawn":
 			if e.species == 2:
-				announce("霜华现身", "留意脚下的赤色法阵", 1.681, true)
+				announce(g.title(2).get_slice(" ", 0) + "现身", "留意脚下的赤色法阵", 1.681, true)
 		"level":
 			last_crest = g.level
 			if not g.boss and not g.boss_ready and g.next_gate <= 0.:
 				announce("等级提升", "云行舟   " + str(e.value) + " 级", 1.214)
 		"round":
-			notice("松风台  ·  第 " + str(g.stage) + " 层", 1.57)
+			if g.zone == 0:
+				notice("松风台  ·  第 " + str(g.stage) + " 层", 1.57)
+			elif g.zone == 3:
+				notice("凌霄阙  ·  第 " + str(g.attempt) + " 次挑战", 1.57)
+			else:
+				notice(Atlas.ROUTES[g.zone] + "  ·  妖灵再现", 1.57)
 		"break":
-			announce("破阵", "霜华已退   ·   第 " + str(e.stage) + " 层即将开启", 1.96, true)
+			if g.zone == 0:
+				announce("破阵", "霜华已退   ·   第 " + str(e.stage) + " 层即将开启", 1.96, true)
+			elif g.zone != 3:
+				announce("平定" + Atlas.ROUTES[g.zone], "首领已退   ·   妖灵即将重生", 1.94, true)
+		"discover":
+			announce(
+				"参悟问道碑" if e.index == 0 else "拾得" + Atlas.ROUTES[5 + e.index],
+				"历练已记录    ·    灵玉 +35",
+				2.5,
+				true
+			)
+		"reinforce":
+			announce("剑阵再起", "第二波剑卫来袭", 1.6, true)
+		"verdict":
+			var detail = "用时 %.1f 秒    ·    仙品装备与额外灵玉 +136" % (e.used * .1)
+			announce("问心已过" if e.won else "挑战超时", detail if e.won else "提升装备后再来试剑", 3.91, true)
 		"gear":
-			if e.improved:
+			if e.stored:
 				equip_new = true
 			var txt = g.tag(e.slot, e.rank)
 			var info = (
@@ -370,7 +394,7 @@ func button(id: String, label: String, r: Rect2, primary = false, key = "", font
 		diamond(r.position.x + 13, mid.y, 2.829, FAWN if primary else GOLD)
 		if key == "":
 			diamond(r.end.x - 13, mid.y, 2.829, FAWN if primary else GOLD)
-	var offset = (11 if key.length() <= 2 else 18) if key else 0
+	var offset = (18 if key.length() <= 2 else 36) if key else 0
 	words(label, mid.x - offset, mid.y, font_size, VOID if primary else WHITE, BRUSH, 0, not primary)
 	if key:
 		keycap(key, r.end.x - (28 if key.length() <= 2 else 46), mid.y, primary)
@@ -402,6 +426,10 @@ func _draw():
 			home()
 		"play":
 			combat()
+		"map":
+			travel.chart(self)
+		"soar":
+			travel.air(self)
 		"gear":
 			book.draw()
 		"photo":
@@ -444,7 +472,9 @@ func home():
 	button("enter", "入 境 试 剑", Rect2(center - 161, middle + 99, 322, 65), true, "Enter", 25)
 	button("farm", "自动修行", Rect2(center - 161, middle + 187, 155, 51), false, "U", 19)
 	button("photo", "角色赏鉴", Rect2(center + 6, middle + 187, 155, 51), false, "T", 19)
-	button("flight", "御 剑 巡 游", Rect2(center - 161, middle + 257, 322, 49), false, "F", 19)
+	button("map", "山海地图", Rect2(center - 161, middle + 257, 155, 51), false, "M", 19)
+	button("soar", "自由御剑", Rect2(center + 6, middle + 257, 155, 51), false, "F", 19)
+	shortcut("flight", "巡游", "P", 302, height - 49, 113.)
 	shortcut("gear", "装备", "B", width - 294, 51, 112)
 	shortcut("realm", "可突破" if g.ready() else "境界", "K", width - 169, 51, 123)
 	shortcut("pause", "设置", "Esc", 44, height - 49, 137.)
@@ -546,15 +576,27 @@ func compass():
 		JADE
 	)
 	var x = width - 204.
-	words("松风台", x, 47, 26, WHITE, BRUSH, 1)
-	words("第 " + str(g.stage) + " 层", x, 81, 18, GOLD, BRUSH, 1)
+	words(Atlas.ROUTES[g.zone], x, 47, 26, WHITE, BRUSH, 1)
+	if g.zone == 4:
+		words("休战区", x, 81, 18, GOLD, BRUSH, 1)
+		words("问道碑已参悟" if g.relics & 1 else "走近问道碑", x, 112, 17, WHITE, TEXT, 1)
+		words("可前往铸剑坊", x, 141, 15, DIM, TEXT, 1)
+		return
+	var status = "第 " + str(g.stage) + " 层" if g.zone == 0 else "第 " + str(g.wave) + " 轮"
+	if g.zone == 3:
+		status = "剩余 %.1f 秒" % g.time_left if not g.result else "通关 " + str(g.dungeon_wins) + " 次"
+	words(status, x, 81, 18, ROSE if g.zone == 3 and g.time_left < 15. else GOLD, BRUSH, 1)
 	var goal = "肃清妖灵   " + str(g.count) + " / " + str(g.threshold())
 	if g.boss:
-		goal = "击败五尾灵君"
+		goal = "击败" + g.title(2).get_slice(" ", 0)
 	elif g.boss_ready:
-		goal = "灵君将至"
-	elif g.next_gate > 0.:
+		goal = "首领将至"
+	elif g.next_gate > .0:
 		goal = "阵法重启中"
+	elif g.result:
+		goal = "最快 %.1f 秒" % (g.record * .1) if g.record else "暂无纪录"
+	elif g.zone == 3:
+		goal = "剑卫   " + str(g.count) + " / " + str(g.threshold())
 	words(goal, x, 112, 17, WHITE, TEXT, 1)
 	words("本次斩妖  " + str(g.sessions), x, 141, 15, DIM, TEXT, 1)
 
@@ -564,7 +606,7 @@ func target_bar():
 	if not s:
 		return
 	gradient(Rect2(cx - 296, 0, 592, 122), Color("#0a1923b9"), Color("#04151b00"), true)
-	words(TRIAL.NAMES[2], cx, 45, 26, WHITE, BRUSH)
+	words(g.title(2), cx, 45, 26, WHITE, BRUSH)
 	studs(cx, 44, 215, 146, GOLD)
 	gauge(cx - 223, 72, 446, 10, float(s.hp) / s.maximum, Color("#aa4433"), Color("#ff9769"))
 	diamond(cx - 231, 77, 6, GOLD)
@@ -572,7 +614,7 @@ func target_bar():
 	words(str(s.hp) + " / " + str(s.maximum), cx, 96, 15, WHITE, HEAVY)
 
 
-func icons():
+func arts():
 	var centers = [
 		Vector2(width - 98., height - 102.),
 		Vector2(width - 385., height - 89.),
@@ -632,7 +674,40 @@ func icons():
 			tip = TRIAL.REALMS[hover - 4] + "习得    K 查看"
 		words(tip, x + 381, top + 28, 16, JADE, TEXT, 1)
 		words(TRIAL.SKILL_TEXT[hover], x + 22, top + 66, 18, WHITE, TEXT, -1)
+
+
+func icons():
 	var y = height - 61.
+	if g.zone == 4:
+		if app.smith():
+			button("visit", "定制装备", Rect2(cx - 108, y - 26, 216, 52), true, "Y", 20)
+		else:
+			button("workshop", "前往铸剑坊", Rect2(cx - 108, y - 26, 216, 52), false, "", 20)
+		shortcut("shelf", "图鉴", "I", width - 293, y, 112)
+		shortcut("night", "清晨" if app.profile.options.night else "月夜", "L", width - 162, y, 121)
+	else:
+		arts()
+		hunt_button(y)
+		if g.result:
+			if g.auto_hunt:
+				words("%.1f 秒后再次挑战    U 停止" % g.again, cx, height - 212, 19, GOLD, HEAVY)
+			else:
+				button("visit", "重新挑战", Rect2(cx - 107, height - 232, 214, 49), true, "Y", 19)
+	shortcut("gear", "装备", "B", 36, y, 112)
+	shortcut("photo", "赏鉴", "T", 158, y, 112)
+	shortcut("pause", "设置", "Esc", 280, y, 137)
+	shortcut("soar", "御剑", "F", 427, y, 112)
+	shortcut("map", "地图", "M", 170, 182, 112)
+	shortcut("flight", "巡游", "P", 294, 182, 112)
+	var title = "可突破" if g.ready() else "境界"
+	shortcut("realm", title, "K", 36, 182, 122)
+	if g.ready():
+		draw_circle(Vector2(151, 166), 5.1, ROSE)
+	if equip_new:
+		draw_circle(Vector2(141, y - 16), 4.6, ROSE)
+
+
+func hunt_button(y: float):
 	var toggle = Rect2(cx - 107, y - 26, 214, 52)
 	var lit = zone("auto", toggle)
 	var active = g.auto_hunt
@@ -644,16 +719,6 @@ func icons():
 	keycap("U", cx + 80, y, lit)
 	if lit:
 		words("再次按 U 或移动即可停止" if active else "自动追击、施法并拾取装备", cx, y - 51, 16, WHITE, TEXT)
-	shortcut("gear", "装备", "B", 36, y, 112)
-	shortcut("photo", "赏鉴", "T", 158, y, 112)
-	shortcut("pause", "设置", "Esc", 280, y, 137)
-	shortcut("flight", "御剑", "F", 427, y, 112)
-	var title = "可突破" if g.ready() else "境界"
-	shortcut("realm", title, "K", 36, 182, 122)
-	if g.ready():
-		draw_circle(Vector2(151, 166), 5.1, ROSE)
-	if equip_new:
-		draw_circle(Vector2(141, y - 16), 4.6, ROSE)
 
 
 func world_labels():
@@ -662,7 +727,7 @@ func world_labels():
 	for s in g.foes:
 		if s.age < .329 or s.species == 2:
 			continue
-		var center = Vector3(s.pos.x, 2.32 if s.species == 1 else 1.753, s.pos.y)
+		var center = Atlas.world(g.zone, s.pos, 2.32 if s.species == 1 or g.zone in [1, 2, 3] else 1.753)
 		if camera.is_position_behind(center):
 			continue
 		var p = camera.unproject_position(center)
@@ -670,6 +735,7 @@ func world_labels():
 			continue
 		if (
 			(p.x < 396 and p.y < 144)
+			or (p.x < 431 and p.y < 227)
 			or (p.x > width - 385 and p.y < 169)
 			or (absf(p.x - cx) < 254 and p.y < 111 and g.boss)
 		):
@@ -679,7 +745,7 @@ func world_labels():
 		var focused = s == g.selected
 		var w = 91 if focused else 73
 		if focused or not g.auto_hunt or s.hp == s.maximum:
-			words(TRIAL.NAMES[s.species], p.x, p.y - 20, 16, GOLD if focused else WHITE, HEAVY)
+			words(g.title(s.species), p.x, p.y - 20, 16, GOLD if focused else WHITE, HEAVY)
 		gauge(
 			p.x - w / 2.,
 			p.y - 4,
@@ -733,6 +799,7 @@ func combat():
 				Color(ROSE, 0.)
 			)
 	world_labels()
+	travel.labels(self, false)
 	identity()
 	compass()
 	target_bar()
@@ -744,7 +811,7 @@ func combat():
 	if g.revive > 0.:
 		gradient(Rect2(0, cy - 115, width, 234), Color(VOID, .654), Color(VOID, .234), true)
 		words("凝神回气", cx, cy - 18, 39, GOLD, BRUSH)
-		words("%.1f 秒后重返松风台" % g.revive, cx, cy + 38, 20, WHITE, TEXT)
+		words("%.1f 秒后重返" % g.revive + Atlas.ROUTES[g.zone], cx, cy + 38, 20, WHITE, TEXT)
 	elif banner_age > 0.:
 		var alpha = minf(smoothstep(.0, .223, banner_age), smoothstep(.0, .139, banner_span - banner_age))
 		var y = height * .192
@@ -802,7 +869,7 @@ func pause():
 		["空格", "踏风闪避，躲开红色预警"],
 		["U / B", "自动修行 / 随身装备"],
 		["T / H", "角色赏鉴 / 隐藏界面"],
-		["F / C", "御剑巡游 / 重置巡游视角"]
+		["M / F / P", "地图 / 御剑起落 / 巡游"]
 	]
 	for i in book.size():
 		var row = y + 36. + i * 35.2
