@@ -11,6 +11,7 @@ uniform float camera_space=0.;
 uniform vec3 spirit_light=vec3(0.);
 uniform vec3 surge=vec3(0.);
 uniform bool creature=false;
+uniform bool practice=false;
 uniform float dissolve=0.;
 varying vec3 grain_pos;
 uniform float ember=0.0;
@@ -185,6 +186,10 @@ void fragment(){
         amb*=mix(vec3(.73,.797,.904),vec3(1.014,1.036,1.071),sky);
         amb+=vec3(.081,.164,.225)*rim*(1.-sky*.56);
         amb+=vec3(.39,.16,.084)*metal*pow(max(0.,dot(normal,normalize(eye+vec3(-.712,.145,.192)))),29.);
+    }
+    if(practice){
+        c=mix(c,vec3(.13,.35,.44),.287);
+        amb+=vec3(.046,.547,.646)*(.048+.671*rim);
     }
     amb+=surge*(rim+.093);
     glow=mix(glow,vec3(1.73,1.79,1.36)*(.784+.216*sin(grain_pos.y*21.)),release);

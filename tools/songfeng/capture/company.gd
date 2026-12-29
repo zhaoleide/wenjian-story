@@ -42,6 +42,18 @@ func run():
 	app.set_process(false)
 	app.game.level = 83
 	app.game.realm = 4
+	if OS.has_environment("COMPANY"):
+		await fields()
+	else:
+		await town()
+	await app.song.release_audio()
+	app.queue_free()
+	await process_frame
+	await process_frame
+	quit()
+
+
+func town():
 	app.start(false, Atlas.TOWN)
 	progress(.33)
 	await shot("entrance")
@@ -66,8 +78,28 @@ func run():
 	app.hidden = true
 	frame_eye(Vector3(-.81, 2., 10.821), Vector3(2.3, 2.251, 4.))
 	await shot("night")
-	await app.song.release_audio()
-	app.queue_free()
-	await process_frame
-	await process_frame
-	quit()
+
+
+func fields():
+	for text in OS.get_environment("COMPANY").split(" ", false):
+		var k = int(text)
+		app.start(false, k)
+		var duel = app.people.hunts[0]
+		if not duel:
+			continue
+		progress(1.08)
+		print("ARENA ", k, " ", duel.origin, " ", app.game.pos, " ", duel.phase)
+		await shot("field-" + text)
+		if text not in ["1", "5", "8"]:
+			continue
+		for name0 in ["attack", "defend", "victory"]:
+			for j in 228:
+				progress(.041)
+				if duel.phase == name0 and duel.timer >= duel.span * .443:
+					break
+			app.hidden = true
+			frame_eye(
+				Vector3(duel.center.x + .51, 2.145, duel.center.y + 6.731),
+				Vector3(duel.center.x, 1.312, duel.center.y)
+			)
+			await shot("duel-" + text + "-" + name0)

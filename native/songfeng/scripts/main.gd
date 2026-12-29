@@ -264,14 +264,14 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
 	hero.position = Atlas.world(game.zone, game.pos, .002)
 	hero.rotation = Vector3(0., PI, 0.)
 	camera.view("play", PI)
-	if site >= 5:
+	if site >= 5 or site in Atlas.FIELDS:
 		camera.vista = 2.38
 	camera.aim(0., "play", hero, game)
 	song.play("gust", .33)
 	hud.begin()
 	sync(0.)
 	hero_pose(.001)
-	people.compose(camera, hero.position)
+	people.compose(camera, hero.position, game.engaged)
 	hud.queue_redraw()
 
 
@@ -1005,7 +1005,7 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 			var left = hud.book.shine
 			camera.ceremony = smoothstep(.0, .5, hud.book.RITE_TIME - left) * smoothstep(.003, .502, left)
 			camera.aim(step, camera_mode, hero, game)
-		people.compose(camera, hero.position)
+		people.compose(camera, hero.position, game.engaged)
 		land.eye(camera.position, hero.position)
 	song.quiet = offscreen or mode == "pause"
 	song.tick(dt, mode == "play" and game.engaged, mode == "play" and game.running)

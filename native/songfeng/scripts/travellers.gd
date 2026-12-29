@@ -42,6 +42,9 @@ const STARTS = [0, 3, 8, 17, 6, 14, 10]
 const PACES = [1.294, 1.691, 1.081, 1.582, 1.407, 1.171, 1.464]
 const DAILY = [1, 1, -1, -1, 1, -1, 1]
 const STOPS = [[1, 9], [7, 13], [8, 18], [0, 16, 19], [6, 12], [5, 16], [2, 11, 17]]
+const Encounter = preload("res://scripts/encounters.gd")
+const TEAMS = [[0, 6], [3, 5], [1, 4], [6, 1], [4, 0], [5, 2], [2, 4]]
+var hunts = []
 var guests = []
 var flyer
 var age = .0
@@ -51,6 +54,9 @@ var hush = .0
 
 
 func clear():
+	for duel in hunts:
+		duel.free()
+	hunts.clear()
 	for guest in guests:
 		guest.free()
 	guests.clear()
@@ -95,12 +101,50 @@ func configure(app):
 				else:
 					guest.perform("Walk", PACES[i] / 1.38)
 					guest.anim.advance(.167 * i)
+		elif zone in Atlas.FIELDS:
+			var team = TEAMS[Atlas.FIELDS.find(zone)]
+			for index in 1 if q == 0 else 2:
+				var hunter = actor(app, team[index])
+				var duel = Encounter.new()
+				add_child(duel)
+				duel.setup(app, hunter, index, arena(app, index))
+				hunts.append(duel)
 		flyer = actor(app, 7)
 		flyer.perform("Fly")
 		flyer.hide()
 	visible = app.camera_mode == "play"
 	if visible:
 		step(.0, app)
+
+
+func arena(app, index: int) -> Vector2:
+	# Pick open patches to either side of the arrival path, outside the
+	# marked groves, quest seals and the player's initial spawn groups.
+	var stop = Atlas.stop(zone)
+	var result = Vector2.ZERO
+	var highest = -INF
+	for side in [1., -1.]:
+		for x in [5., 8., 11., 14.]:
+			for z in [10., 14., 18., 22.]:
+				var p = stop + Vector2(x * side, -z)
+				if Atlas.bound(zone, p).distance_to(p) > .01:
+					continue
+				var room = p.distance_to(app.game.pos)
+				for foe in app.game.foes:
+					room = minf(room, p.distance_to(foe.pos))
+				for stand in Atlas.groves(zone):
+					room = minf(room, p.distance_to(Vector2(stand.x, stand.y)) - stand.z)
+				for mark in Atlas.LANDMARKS:
+					room = minf(room, p.distance_to(mark))
+				for other in hunts:
+					room = minf(room, p.distance_to(other.origin) - 8.7)
+				var quality0 = (
+					minf(room, 8.) - .24 * absf(z - (11. if index == 0 else 17.)) - .33 * (x - 5.)
+				)
+				if quality0 > highest:
+					result = p
+					highest = quality0
+	return result
 
 
 func live(guest, stop: int):
@@ -223,13 +267,15 @@ func step(dt: float, app):
 	age += dt
 	hush = maxf(.0, hush - dt)
 	passing(dt, app)
+	for duel in hunts:
+		duel.step(dt, app)
 	if zone == Atlas.TOWN:
 		for guest in guests:
 			if guest != flyer:
 				stroll(guest, dt, app)
 
 
-func compose(cam: Camera3D, hero: Vector3):
+func compose(cam: Camera3D, hero: Vector3, combat = false):
 	# A passerby between camera and protagonist should never conceal a tell.
 	if not visible:
 		return
@@ -244,6 +290,9 @@ func compose(cam: Camera3D, hero: Vector3):
 		var overlap = u >= 0. and u <= 1. and (offset - u * line).length_squared() < .973
 		guest.visible = not overlap and offset.length_squared() > 1.917
 
+	for duel in hunts:
+		duel.frame(eye - Atlas.xz(position), Atlas.xz(hero - position), combat)
+
 
 func draw_labels(h, occupied: Array):
 	if not visible or h.g.engaged:
@@ -255,7 +304,7 @@ func draw_labels(h, occupied: Array):
 			continue
 		var center = guest.global_position + Vector3.UP * guest.scale.y * 2.586
 		var dist = h.app.hero.position.distance_to(guest.global_position)
-		if dist > 16.4 or cam.is_position_behind(center):
+		if dist > (23.4 if zone != Atlas.TOWN else 16.4) or cam.is_position_behind(center):
 			continue
 		var p = cam.unproject_position(center)
 		if (
@@ -266,7 +315,11 @@ func draw_labels(h, occupied: Array):
 			continue
 		var voice = not spoken and not guest.speech.is_empty() and dist < 8.421
 		var text = ROSTER[guest.identity][0]
-		if dist < 6.1:
+		if zone != Atlas.TOWN:
+			for duel in hunts:
+				if duel.actor == guest:
+					text += " · " + duel.caption()
+		elif dist < 6.1:
 			text += "  ·  " + ROSTER[guest.identity][1]
 		var w = 16. * text.length() + 27.
 		if voice:
