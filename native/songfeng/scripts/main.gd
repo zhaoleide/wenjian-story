@@ -1,0 +1,683 @@
+extends Node3D
+const Painting = preload("res://scripts/painting.gd")
+const Trial = preload("res://scripts/trial.gd")
+const Puppet = preload("res://scripts/spirits.gd")
+const HUD = preload("res://scripts/hud.gd")
+const Album = preload("res://scripts/save.gd")
+const KINDS = {"strike": 0, "lance": 1, "spin": 2, "sky": 3, "dodge": 4}
+
+var land = preload("res://scripts/land.gd").new()
+var hero = preload("res://art/jianxian.glb").instantiate()
+var camera = preload("res://scripts/lens.gd").new()
+var blades = preload("res://scripts/blades.gd").new()
+var ride = preload("res://scripts/flight.gd").new()
+var song = preload("res://scripts/ambience.gd").new()
+var game = Trial.new()
+var profile = Album.new()
+var actors = Node3D.new()
+var living = {}
+var dead = []
+var hud
+var rig: Skeleton3D
+var sword: int
+var anim: AnimationPlayer
+var face: MeshInstance3D
+var lashes: MeshInstance3D
+var shadow: MeshInstance3D
+var left_foot: MeshInstance3D
+var right_foot: MeshInstance3D
+var foot_l: int
+var foot_r: int
+var mode = "home"
+var return_mode = "home"
+var hidden = false
+var age = 0.
+var slow = 0.
+var elapsed = 0.
+var cursor = Vector2.ZERO
+var pressed = 0
+var moved = 0.
+var hold_time = 0.
+var last_animation = ""
+var dirty = false
+var autosave = 0.
+var offscreen = false
+var closing = false
+var rehearsal = false
+var initial_pose = Transform3D.IDENTITY
+var start_yaw = 0.
+var art_pick = 0
+var saved_clip = ""
+var saved_time = 0.
+var photo_clips = ["Idle", "Run", "Raise", "Sweep", "Thrust", "Ward", "Fly"]
+var camera_mode = "home"
+var hit_hold = 0.
+var hero_dyes = []
+
+
+func _ready():
+	if OS.get_cmdline_user_args().has("--probe"):
+		rehearsal = true
+	profile.allow = not rehearsal
+	if rehearsal:
+		game.random.seed = 77
+	if not rehearsal:
+		profile.read(game)
+	get_tree().auto_accept_quit = false
+	get_window().min_size = Vector2i(856, 534)
+	get_window().title = "问剑山海 · 松风台"
+	Engine.max_fps = 60
+	add_child(land)
+	add_child(ride)
+	ride.setup(land)
+	add_child(actors)
+	add_child(hero)
+	Painting.paint(hero)
+	for mesh in hero.find_children("*", "MeshInstance3D", true, false):
+		hero_dyes.append(mesh.material_override)
+	face = hero.find_child("Face", true, false)
+	lashes = hero.find_child("Lashes", true, false)
+	anim = hero.find_child("AnimationPlayer", true, false)
+	rig = hero.find_children("*", "Skeleton3D", true, false)[0]
+	sword = rig.find_bone("Blade")
+	foot_l = rig.find_bone("FootL")
+	foot_r = rig.find_bone("FootR")
+	for title in ["Idle", "Run", "Fly", "Ride"]:
+		anim.get_animation(title).loop_mode = Animation.LOOP_LINEAR
+	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	show_animation("Idle", 1., true)
+	anim.advance(.607)
+	add_child(camera)
+	add_child(blades)
+	add_child(song)
+	shadow = blades.contact(self, 1.396, 1.066)
+	left_foot = blades.contact(self, .286, .464)
+	right_foot = blades.contact(self, .286, .464)
+	hud = HUD.new()
+	hud.app = self
+	add_child(hud)
+	get_viewport().size_changed.connect(apply_display)
+	apply_display()
+	lighting(1. if profile.options.night else 0.)
+	camera.view("home", 0.)
+	camera.aim(0., "home", hero, game)
+	simulate(0.)
+	if rehearsal:
+		print("SONGFENG_READY")
+
+
+func lighting(amount: float):
+	land.hour(amount)
+	for dye in hero_dyes:
+		dye.set_shader_parameter("dusk", amount)
+	for foe in living.values():
+		foe.mat.set_shader_parameter("dusk", amount)
+
+
+func apply_display():
+	var q = profile.options.quality
+	var view = get_viewport()
+	var actual = DisplayServer.window_get_size()
+	var pixels = maxf(1., float(actual.x) * actual.y)
+	var limit = [1382400., 2550000., 7500000.][q]
+	# Multisampled depth does not resolve on every software/Metal device.
+	# Use a single depth sample for portraits and lake reflections.
+	var portrait = camera_mode != "play"
+	var cap = .792 if q == 0 else (1.22 if portrait else 1.)
+	view.scaling_3d_scale = clampf(minf(sqrt(limit / pixels), cap), .486, 1.22)
+	view.mesh_lod_threshold = [6.8, 3.26, 1.26][q]
+	view.msaa_3d = (
+		Viewport.MSAA_DISABLED
+		if portrait
+		else [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
+	)
+	view.screen_space_aa = (
+		Viewport.SCREEN_SPACE_AA_FXAA if q == 0 or portrait else Viewport.SCREEN_SPACE_AA_DISABLED
+	)
+	camera.quality = q
+	camera.enabled = profile.options.shake
+	song.music = profile.options.music
+	song.sounds = profile.options.sound
+	land.quality(q)
+	land.water.set_shader_parameter("steps", [0, 14, 22][q] if camera_mode == "flight" else 0)
+	blades.simple = q == 0
+	if hud:
+		hud.queue_redraw()
+
+
+func _notification(what):
+	if closing or not is_node_ready():
+		return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		quit_game()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		pressed = 0
+		offscreen = true
+		if mode == "play" and not game.auto_hunt and not rehearsal:
+			tap("pause")
+		Engine.max_fps = 24
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		offscreen = false
+		Engine.max_fps = 60
+
+
+func _exit_tree():
+	if is_instance_valid(song):
+		song.silence()
+
+
+func quit_game():
+	if closing:
+		return
+	closing = true
+	set_process_input(false)
+	set_process(false)
+	game.settle()
+	profile.write(game)
+	await song.release_audio()
+	get_tree().quit()
+
+
+func start(automatic: bool):
+	clean_world()
+	game.start(automatic)
+	mode = "play"
+	camera_mode = "play"
+	apply_display()
+	hidden = false
+	hero.position = Vector3(game.pos.x, .002, game.pos.y)
+	hero.rotation = Vector3(0., PI, 0.)
+	camera.view("play", PI)
+	camera.aim(0., "play", hero, game)
+	song.play("gust", .33)
+	hud.begin()
+	sync(0.)
+	hero_pose(.001)
+	hud.queue_redraw()
+
+
+func clean_world():
+	game.settle()
+	blades.wipe()
+	for node in actors.get_children():
+		node.queue_free()
+	actors.visible = true
+	blades.visible = true
+	living.clear()
+	dead.clear()
+	game.events.clear()
+	slow = 0.
+	hit_hold = 0.
+	pressed = 0
+	hud.reset()
+
+
+func home():
+	clean_world()
+	game.foes.clear()
+	game.selected = null
+	game.auto_hunt = false
+	mode = "home"
+	camera_mode = mode
+	apply_display()
+	hidden = false
+	profile.write(game)
+	hero.position = Vector3(0., .001, 0.)
+	hero.rotation = Vector3.ZERO
+	hero.scale = Vector3.ONE
+	show_animation("Idle", 1., true)
+	anim.advance(.639)
+	camera.view("home", 0.)
+	camera.aim(0., "home", hero, game)
+	hud.queue_redraw()
+
+
+func open_panel(panel: String):
+	if mode != "home" and mode != "play":
+		return
+	return_mode = mode
+	mode = panel
+	if panel == "gear":
+		if not game.pickups.is_empty():
+			game.settle()
+			sync(.0)
+		hud.equip_new = false
+		hud.forge_time = 0.
+	hidden = false
+	pressed = 0
+	if panel in ["photo", "gear", "flight"]:
+		actors.visible = false
+		blades.visible = false
+		camera.save()
+		initial_pose = hero.transform
+		start_yaw = hero.rotation.y
+		saved_clip = anim.current_animation
+		saved_time = anim.current_animation_position
+		hero.scale = Vector3.ONE
+		hero.rotation.x = 0.
+		hero.rotation.z = 0.
+		hero.position.y = .002
+		art_pick = 0
+		show_animation("Idle", 1., true)
+		anim.advance(.472)
+		camera_mode = panel
+		apply_display()
+		if panel == "flight":
+			for decal in [shadow, left_foot, right_foot]:
+				decal.visible = false
+			ride.begin()
+			show_animation("Fly", 1., true)
+			ride.advance(0., hero, camera)
+		else:
+			camera.view(panel, start_yaw)
+	hud.queue_redraw()
+
+
+func resume_game():
+	if mode in ["photo", "gear", "flight"]:
+		if mode == "flight":
+			ride.visible = false
+			for decal in [shadow, left_foot, right_foot]:
+				decal.visible = true
+		actors.visible = true
+		blades.visible = true
+		hero.transform = initial_pose
+		camera.recover()
+		if anim.has_animation(saved_clip):
+			show_animation(saved_clip, 1., true)
+			anim.seek(saved_time, true)
+	mode = return_mode
+	camera_mode = mode
+	apply_display()
+	hidden = false
+	pressed = 0
+	hud.queue_redraw()
+
+
+func tap(id: String):
+	if id == "" or id == "block":
+		return
+	if mode == "gear" and id.begins_with("forge"):
+		var i = int(id.right(1))
+		if game.refine(i):
+			song.play("jade", .32)
+			profile.write(game)
+			hud.forge_tip = "淬炼完成    " + game.tag(i, game.rarity[i]) + "  +1"
+		elif game.gear[i] >= 550:
+			hud.forge_tip = "已达淬炼上限"
+		else:
+			hud.forge_tip = "灵玉不足，击败妖灵可获得灵玉"
+		hud.forge_time = 1.82
+		return
+	if not KINDS.has(id):
+		song.play("tap", .207)
+	match id:
+		"enter":
+			start(false)
+		"farm":
+			start(true)
+		"quit":
+			quit_game()
+		"back":
+			resume_game()
+		"home":
+			home()
+		"pause":
+			open_panel("pause")
+		"photo":
+			open_panel("photo")
+		"flight":
+			open_panel("flight")
+		"hold":
+			ride.halted = not ride.halted
+		"chase":
+			ride.reset_view()
+		"gear":
+			open_panel("gear")
+		"prev", "next":
+			art_pick = posmod(art_pick + (1 if id == "next" else -1), photo_clips.size())
+			show_animation(photo_clips[art_pick], .61, true)
+		"fullshot":
+			camera.desired = 5.702
+		"closeup":
+			camera.desired = 1.686
+			camera.yaw = hero.rotation.y + .026
+			camera.pitch = .014
+		"auto":
+			if mode == "play":
+				game.set_auto(not game.auto_hunt)
+				hud.notice("自动修行已开启" if game.auto_hunt else "切换为手动", 1.4)
+		"night":
+			profile.options.night = not profile.options.night
+			profile.write(game)
+			if mode == "play":
+				hud.notice("松间月" if profile.options.night else "枫林晓", 1.36)
+		"quality", "music", "sound", "numbers", "shake", "hints":
+			if id == "quality":
+				profile.options.quality = (profile.options.quality + 1) % 3
+			else:
+				profile.options[id] = not profile.options[id]
+			apply_display()
+			profile.write(game)
+		"stats":
+			hud.metrics = not hud.metrics
+		"window":
+			var f = get_window().mode
+			get_window().mode = (
+				Window.MODE_WINDOWED if f == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+			)
+		_:
+			if mode == "play" and KINDS.has(id):
+				if not game.press(KINDS[id], direction()) and id == "sky" and game.power < 100.:
+					hud.notice("剑意未满，命中敌人可积攒剑意", 1.42)
+	hud.queue_redraw()
+
+
+func direction() -> Vector2:
+	var keys = Vector2(
+		int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)),
+		int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W))
+	)
+	return camera.relative(keys.limit_length(1.))
+
+
+func select(p: Vector2):
+	var pick = null
+	var nearest = INF
+	for s in game.foes:
+		var center = Vector3(s.pos.x, 1.117 if s.species == 1 else .93 * s.size(), s.pos.y)
+		if camera.is_position_behind(center):
+			continue
+		var screen = camera.unproject_position(center)
+		var w = screen.distance_to(camera.unproject_position(center + camera.global_basis.x * s.size() * .84))
+		var radius = maxf(31., w)
+		var d = (screen - p).length()
+		if d < radius and d < nearest:
+			nearest = d
+			pick = s
+	if pick:
+		game.focus(pick, true)
+	else:
+		game.focus(null, false)
+		game.press(0)
+
+
+func _input(e):
+	if not hud:
+		return
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.meta_pressed or e.ctrl_pressed:
+			return
+		var key = e.physical_keycode if e.physical_keycode != 0 else e.keycode
+		if key == KEY_L:
+			tap("night")
+			return
+		if key == KEY_F3:
+			tap("stats")
+			return
+		if key == KEY_F11:
+			tap("window")
+			return
+		if key == KEY_ESCAPE:
+			if hidden:
+				hidden = false
+			elif mode == "play" or mode == "home":
+				tap("pause")
+			else:
+				tap("back")
+			return
+		if key == KEY_H and mode in ["play", "photo", "home", "flight"]:
+			hidden = not hidden
+			hud.queue_redraw()
+			return
+		if key == KEY_F and mode in ["play", "flight", "home"]:
+			tap("back" if mode == "flight" else "flight")
+			return
+		if key == KEY_T and mode in ["play", "photo", "home"]:
+			tap("back" if mode == "photo" else "photo")
+			return
+		if key == KEY_B and mode in ["play", "gear"]:
+			tap("back" if mode == "gear" else "gear")
+			return
+		if mode == "home":
+			if key == KEY_ENTER or key == KEY_SPACE or key == KEY_KP_ENTER:
+				tap("enter")
+			if key == KEY_U:
+				tap("farm")
+		elif mode == "play":
+			var map = {
+				KEY_Q: "lance",
+				KEY_1: "lance",
+				KEY_E: "spin",
+				KEY_2: "spin",
+				KEY_R: "sky",
+				KEY_3: "sky",
+				KEY_J: "strike",
+				KEY_U: "auto",
+				KEY_SPACE: "dodge",
+				KEY_SHIFT: "dodge"
+			}
+			if key in map:
+				tap(map[key])
+			if key == KEY_TAB:
+				game.lock_next()
+		elif mode == "photo":
+			if key == KEY_LEFT:
+				tap("prev")
+			if key == KEY_RIGHT:
+				tap("next")
+			if key == KEY_1:
+				tap("closeup")
+			if key == KEY_2:
+				tap("fullshot")
+		elif mode == "flight":
+			if key == KEY_SPACE:
+				tap("hold")
+			if key == KEY_C:
+				tap("chase")
+		elif key == KEY_ENTER:
+			tap("back")
+	if e is InputEventMouseButton:
+		var b = e.button_index
+		if b == MOUSE_BUTTON_WHEEL_DOWN or b == MOUSE_BUTTON_WHEEL_UP:
+			if e.pressed and mode in ["play", "photo", "gear", "flight"]:
+				zoom((.104 if b == MOUSE_BUTTON_WHEEL_DOWN else -.104) * clampf(e.factor, .18, 2.1))
+			return
+		if b not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			return
+		if e.pressed:
+			var target = hud.action_at(e.position) if not hidden else ""
+			if target != "" and b == MOUSE_BUTTON_LEFT:
+				pressed = 0
+				tap(target)
+				return
+			cursor = e.position
+			pressed = b
+			moved = 0.
+			hold_time = 0.
+		elif pressed == b:
+			if mode == "play" and b == MOUSE_BUTTON_LEFT and moved < 6.1 and hold_time < .21:
+				select(e.position)
+			pressed = 0
+	if e is InputEventMouseMotion:
+		hud.cursor = e.position
+		if pressed:
+			moved += e.relative.length()
+			if mode in ["play", "photo", "gear", "flight"] and moved > 5.:
+				turn(e.relative)
+	if mode in ["play", "photo", "gear", "flight"]:
+		if e is InputEventMagnifyGesture:
+			zoom(-log(maxf(e.factor, .15)))
+		if e is InputEventPanGesture:
+			turn(e.delta * 5.46)
+
+
+func zoom(delta: float):
+	if mode == "flight":
+		ride.zoom(delta)
+	else:
+		camera.zoom(delta, mode != "play")
+
+
+func turn(motion: Vector2):
+	if mode == "flight":
+		ride.orbit(motion)
+	else:
+		camera.orbit(motion, mode != "play")
+
+
+func show_animation(title: String, speed: float, now = false):
+	if now or last_animation != title or not anim.is_playing():
+		var blend = .0 if now else (.061 if title in ["Idle", "Run", "Fly"] else .038)
+		anim.play(title, blend, speed)
+		if now:
+			anim.seek(0., true)
+		last_animation = title
+	anim.speed_scale = 1.
+
+
+func update_shadow():
+	shadow.position = Vector3(hero.position.x, .028, hero.position.z)
+	shadow.rotation.y = hero.rotation.y
+	for pair in [[left_foot, foot_l], [right_foot, foot_r]]:
+		var at = rig.global_transform * rig.get_bone_global_pose(pair[1])
+		var pad: MeshInstance3D = pair[0]
+		pad.position = Vector3(at.origin.x, .031, at.origin.z)
+		pad.set_instance_shader_parameter("density", .691 * (1. - smoothstep(.135, .361, at.origin.y)))
+		pad.rotation.y = hero.rotation.y
+
+
+func hero_pose(dt: float):
+	if mode == "play":
+		var title = game.clip
+		if game.revive > 0.:
+			title = "Ward"
+		var speed = .94
+		if title == "Run":
+			speed = 1.03
+		elif game.mode >= 0:
+			speed = anim.get_animation(title).length / game.span
+		show_animation(title, speed)
+		hero.position = Vector3(game.pos.x, .002, game.pos.y)
+		if game.mode == 3:
+			hero.position.y += .316 * sin(game.elapsed / game.span * PI)
+		if game.mode == 4:
+			hero.position.y += .118 * sin(game.elapsed / game.span * PI)
+		if game.revive > 0.:
+			hero.position.y -= .357 * sin(game.revive / 1.776 * PI)
+		var goal = atan2(game.face.x, game.face.y)
+		hero.rotation.y = lerp_angle(
+			hero.rotation.y, goal, 1. - exp(-dt * (35.4 if game.mode >= 0 else 16.26))
+		)
+		hero.rotation.z = -.091 * hit_hold
+		hero.rotation.x = .043 * hit_hold
+		hit_hold = maxf(0., hit_hold - dt * 4.994)
+		hero.scale = Vector3.ONE
+	elif mode == "flight":
+		show_animation("Fly", 1.)
+	elif mode == "photo":
+		if not anim.is_playing():
+			show_animation(photo_clips[art_pick], .616)
+	else:
+		show_animation("Idle", 1.)
+	anim.advance(dt)
+	var blink = 1. - smoothstep(.005, .104, absf(fposmod(age - 1.952, 4.127) - .114))
+	face.set_blend_shape_value(face.find_blend_shape_by_name("Blink"), blink)
+	lashes.set_blend_shape_value(lashes.find_blend_shape_by_name("Blink"), blink)
+	var smile = face.find_blend_shape_by_name("Soft")
+	if smile >= 0:
+		face.set_blend_shape_value(
+			smile, .272 + .204 * sin(age * .836) if mode == "home" or mode == "photo" else .0
+		)
+	update_shadow()
+	if mode == "play":
+		blades.stream(dt, rig, sword, game.mode)
+
+
+func sync(dt: float):
+	for event in game.events:
+		match event.kind:
+			"cast":
+				last_animation = ""
+				if event.slot == 3:
+					camera.impact(.043)
+			"hit":
+				if event.critical:
+					camera.impact(.116)
+					slow = maxf(slow, .059)
+				else:
+					camera.impact(.034)
+			"kill", "retire":
+				if living.has(event.id):
+					var model = living[event.id]
+					model.retire()
+					dead.append(model)
+					living.erase(event.id)
+				if event.kind == "kill" and event.species == 2:
+					slow = .296
+					camera.impact(.189)
+				dirty = true
+			"impact":
+				if event.heavy:
+					camera.impact(.096)
+			"wound":
+				camera.impact(.083)
+				hit_hold = 1.
+			"gear", "level", "break":
+				dirty = true
+		song.handle(event)
+		blades.handle(event)
+		hud.handle(event)
+	game.events.clear()
+	for spirit in game.foes:
+		if not living.has(spirit.id):
+			var puppet = Puppet.new()
+			actors.add_child(puppet)
+			puppet.setup(spirit, land, blades)
+			living[spirit.id] = puppet
+		living[spirit.id].advance(dt, spirit)
+	for i in range(dead.size() - 1, -1, -1):
+		if dead[i].fade(dt):
+			dead[i].queue_free()
+			dead.remove_at(i)
+	blades.cycle(dt, game, camera)
+	autosave += dt
+	if dirty and autosave > 1.536:
+		dirty = false
+		autosave = 0.
+		profile.write(game)
+
+
+func _process(raw: float):
+	var dt = minf(.105, raw)
+	if pressed:
+		hold_time += dt
+	var hold = (
+		Input.is_physical_key_pressed(KEY_J)
+		or (pressed == MOUSE_BUTTON_LEFT and moved <= 6.1 and hold_time >= .165)
+	)
+	simulate(dt, direction(), hold)
+
+
+func simulate(dt: float, move = Vector2.ZERO, holding = false):
+	elapsed += dt
+	var goal = 1. if profile.options.night else 0.
+	if land.dusk != goal:
+		lighting(move_toward(land.dusk, goal, dt * .826))
+	slow = maxf(0., slow - dt)
+	var step = dt * (.536 if slow > 0. else 1.)
+	if mode != "pause":
+		age += step
+		land.wind(age)
+		if mode == "play":
+			game.advance(step, move, holding)
+			sync(step)
+		hero_pose(step)
+		if mode == "flight":
+			ride.advance(step, hero, camera)
+		else:
+			camera.aim(step, camera_mode, hero, game)
+		land.eye(camera.position, hero.position)
+	song.quiet = offscreen or mode == "pause"
+	song.tick(dt, mode == "play" and game.engaged, mode == "play" and game.running)
+	hud.tick(dt)

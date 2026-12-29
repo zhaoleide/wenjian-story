@@ -1,0 +1,68 @@
+"""Run the isolated native checks against the source project or an exported PCK."""
+
+import argparse
+import os
+from pathlib import Path
+import subprocess
+
+TOOLS = Path(__file__).resolve().parent
+GAME = TOOLS.parents[1] / "native" / "songfeng"
+SUITES = {
+    "dueltest": "CHECKS 0 failures",
+    "profiletest": "PROFILE 0 failures",
+    "controls": "INPUT 0 failures",
+    "flighttest": "FLIGHT 0 failures",
+    "clearance": "CLEARANCE 0 intersections",
+    "smoke": "SMOKE 0 problems",
+    "shutdown": "CLOSE pending loot saved",
+    "endurance": "ENDURANCE auto=true stale=0",
+}
+
+
+def godot(*flags, expected=None, pack=None):
+    cmd = [os.getenv("GODOT", "godot"), "--headless"]
+    workdir = GAME
+    if pack is None:
+        cmd.extend(["--path", str(GAME)])
+    else:
+        workdir = pack.resolve().parent
+        cmd.extend(["--main-pack", str(pack.resolve())])
+    proc = subprocess.run(
+        [*cmd, *map(str, flags)], cwd=workdir, capture_output=True, text=True, timeout=240
+    )
+    lines = proc.stdout + proc.stderr
+    if (
+        proc.returncode
+        or (expected and expected not in lines)
+        or any(word in lines for word in ("ERROR:", "WARNING:", "FAIL "))
+    ):
+        print(lines[-6000:])
+        raise SystemExit(f"Failed to run {cmd[0]} {' '.join(map(str, flags))}")
+    if expected:
+        print(lines.strip(), flush=True)
+
+
+def run(pack=None, skip_import=False):
+    if pack is None and not skip_import:
+        godot("--editor", "--import")
+    for suite, marker in SUITES.items():
+        print(f"\n--- {suite} ---", flush=True)
+        godot(
+            "--script",
+            TOOLS / "tests" / (suite + ".gd"),
+            "--quit-after",
+            260,
+            "--",
+            "--probe",
+            expected=marker,
+            pack=pack,
+        )
+    print(f"All {len(SUITES)} suites passed.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pack", type=Path, help="Test the exact game pack in an exported application.")
+    parser.add_argument("--skip-import", action="store_true", help="Use already imported assets.")
+    args = parser.parse_args()
+    run(args.pack, args.skip_import)

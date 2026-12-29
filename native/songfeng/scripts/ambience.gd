@@ -1,0 +1,129 @@
+extends Node
+## The two tracks are the same original tracks as the web version.
+const FOLEY = ["edge0", "edge1", "edge2", "strike", "gust", "jade", "heavy", "focus", "tap", "step"]
+var day: AudioStreamPlayer
+var battle: AudioStreamPlayer
+var air: AudioStreamPlayer
+var library: Dictionary = {}
+var players = []
+var progress = 0.
+var bed = 0.
+var phase = 0.
+var lockout = {}
+var music = true
+var sounds = true
+var quiet = false
+var rng = RandomNumberGenerator.new()
+
+
+func _ready():
+	rng.randomize()
+	for id in FOLEY:
+		library[id] = load("res://sound/" + id + ".wav")
+	for i in range(14):
+		var p = AudioStreamPlayer.new()
+		add_child(p)
+		players.append(p)
+	day = background(load("res://art/guideng.mp3"))
+	battle = background(load("res://art/shanhai.mp3"))
+	air = background(load("res://sound/breeze.wav"))
+	day.play()
+	air.play()
+
+
+func background(clip: AudioStream) -> AudioStreamPlayer:
+	var p = AudioStreamPlayer.new()
+	p.stream = clip
+	if clip is AudioStreamMP3:
+		clip.loop = true
+	if clip is AudioStreamWAV:
+		clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		clip.loop_end = int(clip.get_length() * clip.mix_rate)
+	p.volume_db = -80.
+	add_child(p)
+	return p
+
+
+func tick(dt: float, active: bool, walking: bool):
+	phase += dt
+	bed = move_toward(bed, 1. if active else 0., dt * .54)
+	if active and not battle.playing:
+		battle.play()
+	if not active and bed <= 0. and battle.playing:
+		battle.stop()
+	var amp = .14 if quiet else .363
+	day.volume_db = linear_to_db(maxf(.00001, amp * (1. - bed) if music else .00001))
+	battle.volume_db = linear_to_db(maxf(.00001, amp * bed * .864 if music else .00001))
+	air.volume_db = -39. if sounds else -80.
+	if walking and not quiet:
+		progress += dt
+		if progress > .267:
+			play("step", .107)
+			progress = fmod(progress, .267)
+
+
+func play(clip: String, volume = .36, speed = 1.):
+	if not sounds or phase < lockout.get(clip, -1.):
+		return
+	lockout[clip] = phase + .051
+	for n in players:
+		if not n.playing:
+			n.stream = library[clip]
+			n.volume_db = linear_to_db(volume)
+			n.pitch_scale = clampf(speed * rng.randf_range(.93, 1.05), .5, 1.78)
+			n.play()
+			break
+
+
+func handle(e: Dictionary):
+	match e.kind:
+		"cast":
+			match e.slot:
+				0:
+					play("edge" + str(e.chain - 1), .353)
+				1:
+					play("edge1", .407, 1.247)
+				2:
+					play("gust", .468, .827)
+				3:
+					play("focus", .589)
+				4:
+					play("gust", .415, 1.318)
+		"effect":
+			if e.slot == 3:
+				play("heavy", .398, 1. - e.tick * .11)
+			if e.slot == 2:
+				play("edge2", .494, .807)
+		"hit":
+			play("strike", .468 if e.critical else .289, 1.14 if e.slot == 1 else 1.)
+		"wound":
+			play("strike", .329, .68)
+		"gear":
+			play("jade", .14, 1.15)
+		"down":
+			play("heavy", .436, .731)
+		"level", "revive", "break":
+			play("jade", .349, .766)
+		"impact":
+			if e.heavy:
+				play("heavy", .307, .842)
+		"evade":
+			play("gust", .194, 1.31)
+
+
+func silence():
+	for player in get_children():
+		player.stop()
+		player.stream = null
+	library.clear()
+
+
+func release_audio():
+	# AudioServer releases stopped streams on its mixing thread, then reclaims
+	# playback objects on a later main-thread frame. Keep the tree alive for both.
+	silence()
+	var until = Time.get_ticks_msec() + 90
+	var frames = 0
+	while frames < 3 or Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+		frames += 1

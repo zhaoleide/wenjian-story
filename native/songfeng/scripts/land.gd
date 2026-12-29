@@ -1,0 +1,164 @@
+extends Node3D
+
+var season = preload("res://scripts/season.gd").new()
+var water: ShaderMaterial
+var heavens: ShaderMaterial
+var dusk = 0.
+var env: Environment
+var key: DirectionalLight3D
+var habitat: Node3D
+var distant: Node3D
+var lacquer: ShaderMaterial
+var leaves: ShaderMaterial
+var props: Dictionary = {}
+var details = []
+var natural = {}
+const SCANS = {
+	"Granite": "boulder_01",
+	"Limestone": "rock_face_01",
+	"Slate": "rock_face_02",
+	"MossRock": "rock_moss_set_01",
+	"Needles": "pine_tree_01_twig",
+	"Fern": "fern_02",
+	"Sorrel": "shrub_sorrel_01"
+}
+
+
+func piece(mesh: Mesh, at: Vector3, mat: Material) -> MeshInstance3D:
+	var n = MeshInstance3D.new()
+	n.mesh = mesh
+	n.position = at
+	n.material_override = mat
+	add_child(n)
+	return n
+
+
+func shader(s: Shader):
+	var m = ShaderMaterial.new()
+	m.shader = s
+	return m
+
+
+func _ready():
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = Sky.new()
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_32
+	heavens = shader(preload("res://shaders/sky.gdshader"))
+	heavens.set_shader_parameter("range_map", preload("res://art/ranges.webp"))
+	env.sky.sky_material = heavens
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#dde8fc")
+	env.ambient_light_energy = .69
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.glow_enabled = true
+	env.glow_intensity = .49
+	env.glow_bloom = .031
+	env.glow_hdr_threshold = 1.08
+	var world = WorldEnvironment.new()
+	world.environment = env
+	add_child(world)
+	key = DirectionalLight3D.new()
+	key.light_color = Color("#ffe7ca")
+	key.light_energy = .908
+	key.rotation_degrees = Vector3(-39, -38, 0)
+	key.shadow_enabled = true
+	key.shadow_opacity = .764
+	key.shadow_bias = .045
+	key.shadow_normal_bias = 1.18
+	key.directional_shadow_max_distance = 37
+	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	add_child(key)
+	lacquer = shader(preload("res://shaders/lacquer.gdshader"))
+	lacquer.set_shader_parameter("silk", preload("res://art/brocade.png"))
+	lacquer.set_shader_parameter("grain", preload("res://art/lands.png"))
+	lacquer.set_shader_parameter("court", preload("res://art/court.webp"))
+	leaves = shader(preload("res://shaders/maple.gdshader"))
+	leaves.set_shader_parameter("foliage", preload("res://art/maple.webp"))
+	for kind in SCANS:
+		var base = "res://art/Nature/" + SCANS[kind]
+		var plant = kind in ["Needles", "Fern", "Sorrel"]
+		var surface = shader(
+			preload("res://shaders/sprays.gdshader") if plant else preload("res://shaders/ravine.gdshader")
+		)
+		surface.set_shader_parameter("surface_map", load(base + "_diff_1k.jpg"))
+		if plant:
+			surface.set_shader_parameter("opacity_map", load(base + "_alpha_1k.jpg"))
+			surface.set_shader_parameter("pine", kind == "Needles")
+		else:
+			surface.set_shader_parameter("coast", kind == "MossRock")
+		natural[kind] = surface
+	habitat = Node3D.new()
+	distant = Node3D.new()
+	add_child(habitat)
+	add_child(distant)
+	var layout = JSON.parse_string(FileAccess.get_file_as_string("res://art/Terrace.json"))
+	for row in layout.pieces:
+		var obj = carving(row.model, row.grade == 1, row.x * row.x + row.z * row.z > 29 * 29)
+		var layer = distant if row.grade == 1 else habitat
+		layer.add_child(obj)
+		obj.position = Vector3(row.x, row.y, row.z)
+		obj.rotation.y = deg_to_rad(row.angle)
+		obj.scale = Vector3(1., row.vertical, 1.) * row.scale
+	var lake = PlaneMesh.new()
+	lake.size = Vector2(441, 441)
+	water = shader(preload("res://shaders/water.gdshader"))
+	water.render_priority = -116
+	water.set_shader_parameter("range_map", preload("res://art/ranges.webp"))
+	var ripples = piece(lake, Vector3(0, -1.57, 0), water)
+	ripples.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(season)
+	season.arrange(layout)
+
+
+func carving(model: String, horizon: bool, shadowless: bool) -> Node3D:
+	if not props.has(model):
+		props[model] = load("res://art/Stage/" + model + ".glb")
+	var obj: Node3D = props[model].instantiate()
+	for part: MeshInstance3D in obj.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = natural.get(String(part.name), leaves if part.name == "Leaves" else lacquer)
+		if model in ["Thicket", "Garden"]:
+			details.append([part, model == "Thicket"])
+			part.visibility_range_end = 21. if model == "Thicket" else 31.
+			part.visibility_range_end_margin = 3.
+		if model == "Shoal":
+			part.visibility_range_end = 82.
+		if horizon or shadowless or model in ["Garden", "Parapet", "Thicket", "Shoal"]:
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif part.name == "Leaves":
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	return obj
+
+
+func hour(amount: float):
+	dusk = amount
+	for m in [heavens, lacquer, leaves, water] + natural.values():
+		m.set_shader_parameter("dusk", dusk)
+	season.hour(amount)
+	key.light_color = Color("#ffe7ca").lerp(Color("#95c8ff"), dusk)
+	key.light_energy = lerpf(.908, .422, dusk)
+	env.glow_intensity = lerpf(.49, .92, dusk)
+	env.glow_hdr_threshold = lerpf(1.08, .918, dusk)
+
+
+func quality(level: int):
+	season.quality(level)
+	for item in details:
+		var plant: GeometryInstance3D = item[0]
+		plant.visibility_range_end = [11., 21., 35.][level] if item[1] else [19., 29., 45.][level]
+	distant.visible = level > 0
+	key.directional_shadow_max_distance = [18., 29., 46.][level]
+	env.glow_enabled = level > 0
+
+
+func wind(t: float):
+	season.wind(t)
+
+
+func eye(camera_pos: Vector3, actor: Vector3):
+	var dist = camera_pos.distance_to(actor + Vector3.UP * 1.36)
+	var threshold = maxf(0., dist - 1.224) if camera_pos.length_squared() > 135. else .0
+	lacquer.set_shader_parameter("camera_space", threshold)
+	leaves.set_shader_parameter("camera_space", threshold)
+	for m in natural.values():
+		m.set_shader_parameter("camera_space", threshold)

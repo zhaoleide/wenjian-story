@@ -1,0 +1,41 @@
+Songfeng Terrace · Environment art
+https://polyhaven.com/
+https://polyhaven.com/license
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The following 3D scans and material maps are CC0 assets from Poly Haven.
+The game uses custom shaders, new placement, and simplified geometry.
+No Poly Haven logo, sample render or preview image is redistributed.
+
+Boulder 01 — Rico Cilliers
+https://polyhaven.com/a/boulder_01
+Forms the main mountain spines and the crowns above the exposed cliffs.
+
+Rock Face 01 — Dario Barresi
+https://polyhaven.com/a/rock_face_01
+Layered strata around the foot of the ridges.
+
+Rock Face 02 — Dario Barresi and Rico Cilliers
+https://polyhaven.com/a/rock_face_02
+Exposed cliff faces below the summits.
+
+Rock Moss Set 01 — Kless Gyzen
+https://polyhaven.com/a/rock_moss_set_01
+Rocks on the banks and at the edge of the court.
+
+Fern 02 — Rob Tuytel and Rico Cilliers
+https://polyhaven.com/a/fern_02
+Fern fronds, diffuse map and cutout mask.
+
+Shrub Sorrel 01 — Rico Cilliers
+https://polyhaven.com/a/shrub_sorrel_01
+Ground cover, small pink flowers and cutout mask.
+
+Pine Tree 01 — Rob Tuytel and Rico Cilliers
+https://polyhaven.com/a/pine_tree_01
+Only the twig diffuse map and cutout mask. The trunk, branch arrangement
+and bent needle sprays were modeled for Songfeng Terrace.
+
+The CC0 dedication applies to the named Poly Haven assets. It does not
+extend to the rest of the game or its characters, artwork or music.

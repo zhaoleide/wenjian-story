@@ -1,0 +1,164 @@
+extends Camera3D
+## Orbit camera. The player may always drag away from automatic framing.
+var yaw = .0
+var pitch = .367
+var radius = 7.883
+var desired = 7.883
+var lockout = 0.
+var focus = Vector3.ZERO
+var sway = 0.
+var shake = 0.
+var kick = 0.
+var enabled = true
+var blur: ShaderMaterial
+var optics: MeshInstance3D
+var last_view = ""
+var hold = []
+var age = 0.
+var quality = 1
+
+
+func _ready():
+	near = .044
+	far = 245.
+	make_current()
+	blur = ShaderMaterial.new()
+	blur.shader = preload("res://shaders/focus.gdshader")
+	blur.render_priority = -103
+	optics = MeshInstance3D.new()
+	var plane = QuadMesh.new()
+	plane.size = Vector2(2., 2.)
+	optics.mesh = plane
+	optics.extra_cull_margin = 144.
+	optics.position.z = -1.4
+	optics.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	optics.material_override = blur
+	add_child(optics)
+
+
+func view(mode: String, heading: float):
+	if mode == "photo":
+		yaw = heading + .142
+		pitch = .023
+		desired = 3.672
+		radius = desired
+	if mode == "play":
+		yaw = .0
+		pitch = .317
+		desired = 7.697
+		radius = desired
+		lockout = 1.872
+		kick = 0.
+	if mode == "gear":
+		yaw = heading + .281
+		pitch = .034
+		radius = 5.813
+		desired = radius
+	if mode == "home":
+		yaw = .271
+		pitch = .047
+		desired = 5.83
+		radius = desired
+	last_view = ""
+
+
+func save():
+	hold = [yaw, pitch, desired, radius, focus]
+
+
+func recover():
+	if not hold.is_empty():
+		yaw = hold[0]
+		pitch = hold[1]
+		desired = hold[2]
+		radius = hold[3]
+		focus = hold[4]
+		hold = []
+	lockout = 1.321
+	last_view = ""
+
+
+func orbit(d: Vector2, photo: bool):
+	lockout = 4.3
+	yaw -= d.x * .00517
+	pitch = clampf(pitch + d.y * .00486, -.168 if photo else -.039, 1.057 if photo else .917)
+
+
+func zoom(direction: float, photo: bool):
+	desired = clampf(desired * exp(direction), 1.182 if photo else 2.72, 10.4 if photo else 12.11)
+	lockout = 2.107
+
+
+func relative(motion: Vector2):
+	return motion.rotated(-yaw)
+
+
+func impact(amount: float):
+	if enabled:
+		shake = maxf(shake, amount)
+		kick = maxf(kick, amount * .879)
+
+
+func aim(dt: float, mode: String, model: Node3D, g):
+	var snap = last_view != mode
+	last_view = mode
+	age += dt
+	lockout = maxf(0., lockout - dt)
+	var combat = mode == "play"
+	var museum = mode == "gear" or mode == "photo"
+	var approach = mode == "home"
+	var fast = 1. - exp(-dt * 14.)
+	var aspect = get_viewport().get_visible_rect().size.aspect()
+	if combat and g.auto_hunt and lockout <= 0. and g.selected and g.mode != 4:
+		var toward = g.pos - g.selected.pos
+		var ideal = atan2(toward.x, toward.y)
+		var offset = angle_difference(yaw, ideal)
+		if absf(offset) > .439:
+			yaw += clampf(offset * dt * 2.042, -dt * 1.801, dt * 1.801)
+	if approach:
+		yaw = .283 + .084 * sin(age * .174)
+		pitch = .039 + .012 * cos(age * .193)
+		desired = 5.422 + .124 * cos(age * .236)
+	radius = desired if snap else lerpf(radius, desired, 1. - exp(-dt * 11.3))
+	var blend = smoothstep(1.576, 5.61, radius)
+	var goal = model.position
+	var up = lerpf(2.039, 1.112, blend)
+	var field = lerpf(23., 31., blend)
+	var side = 0.
+	if approach:
+		side = -.203
+		up = 1.204
+		field = 31.2
+	elif combat:
+		up = lerpf(1.601, 1.271, blend) + minf(radius * .044, .43)
+		field = lerpf(29.73, 38.9, blend)
+		if g.boss:
+			up += .173
+			field += 1.059
+	elif mode == "gear":
+		side = .231
+		up = 1.156
+		field = 32.64
+	if aspect < 1.37:
+		field += clampf((1.37 - aspect) * 21., 0., 12.)
+	if museum and radius < 2.276:
+		up -= .01
+	var look = Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	var right = Vector3(cos(yaw), 0., -sin(yaw))
+	goal += Vector3.UP * up + right * (side * radius * aspect * 2. * tan(deg_to_rad(field) * .5))
+	focus = goal if snap or not combat else focus.lerp(goal, fast)
+	shake = maxf(0., shake - dt * 1.397)
+	kick = lerpf(kick, 0., 1. - exp(-dt * 10.5))
+	var side_shake = right * sin(age * 119.) + Vector3.UP * cos(age * 113.)
+	if not combat:
+		shake = 0.
+		kick = 0.
+	var target = focus + side_shake * shake * .211
+	position = target + look * (radius - kick)
+	position.y = maxf(position.y, .314)
+	look_at(target)
+	fov = field if snap else lerpf(fov, field - 5.46 * kick, 1. - exp(-dt * 8.6))
+	optics.visible = quality > 0 and not combat
+	if optics.visible:
+		blur.set_shader_parameter("focus", radius)
+		blur.set_shader_parameter("opening", 2.41 if radius < 3. else (1.74 if approach else 1.899))
