@@ -2,11 +2,15 @@
 
 **0.3.1 · Godot 4.7.2 · macOS 原生试玩**
 
+**[下载最新 Mac 试玩包](https://github.com/zhaoleide/wenjian-story/releases/latest/download/Wenjian-Songfeng-macOS.zip)** · [最新版本说明](https://github.com/zhaoleide/wenjian-story/releases/latest) · [全部版本](https://github.com/zhaoleide/wenjian-story/releases)
+
 云行舟从松风台出发，御剑前往照水镇，穿过翠竹谷和流霞泽，最终登上凌霄阙。这是单人离线的战斗与探索试玩版，进度保存在本机。[网页版《归灯》](https://zhaoleide.github.io/wenjian-story/)独立运行，二者不共用存档。
 
 ![御剑接近照水镇，在问道碑前参悟](screens/bazaar.png)
 
 ## 从这里开始
+
+在 GitHub Releases 的附件里选 `Wenjian-Songfeng-macOS.zip`。更新时先退出旧版，再用新应用替换旧应用。存档保存在应用外，建议跨版本更新前先备份。想核对文件完整性，可将同一版的 `.zip` 和 `.zip.sha256` 放在同一目录，打开终端进入该目录，执行 `shasum -a 256 -c Wenjian-Songfeng-macOS.zip.sha256`。
 
 1. Mac 上解压试玩包，将应用拖入「应用程序」，双击运行。支持 Apple 芯片和 Intel，最低系统版本设为 macOS 12，无需安装引擎或登录。试玩包为本地临时签名，未经过 Apple 公证。系统提示无法验证开发者时，请先确认来源，再到「系统设置 → 隐私与安全性」选择「仍要打开」。如提示损坏或恶意软件，请停止打开。
 2. 想先看造型，按 **K** 选择任一境界，或按 **I** 试穿单件、整套装备。拖动旋转，滚轮或触控板捏合缩放。按 **Esc** 结束试穿。
@@ -83,6 +87,14 @@ python3 tools/songfeng/test.py
 python3 tools/songfeng/package_mac.py
 python3 tools/songfeng/check_macos.py output/songfeng/问剑山海-松风台-Mac.zip
 ```
+
+### 在 GitHub 发布 Mac 试玩包
+
+[主分支发布流程](../.github/workflows/deploy.yml)会将 `main` 和上一个已发布的松风台版本比较。客户端、打包工具或试玩说明更新时，独立构建 Mac 版。只改网页或普通文档会跳过 Mac 打包。网页部署和 Mac 构建各自运行。开始新版本时，同步更新 `project.godot`、`export_presets.cfg` 和 `tools/songfeng/play-mac.txt` 的版本号。
+
+构建机运行 `bash tools/songfeng/ci_macos.sh`，核对 Godot、模板及签名工具的 SHA-256 后，导出通用包并检查应用签名和游戏数据。只有发布步骤有仓库写权限。它将 ZIP 和校验文件上传到 GitHub Releases 草稿，下载比对一致后再公开。发布标签含版本号与提交短编号。构建或校验失败时，固定链接继续提供上一次成功发布的包。可在 Actions 中查看构建日志，修复后推送到 `main` 或手动重新运行该流程。
+
+### 测试与录制
 
 [战斗模拟](songfeng/scripts/trial.gd)、[本机存档](songfeng/scripts/save.gd)、[角色和场景](songfeng/scripts/main.gd)、[巡游航线](songfeng/scripts/flight.gd)分别维护。[测试](../tools/songfeng/tests)覆盖手动和自动技能、衣装与境界、全历练流程、首领预警、坏档恢复、菜单和鼠标操作、巡游与航线避障、退场时尚未拾取的掉落，以及半小时模拟。测试使用独立临时存档。
 

@@ -4,7 +4,9 @@
 
 [在线游玩](https://zhaoleide.github.io/wenjian-story/) · [女剑仙互动赏鉴](https://zhaoleide.github.io/wenjian-story/heroine/) · [角色与镜头](#女剑仙) · [自动挂机](#自动挂机) · [五界与副本](#五界归灯) · [操作](#操作) · [存档迁移](#存档和备份)
 
-**Mac 原生试玩**　[《松风台》](native/README.md) 0.3.1 使用 Godot 4，开放五境突破、九式剑诀、二十件可换装装备、自动修行、自由御剑和凌霄阙限时挑战。它与下方的网页版《归灯》分别保存进度。
+**[下载《松风台》Mac 最新试玩包](https://github.com/zhaoleide/wenjian-story/releases/latest/download/Wenjian-Songfeng-macOS.zip)** · [历次发布](https://github.com/zhaoleide/wenjian-story/releases) · [安装与操作](native/README.md)
+
+Mac 版支持 macOS 12 及以上的 Apple 芯片和 Intel 机型。下载后解压即可试玩，使用本地临时签名，未经 Apple 公证。客户端包含五境突破、九式剑诀、二十件可换装装备、自动修行、自由御剑和凌霄阙限时挑战。它与下方的网页版《归灯》分别保存进度。
 
 这是一款单人离线 3D 仙侠动作角色扮演游戏。从 Git 克隆后，在工程目录依次运行 `npm ci` 和 `npm run build`。如果已下载带离线版的工程包，解压后就能玩。
 
