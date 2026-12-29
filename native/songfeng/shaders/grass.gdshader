@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded,cull_disabled,fog_disabled;
 uniform float dusk;
 uniform bool autumn;
+uniform int zone;
 uniform vec3 traveler;
 uniform float clip_distance=38.;
 varying vec3 paint;
@@ -20,6 +21,9 @@ void vertex(){
 	vec3 deep=autumn?vec3(.104,.072,.091):vec3(.011,.064,.042);
 	vec3 mid=autumn?vec3(.463,.282,.236):vec3(.131,.279,.092);
 	vec3 gold=autumn?vec3(.863,.619,.31):vec3(.578,.616,.134);
+	if(zone==5){ deep*=.72;mid=vec3(.053,.17,.107);gold=vec3(.419,.513,.116); }
+	if(zone==6){ mid=vec3(.24,.227,.211);gold=vec3(.95,.496,.48); }
+	if(zone==7){ deep=vec3(.047,.034,.104);mid=vec3(.124,.103,.227);gold=vec3(.526,.413,.926); }
 	paint=mix(deep,mix(mid,gold,gleam),(.049+.934*pow(fit,.782))*(.71+.233*COLOR.r+.162*streak));
 	paint+=fit*fit*vec3(.051,.069,.067);
 	if(UV.x>.51){

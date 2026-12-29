@@ -1,8 +1,13 @@
 extends RefCounted
 const Atlas = preload("res://scripts/atlas.gd")
+const Treasures = preload("res://scripts/treasures.gd")
 const MAP = preload("res://art/Atlas.svg")
-const KINDS = ["试剑", "野外", "野外", "副本", "市集", "访碑", "潮印", "潮印", "铸造"]
-const HINTS = ["入门", "推荐 5 级", "推荐 10 级", "16 级开放", "休战区", "金丹历练", "元婴历练", "元婴历练", "装备图鉴"]
+const PINS = [5, 6, 7, 8]
+var editor = preload("res://scripts/itinerary.gd").new()
+
+
+func project(p: Vector3):
+	return Vector2(410. + p.x, 371. + .9 * p.z)
 
 
 func chart(h):
@@ -10,74 +15,150 @@ func chart(h):
 	var g = h.g
 	var left = h.cx - 636.
 	var top = h.cy - 370.
+	var x = left + 858
 	var right = left + 1272.
-	var origin = Vector2(left + 410., top + 433.)
+	var origin = Vector2(left, top + 71.)
 	var target = app.next_port
 	var site = Atlas.DISTRICTS[target]
-	var p = Atlas.xz(app.hero.position)
-	var here = origin + p * 1.5
-	var where = origin + Atlas.xz(Atlas.destination(target)) * 1.5
+	var guide = Atlas.next_stop(g)
+	var here = origin + project(app.hero.position)
+	var where = origin + project(Atlas.destination(target))
+	var hard = app.pending_ordeal
+	var clears = g.journal.ordeals if hard else g.journal.wins
 	h.draw_rect(Rect2(0, 0, h.width, h.height), Color("#020b10bc"))
 	h.slot(Rect2(left - 32, top - 19, 1336, 788), Color("#061d24f8"), Color(h.GOLD, .662), 15.)
+	if editor.shown:
+		editor.draw(h, self, left, top, origin)
+		return
 	h.shortcut("back", "返回", "Esc", left, top + 24, 138.)
-	h.studs(left + 407, top + 23, 153, 97)
-	h.words("山 海 行 图", left + 407, top + 23, 32, h.GOLD, h.BRUSH)
-	h.words("玉色标记为当前位置", left + 815, top + 26, 15, h.DIM, h.TEXT, 1)
-	h.draw_texture_rect(MAP, Rect2(left, top + 71, 820, 660), false)
-	h.slot(Rect2(left, top + 71, 820, 660), Color.TRANSPARENT, Color(h.GOLD, .62), 4.)
+	if app.map_return != "soar":
+		h.shortcut("patrol", "巡猎", "R", left + 149, top + 24, 110.)
+	h.studs(left + 407, top + 23, 135, 111)
+	h.words("人 间 山 海 图", left + 407, top + 23, 30, h.GOLD, h.BRUSH)
+	h.words(
+		("天劫" if hard else "人间") + "印   %d / 14" % g.journal.total(hard),
+		left + 815,
+		top + 26,
+		17,
+		h.JADE,
+		h.HEAVY,
+		1
+	)
+	h.draw_texture_rect(MAP, Rect2(origin, Vector2(820, 660)), false)
+	h.slot(Rect2(origin, Vector2(820, 660)), Color.TRANSPARENT, Color(h.GOLD, .62), 4.)
 	if here.distance_to(where) > 12.:
 		h.draw_dashed_line(here, where, Color(h.GOLD, .891), 2.2, 8., true, true)
-	for j in 5:
-		var center = origin + Atlas.xz(Atlas.ORIGINS[j]) * 1.5 + Vector2(0., 46.)
-		var box = Rect2(center - Vector2(69, 19), Vector2(138, 41))
-		var hot = h.zone("point" + str(j), box.grow_individual(0., 46., 0., 0.))
+	for j in Atlas.ORIGINS.size():
+		var port = Atlas.port(j)
+		var center = origin + project(Atlas.ORIGINS[j]) + Vector2(0., 27.)
+		var box = Rect2(center - Vector2(64, 16), Vector2(128, 34))
+		var hot = h.zone("point" + str(port), box.grow_individual(0., 46., 0., 0.))
 		var marked = site == j
-		var tone = h.GOLD if marked else h.JADE if (g.realm_mask & (1 << j)) != 0 else h.DIM
-		h.slot(box, Color("#165256f4") if hot else Color("#07262eed"), tone, 8.)
-		h.diamond(center.x - 52, center.y + 2, 5.1, tone)
-		h.words(Atlas.ROUTES[j], center.x + 3, center.y, 22, h.WHITE if hot else tone, h.BRUSH)
+		var done = clears[j] or j == 4 and g.realm_mask & (1 << j)
+		var tone = h.GOLD if marked else h.JADE if done else h.WHITE if Atlas.can_enter(j, g) else h.DIM
+		h.slot(
+			box,
+			Color("#165256f4") if hot else Color("#07262eed"),
+			Color(tone, 1. if hot or marked else .57),
+			7.
+		)
+		if Atlas.dungeon(j):
+			h.diamond(center.x - 51, center.y + 1, 4.6, h.ROSE)
+			h.diamond(center.x + 51, center.y + 1, 4.6, h.ROSE)
+		h.words(Atlas.name_of(j), center.x, center.y, 20, h.WHITE if hot else tone, h.BRUSH)
 		if marked:
-			h.slot(box.grow(4), Color.TRANSPARENT, Color(h.GOLD, .731), 10.)
-			h.diamond(center.x, center.y - 24, 5., h.GOLD)
+			h.slot(box.grow(3), Color.TRANSPARENT, Color(h.GOLD, .731), 8.)
+			h.diamond(center.x, center.y + 19, 4., h.GOLD)
 	h.draw_circle(here, 8., h.VOID)
-	h.draw_arc(here, 12. + 1.924 * sin(h.time * 3.11), 0., TAU, 46, h.JADE, 1.56, true)
+	h.draw_arc(here, 11. + 1.4 * sin(h.time * 3.11), 0., TAU, 46, h.JADE, 1.56, true)
 	h.diamond(here.x, here.y, 6.41, h.JADE)
-	if target in [6, 7]:
+	if target in PINS:
 		h.diamond(where.x, where.y, 6.31, h.GOLD)
-	var x = left + 858
+	h.words("玉色为所在处    ·    朱砂为秘境", left + 23, top + 96, 15, h.WHITE, h.TEXT, -1)
 	h.words("御剑前往", x, top + 24, 24, h.WHITE, h.BRUSH, -1)
 	h.words("↑ ↓ 选择    Enter 出发", right, top + 24, 16, h.DIM, h.TEXT, 1)
-	for j in Atlas.ROUTES.size():
-		var y = top + 96. + j * 53 + (16. if j >= 5 else .0)
-		var box = Rect2(x, y - 22, 414, 44)
+	for row in Atlas.ITINERARY.size():
+		var j = Atlas.ITINERARY[row]
+		var dest = Atlas.DISTRICTS[j]
+		var y = top + 85. + row % 10 * 39
+		var lx = x + (212 if row >= 10 else 0)
+		var box = Rect2(lx, y - 17, 202, 34)
 		var hot = h.zone("route" + str(j), box)
 		var selected = j == target
-		var marker = j >= 5 and j <= 7 and (g.relics & (1 << (j - 5))) != 0
-		var guide = Atlas.next_stop(g) == j and g.realm < 4 and not g.ready()
-		var visited = j < 5 and (g.realm_mask & (1 << j)) != 0
-		var col = h.GOLD if selected else h.JADE if guide or visited or marker else h.DIM
+		var done = clears[dest] > 0 if j not in PINS else j <= 7 and (g.relics & (1 << (j - 5))) != 0
+		var hint = j == guide
+		var col = h.GOLD if selected else h.JADE if hint or done else h.DIM
 		h.slot(
 			box,
 			Color("#235055") if hot or selected else Color("#0f2d35"),
 			Color(col, 1. if hot or selected else .218),
 			5.
 		)
-		h.words(KINDS[j], x + 41, y, 15, col, h.TEXT)
-		h.stroke(x + 75, y - 10, x + 75, y + 10, Color(col, .316))
-		h.words(Atlas.ROUTES[j], x + 96, y, 20, h.WHITE, h.BRUSH, -1)
-		var desc = "已完成" if marker else "当前历练" if guide else HINTS[j]
-		h.words(desc, right - 18, y, 16, h.JADE if guide or marker else h.DIM, h.TEXT, 1)
-	var distance = roundi(Atlas.destination(target).distance_to(app.hero.position))
-	h.words(Atlas.GUIDES[target], x + 207, top + 590, 17, h.WHITE)
-	var unlocked = Atlas.open(target, g)
-	if unlocked:
-		h.button(
-			"engage", "前往  ·  " + str(distance) + " 米", Rect2(x, top + 641, 260, 63), true, "Enter", 20
+		var level = "%02d" % Atlas.LEVEL[dest] if j not in PINS and j != 4 else "镇" if j == 4 else "引"
+		h.words(level, lx + 21, y, 15, h.ROSE if Atlas.dungeon(dest) else col, h.HEAVY)
+		h.stroke(lx + 41, y - 9, lx + 41, y + 9, Color(col, .316))
+		h.words(Atlas.ROUTES[j], lx + 52, y, 18, h.WHITE if Atlas.open(j, g) else h.DIM, h.BRUSH, -1)
+		var desc = (
+			"推荐"
+			if hint
+			else (
+				"锁"
+				if not Atlas.open(j, g)
+				else (
+					"已平"
+					if done and j not in PINS
+					else "已取" if done else "秘境" if Atlas.dungeon(dest) else ""
+				)
+			)
 		)
+		h.words(desc, lx + 190, y, 15, h.JADE if done or hint else h.DIM, h.TEXT, 1)
+	if g.level >= 85 and g.journal.cleared():
+		h.button("ordeal", "切换至常境" if hard else "切换至天劫", Rect2(x + 212, top + 419, 202, 34), false, "", 16)
 	else:
-		h.words("达到 16 级后开放", x + 130, top + 671, 20, h.ROSE, h.BRUSH)
-	h.button("soar", "自由御剑", Rect2(right - 141, top + 641, 141, 63), false, "F", 19)
-	h.words("飞行中按WASD 可接手，Esc 返回起点", x + 207, top + 732, 15, h.DIM)
+		h.words("通关后 85 级解锁天劫", x + 314, top + 436, 15, h.DIM)
+	var distance = roundi(Atlas.destination(target).distance_to(app.hero.position))
+	var unlocked = Atlas.open(target, g)
+	var visited = g.realm_mask & (1 << site) != 0
+	h.stroke(x, top + 470, right, top + 470, Color(h.GOLD, .42))
+	h.words(Atlas.ROUTES[target], x, top + 499, 24, h.GOLD, h.BRUSH, -1)
+	var hint = "%d 米" % distance if unlocked else Atlas.gate(site, g)
+	h.words(hint, right, top + 499, 17, h.DIM if unlocked else h.ROSE, h.HEAVY, 1)
+	h.words(Atlas.GUIDES[target], x, top + 534, 17, h.WHITE, h.TEXT, -1)
+	var line = "抵达后按 Y 进入铸剑坊" if target == 8 else "镇内休战，可在铸剑坊消耗灵玉和印记定制装备"
+	if site != 4:
+		line = (
+			"掉落  ·  %s套     四件  %s"
+			% [Treasures.SCHOOLS[Atlas.LOOT[site]], Treasures.BONUS[Atlas.LOOT[site]]]
+		)
+	h.words(line, x, top + 567, 16, h.JADE, h.TEXT, -1)
+	var trail = "再次来访可直接传送"
+	if Atlas.dungeon(site):
+		var best = (g.journal.fastest if hard else g.journal.records)[site]
+		trail = "限时 %d 秒    " % Atlas.TRIAL_SECONDS[site]
+		trail += "最快 %.1f 秒" % (best * .1) if best else "首通必得仙品"
+	elif site in Atlas.FIELDS:
+		trail = (
+			"采集  %s    ·    %s"
+			% [Atlas.HERBS[site], "宝匣已取" if g.journal.secrets & (1 << site) else "藏有一处宝匣"]
+		)
+	elif site == 0:
+		trail = "当前最高层数   %d" % g.best
+	h.words(trail, x, top + 599, 16, h.DIM, h.TEXT, -1)
+	if unlocked:
+		h.button("engage", "御剑", Rect2(x, top + 636, 164, 57), true, "Enter", 19)
+		if visited:
+			h.button("warp", "传送", Rect2(x + 174, top + 636, 104, 57), false, "", 19)
+		else:
+			h.words("初访御剑", x + 226, top + 665, 16, h.DIM)
+	else:
+		h.words("尚未开放", x + 135, top + 665, 20, h.ROSE, h.BRUSH)
+	h.button("soar", "自由飞行", Rect2(right - 126, top + 636, 126, 57), false, "F", 17)
+	var wish = g.journal.target(site)
+	if wish >= 0:
+		var msg = "定向寻%s    ·    再胜 %d 次必得，品质随机" % [g.EQUIPMENT[wish], g.journal.remaining(site, hard)]
+		h.words(msg, x + 207, top + 724, 16, h.GOLD, h.HEAVY)
+	else:
+		h.words("飞行中按 WASD 接手，Esc 返回起点", x + 207, top + 724, 15, h.DIM)
 
 
 func labels(h, air: bool):
@@ -88,18 +169,22 @@ func labels(h, air: bool):
 	var points = []
 	for i in Atlas.ROUTES.size():
 		if air:
-			if i >= 5 and i != app.sky.route:
+			if i in PINS and i != app.sky.route:
 				continue
-			if i < 5 and app.sky.route >= 5 and Atlas.DISTRICTS[app.sky.route] == i:
+			if (
+				i not in PINS
+				and app.sky.route in PINS
+				and Atlas.DISTRICTS[app.sky.route] == Atlas.DISTRICTS[i]
+			):
 				continue
 		else:
-			if i < 5 or Atlas.DISTRICTS[i] != g.zone:
+			if i not in PINS or Atlas.DISTRICTS[i] != g.zone:
 				continue
 			if i in [6, 7] and (g.relics & (1 << (i - 5))) != 0:
 				continue
 		var pos = Atlas.destination(i)
-		if i < 5:
-			pos = Atlas.ORIGINS[i]
+		if i not in PINS:
+			pos = Atlas.ORIGINS[Atlas.DISTRICTS[i]]
 		if i == 5:
 			pos = Atlas.ORIGINS[4]
 		if i == 8:
@@ -141,12 +226,12 @@ func air(h):
 	h.gradient(Rect2(0, h.height - 187, h.width, 187), Color("#031e2600"), Color("#04161fe9"), true)
 	labels(h, true)
 	var zone = Atlas.seek(Atlas.xz(sky.at))
-	var under = Atlas.ROUTES[zone] if zone >= 0 else "云海"
+	var under = Atlas.name_of(zone) if zone >= 0 else "云海"
 	var topic = "御剑  ·  " + under
 	if dest >= 0:
 		topic = "引路  ·  " + Atlas.ROUTES[dest]
 	elif sky.landing >= 0:
-		topic = "落剑  ·  " + Atlas.ROUTES[sky.landing]
+		topic = "落剑  ·  " + Atlas.name_of(sky.landing)
 	h.studs(h.cx, 52, 229, 141)
 	h.words(topic, h.cx, 52, 29, h.GOLD, h.BRUSH)
 	var tip = (

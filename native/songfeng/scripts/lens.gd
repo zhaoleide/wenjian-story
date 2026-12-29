@@ -18,6 +18,7 @@ var hold = []
 var age = 0.
 var quality = 1
 var reveal = .0
+var vista = .0
 
 
 func _ready():
@@ -39,6 +40,7 @@ func _ready():
 
 
 func view(mode: String, heading: float):
+	vista = .0
 	if mode == "photo":
 		yaw = heading + .142
 		pitch = .023
@@ -68,7 +70,7 @@ func view(mode: String, heading: float):
 
 
 func save():
-	hold = [yaw, pitch, desired, radius, focus]
+	hold = [yaw, pitch, desired, radius, focus, vista]
 
 
 func recover():
@@ -78,18 +80,21 @@ func recover():
 		desired = hold[2]
 		radius = hold[3]
 		focus = hold[4]
+		vista = hold[5]
 		hold = []
 	lockout = 1.321
 	last_view = ""
 
 
 func orbit(d: Vector2, photo: bool):
+	vista = .0
 	lockout = 4.3
 	yaw -= d.x * .00517
 	pitch = clampf(pitch + d.y * .00486, -.168 if photo else -.039, 1.057 if photo else .917)
 
 
 func zoom(direction: float, photo: bool):
+	vista = .0
 	desired = clampf(desired * exp(direction), 1.182 if photo else 2.72, 10.4 if photo else 12.11)
 	lockout = 2.107
 
@@ -113,6 +118,11 @@ func aim(dt: float, mode: String, model: Node3D, g):
 	var museum = mode == "gear" or mode == "photo"
 	var approach = mode == "home"
 	var fast = 1. - exp(-dt * 14.)
+	if combat and vista > .0:
+		vista = maxf(.0, vista - dt * (2.8 if g.engaged or g.running else 1.))
+		var b = smoothstep(.0, 1.53, vista)
+		pitch = lerpf(.289, .041, b)
+		desired = lerpf(8.49, 10.27, b)
 	var aspect = get_viewport().get_visible_rect().size.aspect()
 	if combat and g.auto_hunt and lockout <= 0. and g.selected and g.mode != 4:
 		var toward = g.pos - g.selected.pos

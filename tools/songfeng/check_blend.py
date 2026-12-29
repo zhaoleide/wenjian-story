@@ -59,7 +59,7 @@ def check_map(world):
     if world:
         layout = json.loads((root / "Regions.json").read_text())
         pieces.extend(layout["pieces"])
-        assert len(layout["terrain"]) == 3
+        assert len(layout["terrain"]) == 8
         for field in layout["terrain"]:
             name = layout["centres"][field["region"]]["name"] + " · 地表"
             geometry = SCENE.objects[name].data

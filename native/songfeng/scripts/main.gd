@@ -20,6 +20,8 @@ const KINDS = {
 var sky = preload("res://scripts/soar.gd").new()
 var map_return = "home"
 var next_port = 0
+var pending_ordeal = false
+var travel_ordeal = false
 var land = preload("res://scripts/land.gd").new()
 var wardrobe = preload("res://scripts/wardrobe.gd").new()
 var hero = preload("res://art/jianxian.glb").instantiate()
@@ -31,6 +33,9 @@ var song = preload("res://scripts/ambience.gd").new()
 var game = Trial.new()
 var profile = Album.new()
 var actors = Node3D.new()
+var companion = preload("res://scripts/familiar.gd").new()
+const Ledger = preload("res://scripts/ledger.gd")
+var ledger = Ledger.new()
 var living = {}
 var dead = []
 var hud
@@ -85,6 +90,7 @@ func _ready():
 	Engine.max_fps = 60
 	add_child(land)
 	land.regions.update_signs(game.relics)
+	land.regions.frontier.show_caches(game.journal.secrets)
 	add_child(ride)
 	ride.setup(land)
 	add_child(actors)
@@ -208,11 +214,23 @@ func quit_game():
 	get_tree().quit()
 
 
-func start(automatic: bool, site = 0, arrival = Vector2.INF):
-	if site < 0 or site >= Atlas.ORIGINS.size() or not Atlas.open(site, game):
+func depart():
+	var plan = game.patrol
+	if not plan.active():
+		return
+	var keep_hidden = hidden
+	start(true, plan.current(), Vector2.INF, true)
+	hidden = keep_hidden
+	var stage_name = Atlas.name_of(game.zone)
+	hud.notice("巡猎  %d / %d    ·    %s" % [plan.index + 1, plan.route.size(), stage_name], 2.1)
+	blades.circle(blades.point(game.pos), 2.164, blades.FILIGREE, 1.23)
+
+
+func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
+	if not Atlas.can_enter(site, game):
 		return
 	clean_world()
-	game.start(automatic, site, arrival)
+	game.start(automatic, site, arrival, touring)
 	actors.position = Atlas.ORIGINS[site]
 	blades.position = actors.position
 	blades.district = site
@@ -224,6 +242,8 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF):
 	hero.position = Atlas.world(game.zone, game.pos, .002)
 	hero.rotation = Vector3(0., PI, 0.)
 	camera.view("play", PI)
+	if site >= 5:
+		camera.vista = 2.38
 	camera.aim(0., "play", hero, game)
 	song.play("gust", .33)
 	hud.begin()
@@ -234,12 +254,16 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF):
 
 func clean_world():
 	game.settle()
+	for e in game.events:
+		ledger.account(e, game.zone)
 	if mode == "gear":
 		hud.book.close()
 	update_attire()
 	blades.wipe()
 	echo.wipe()
+	companion.clear()
 	for node in actors.get_children():
+		node.hide()
 		node.queue_free()
 	actors.visible = true
 	blades.visible = true
@@ -255,13 +279,14 @@ func clean_world():
 func home():
 	clean_world()
 	game.zone = 0
+	game.mode = -1
 	game.pos = Vector2.ZERO
 	actors.position = Vector3.ZERO
 	blades.position = Vector3.ZERO
 	blades.district = 0
 	game.foes.clear()
 	game.selected = null
-	game.auto_hunt = false
+	game.set_auto(false)
 	mode = "home"
 	camera_mode = mode
 	apply_display()
@@ -282,10 +307,10 @@ func open_panel(panel: String, tab = "gear"):
 		return
 	return_mode = mode
 	mode = panel
+	if panel in ["gear", "report"] and not game.pickups.is_empty():
+		game.settle()
+		sync(.0)
 	if panel == "gear":
-		if not game.pickups.is_empty():
-			game.settle()
-			sync(.0)
 		hud.equip_new = false
 		hud.book.open(hud, tab)
 	hidden = false
@@ -356,6 +381,8 @@ func chart(port = -1):
 	if mode not in ["home", "play", "soar"]:
 		return
 	map_return = mode
+	hud.travel.editor.shown = false
+	pending_ordeal = travel_ordeal if mode == "soar" else game.journal.ordeal
 	mode = "map"
 	hidden = false
 	pressed = 0
@@ -363,13 +390,20 @@ func chart(port = -1):
 	hud.queue_redraw()
 
 
-func lift(port = -1):
-	if mode == "map":
-		resume_game()
+func lift(port = -1, instant = false):
 	if port >= 0 and not Atlas.open(port, game):
 		return
+	if instant and (port < 0 or not game.realm_mask & (1 << Atlas.DISTRICTS[port])):
+		return
+	if mode == "map":
+		travel_ordeal = pending_ordeal
+		resume_game()
+	elif mode != "soar":
+		travel_ordeal = game.journal.ordeal
 	if mode == "soar":
 		sky.guide(port)
+		if instant:
+			arrive(Atlas.DISTRICTS[port], Atlas.STOPS[port], true)
 		return
 	if mode not in ["play", "home"]:
 		return
@@ -379,14 +413,22 @@ func lift(port = -1):
 	next_port = port
 	song.play("gust", .39)
 	open_panel("soar")
+	if instant:
+		arrive(Atlas.DISTRICTS[port], Atlas.STOPS[port], true)
 
 
-func arrive(site: int, p: Vector2):
-	var same = return_mode == "play" and site == game.zone
+func arrive(site: int, p: Vector2, instant = false):
+	var same = return_mode == "play" and site == game.zone and game.journal.ordeal == travel_ordeal
 	var hunting = return_mode == "play" and game.auto_hunt
-	var angle = sky.yaw
+	var angle = (
+		0.
+		if instant or sky.landing == site and site >= 5 and p.distance_to(Atlas.stop(site)) < .1
+		else sky.yaw
+	)
 	resume_game()
+	game.set_ordeal(travel_ordeal)
 	if same:
+		game.patrol.stop()
 		game.pos = game.border(p)
 		game.mode = -1
 		game.pending = -1
@@ -414,7 +456,7 @@ func arrive(site: int, p: Vector2):
 	hero.rotation.y = angle + PI
 	hero_pose(.001)
 	camera.aim(.0, "play", hero, game)
-	hud.notice("抵达  ·  " + Atlas.ROUTES[site], 1.48)
+	hud.notice("抵达  ·  " + Atlas.name_of(site), 1.48)
 	profile.write(game)
 
 
@@ -427,6 +469,10 @@ func tap(id: String):
 		return
 	if not KINDS.has(id):
 		song.play("tap", .207)
+	if mode == "map" and (id == "patrol" or hud.travel.editor.shown):
+		hud.travel.editor.tap(self, id)
+		hud.queue_redraw()
+		return
 	if mode == "map" and (id.begins_with("route") or id.begins_with("point")):
 		next_port = int(id.substr(5))
 		hud.queue_redraw()
@@ -447,6 +493,15 @@ func tap(id: String):
 			home()
 		"pause":
 			open_panel("pause")
+		"report":
+			open_panel("report")
+		"recount":
+			if mode == "report":
+				ledger = Ledger.new()
+		"library":
+			if mode == "report":
+				resume_game()
+				open_panel("gear", "shelf")
 		"photo":
 			open_panel("photo")
 		"flight":
@@ -460,16 +515,22 @@ func tap(id: String):
 			sky.reset_view()
 		"map":
 			chart()
+		"ordeal":
+			if mode == "map" and game.level >= 85 and game.journal.cleared():
+				pending_ordeal = not pending_ordeal
+		"warp":
+			if mode == "map":
+				lift(next_port, true)
 		"engage":
 			if mode == "map" and Atlas.open(next_port, game):
 				lift(next_port)
 		"visit":
 			if mode == "play" and smith():
 				open_panel("gear", "shelf")
-			elif mode == "play" and game.result:
+			elif mode == "play" and game.result and not game.patrol.leaving():
 				game.retry()
 		"mission":
-			if game.ready() or Atlas.next_stop(game) == game.zone:
+			if game.ready() or (game.realm < 4 and Atlas.next_stop(game) == Atlas.port(game.zone)):
 				open_panel("gear", "realm")
 			else:
 				chart()
@@ -479,7 +540,7 @@ func tap(id: String):
 			ride.halted = not ride.halted
 		"chase":
 			ride.reset_view()
-		"gear", "shelf", "realm":
+		"gear", "shelf", "realm", "arts", "journal":
 			open_panel("gear", id)
 		"prev", "next":
 			art_pick = posmod(art_pick + (1 if id == "next" else -1), photo_clips.size())
@@ -587,12 +648,20 @@ func _input(e):
 			tap("back" if mode == "map" else "map")
 			return
 		if mode == "map":
-			if key == KEY_F:
+			if key == KEY_R:
+				tap("patrol")
+			elif hud.travel.editor.shown:
+				if key in [KEY_ENTER, KEY_KP_ENTER]:
+					tap("depart")
+			elif key == KEY_F:
 				tap("soar")
 			elif key in [KEY_ENTER, KEY_KP_ENTER]:
 				tap("engage")
 			elif key in [KEY_UP, KEY_DOWN]:
-				next_port = posmod(next_port + (1 if key == KEY_DOWN else -1), Atlas.ROUTES.size())
+				var index = Atlas.ITINERARY.find(next_port)
+				next_port = Atlas.ITINERARY[posmod(
+					index + (1 if key == KEY_DOWN else -1), Atlas.ITINERARY.size()
+				)]
 			return
 		if key == KEY_Y and mode == "play":
 			tap("visit")
@@ -603,14 +672,20 @@ func _input(e):
 		if key == KEY_F and mode in ["play", "home", "soar", "flight"]:
 			tap("land" if mode == "soar" else "back" if mode == "flight" else "soar")
 			return
+		if key == KEY_C and mode in ["play", "home", "report"]:
+			tap("back" if mode == "report" else "report")
+			return
+		if key == KEY_I and mode == "report":
+			tap("library")
+			return
 		if mode == "soar" and key == KEY_C:
 			tap("center")
 			return
 		if key == KEY_T and mode in ["play", "photo", "home"]:
 			tap("back" if mode == "photo" else "photo")
 			return
-		if key in [KEY_B, KEY_I, KEY_K] and mode in ["home", "play", "gear"]:
-			var tab = {KEY_B: "gear", KEY_I: "shelf", KEY_K: "realm"}[key]
+		if key in [KEY_B, KEY_I, KEY_K, KEY_N, KEY_O] and mode in ["home", "play", "gear"]:
+			var tab = {KEY_B: "gear", KEY_I: "shelf", KEY_K: "realm", KEY_N: "arts", KEY_O: "journal"}[key]
 			tap("back" if mode == "gear" and hud.book.page == tab else tab)
 			return
 		if mode == "home":
@@ -794,7 +869,11 @@ func hero_pose(dt: float):
 
 
 func sync(dt: float):
+	companion.equip(self)
+	if game.zone != Atlas.TOWN:
+		ledger.seconds += dt
 	for event in game.events:
+		ledger.account(event, game.zone)
 		match event.kind:
 			"cast":
 				last_animation = ""
@@ -829,6 +908,10 @@ func sync(dt: float):
 			"wound":
 				camera.impact(.083)
 				hit_hold = 1.
+			"cache":
+				land.regions.frontier.show_caches(game.journal.secrets)
+				song.play("jade", .411)
+				dirty = true
 			"discover":
 				land.regions.update_signs(game.relics)
 				song.play("jade", .321)
@@ -837,6 +920,7 @@ func sync(dt: float):
 				if event.kind == "gear" and event.improved:
 					update_attire()
 				dirty = true
+		companion.act(event, blades)
 		song.handle(event)
 		blades.handle(event)
 		hud.handle(event)
@@ -852,6 +936,7 @@ func sync(dt: float):
 		if dead[i].fade(dt):
 			dead[i].queue_free()
 			dead.remove_at(i)
+	companion.tick(self, dt)
 	blades.cycle(dt, game, camera)
 	autosave += dt
 	if dirty and autosave > 1.536:
@@ -881,7 +966,7 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 		lighting(move_toward(land.dusk, goal, dt * .826))
 	slow = maxf(0., slow - dt)
 	var step = dt * (.536 if slow > 0. else 1.)
-	if mode not in ["pause", "map"]:
+	if mode not in ["pause", "map", "report"]:
 		age += step
 		land.wind(age)
 		if land.regions.market.animate(age) and game.zone == Atlas.TOWN and mode == "play":
@@ -891,6 +976,9 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 		if mode == "play":
 			game.advance(step, move, holding)
 			sync(step)
+			if game.patrol.ready():
+				game.patrol.advance()
+				depart()
 		hero_pose(step)
 		if mode == "flight":
 			ride.advance(step, hero, camera)

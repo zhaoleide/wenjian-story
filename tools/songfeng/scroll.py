@@ -1,6 +1,7 @@
-"""Illustrated in-game chart of the five regions. Gameplay pins and paths are live."""
+"""Illustrated in-game chart of the mortal regions. Gameplay pins and paths are live."""
 
-from math import sin, cos, tau, pi
+from math import sin, cos, tau
+import re
 from pathlib import Path
 from random import Random
 from xml.sax.saxutils import escape
@@ -104,61 +105,70 @@ for j in range(457):
     path("M-9 0Q-6 -3 -3 0T3 0T9 0", stroke="#92c5ae", w=0.816, opacity=0.086 + g.random() * 0.13)
     end()
 
-for side in [-1, 1]:
-    for i in range(9):
-        x0 = 410 + side * (340 + g.uniform(-52, 46))
-        y0 = i * 81 + g.uniform(9, 48)
-        for j in range(3):
-            mountain(x0 + g.uniform(-33, 33), y0 + j * 15, g.uniform(0.71, 1.68))
-    for i in range(4):
-        for x in [74, 181, 262]:
-            mountain(
-                410 + side * (x + g.uniform(-28, 23)),
-                g.choice([16.0, 658.0]) + g.uniform(-13, 17),
-                g.uniform(0.67, 1.47),
-            )
-for j in range(18):
-    a = j * tau / 18
-    if abs(sin(a)) < 0.19:
+coordinates = (
+    (out.parents[1] / "scripts/atlas.gd").read_text().split("const ORIGINS = [")[1].split("]")[0]
+)
+locations = [(410, 371)]
+for args in re.findall(r"Vector3\(([^)]+)\)", coordinates):
+    x, _, z = map(float, args.split(","))
+    locations.append((410 + x, 371 + 0.9 * z))
+assert len(locations) == 15
+for i in range(78):
+    x = g.uniform(0, 820)
+    y = g.uniform(0, 660)
+    if min(((x - a) ** 2 + (y - b) ** 2) ** 0.5 for a, b in locations) < 86:
         continue
-    x, y = 410 + 123 * sin(a), 362 + 119 * cos(a)
-    mountain(x, y, g.uniform(0.5, 0.98))
-for i, (x, y, w, h) in enumerate(
-    [
-        (410, 362, 67, 78),
-        (617, 238, 81, 63),
-        (198.5, 245, 88, 73),
-        (411.5, 80, 65, 42),
-        (410, 560, 87, 65),
-    ]
-):
+    for j in range(3):
+        mountain(x + g.uniform(-25, 25), y + j * 10, g.uniform(0.47, 1.24))
+for i, (x, y) in enumerate(locations):
+    dungeon = i == 3 or i >= 10
+    w, h = (51, 37) if dungeon else (61, 46)
     shore(x, y, w, h)
-    for j in range(11):
-        a = tau * j / 11
-        if i in (0, 3, 4):
-            if j % 2:
-                tower(x + w * 0.831 * sin(a), y + h * 0.691 * cos(a), 2 if j % 3 else 3, 0.541)
+    for j in range(9):
+        a = tau * j / 9
+        px, py = x + w * 0.79 * sin(a), y + h * 0.68 * cos(a)
+        if dungeon:
+            if 2 <= j <= 7:
+                mountain(px, py, g.uniform(0.42, 0.7))
+        elif i in (0, 4):
+            if j % 2 == 0:
+                tower(px, py, 2 if i == 0 else 1, 0.59)
         else:
             tree(
-                x + w * 0.811 * sin(a),
-                y + h * 0.797 * cos(a),
-                g.uniform(0.73, 1.016),
-                "#92c997" if i == 1 else "#cd9b93",
+                px,
+                py,
+                g.uniform(0.65, 1.11),
+                [
+                    "",
+                    "#97d693",
+                    "#d8aba1",
+                    "",
+                    "",
+                    "#519f91",
+                    "#edabb2",
+                    "#cca1dd",
+                    "#d5efef",
+                    "#f29853",
+                ][i],
             )
-    if i == 3:
-        mountain(x + 4, y - 15, 0.83)
-        tower(x, y - 12, 4, 0.782)
-    if i == 1:
-        for s in [-1, 1]:
-            mountain(x + s * 31, y - 32, 0.966)
-        path("M612 182Q619 198 617 218M617 182Q623 201 621 212", stroke="#aae3dd", w=1.842, opacity=0.73)
-    if i == 4:
-        tower(x, y - 23, 3, 0.934)
-        tower(x + 17, y - 21, 2, 0.677)
-    if i == 0:
-        tower(x - 23, y - 17, 3, 0.72)
-        tower(x + 23, y - 17, 3, 0.72)
-        path("M410 390v48m0 -142v46M382 362h-21M437 362h21", stroke=gold, w=2.166, opacity=0.6)
+    if i in (0, 4, 6) or dungeon:
+        tower(x, y - 5, 4 if i in (3, 13, 14) else 3 if dungeon or i == 4 else 2, 0.96)
+    if i in (1, 2, 5, 7, 8, 9):
+        for side in [-1, 1]:
+            mountain(x + side * 19, y - 13, g.uniform(0.69, 0.97))
+        group(x, y)
+        if i == 1:
+            path("M-8 -38Q5 -26 -3 -5M-4 -36Q8 -28 1 -9", stroke="#a3f8ee", w=1.71)
+        if i == 7:
+            path("M-5 -50L-17 -24H-7L-13 -9L14 -36H6L17 -50Z", "#ecc4ff")
+        if i == 9:
+            path("M-16 -10L-4 -31L3 -25L9 -32L20 -10Z", "#a25240", "#e9895c", 1.4)
+        end()
+    if i == 13:
+        for j in [-1, 1]:
+            group(x + 28 * j, y - 13, j, 1)
+            path("M-1 7L-3 -31H-8L-10 -34H-2V-41H2V-34H10L8 -31H3L1 7Z", gold)
+            end()
 for i in range(22):
     group(g.uniform(28, 788), g.uniform(3, 651), g.uniform(0.549, 1.23), alpha=g.uniform(0.12, 0.39))
     path(

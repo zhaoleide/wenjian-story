@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled,depth_draw_always,fog_disabled;
+uniform vec3 local_tint=vec3(1.);
 uniform sampler2D range_map : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D scene_color : hint_screen_texture, filter_linear, repeat_disable;
 uniform sampler2D scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
@@ -103,7 +104,7 @@ void fragment() {
     vec3 moon=mix(vec3(1.62,1.156,.571),vec3(.438,.794,1.216),dusk);
     surface+=moon*(flicker*(1.-r.a*.84)+.316*sparkle);
     surface+=vec3(.279,.476,.415)*pigment*shore*shallow*.44;
-    vec3 mist=mix(vec3(.422,.601,.666),vec3(.036,.086,.149),dusk);
+    vec3 mist=mix(vec3(.422,.601,.666),vec3(.036,.086,.149),dusk)*local_tint;
     ALBEDO=mix(surface,mist,smoothstep(43.,122.,dist));
     ALPHA=1.;
 }

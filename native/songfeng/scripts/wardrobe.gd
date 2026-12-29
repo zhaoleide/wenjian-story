@@ -14,6 +14,13 @@ const GLEAM = [
 const DYES = ["148f5e", "337edd", "9046c6", "dc7f22", "c62436"]
 const MANTLES = ["156460", "1074a2", "ae1025", "7653bb", "2a243f"]
 const SILK = ["39bdb3", "5be4f6", "ff7727", "ebc1ff", "ffdf82"]
+const THREADS = [
+	"", "239075", "de6087", "3d5997", "d63e1b", "5cb5e1", "148b83", "8159bb", "3b506d", "2d807b"
+]
+var styles = [0, 0, 0, 0]
+var temper = [0, 0, 0, 0]
+var skeleton: Skeleton3D
+var dusk = .0
 var items = {}
 var originals = {}
 var plume = []
@@ -32,21 +39,27 @@ func dress(rig: Skeleton3D, player: AnimationPlayer):
 	# animation library and wearable meshes, never a second live skeleton.
 	var rites: AnimationPlayer = tray.find_child("AnimationPlayer", true, false)
 	player.add_animation_library("Rites", rites.get_animation_library(""))
+	skeleton = rig
+	attach(tray)
+
+
+func attach(tray: Node3D):
 	for part in tray.find_children("*", "MeshInstance3D", true, false):
 		var name0 = String(part.name)
 		items[name0] = part
 		part.visible = false
 		part.owner = null
 		part.get_parent().remove_child(part)
-		rig.add_child(part)
+		skeleton.add_child(part)
 		part.skeleton = NodePath("..")
 		part.extra_cull_margin = 1.891
 		var m = ShaderMaterial.new()
 		m.shader = INK
 		m.set_shader_parameter("textured", false)
 		m.set_shader_parameter("family", 6)
+		m.set_shader_parameter("dusk", dusk)
 		var order = int(name0.right(1))
-		var metal = name0.begins_with("Blade")
+		var metal = name0.contains("Blade")
 		var realm = name0.begins_with("Realm")
 		m.set_shader_parameter("luminosity", .048 + .038 * order + (.146 if metal else .0))
 		m.set_shader_parameter("accent", rgb(SILK[order]) if realm else vec(GLEAM[order]))
@@ -67,10 +80,22 @@ func sync(g):
 	var tiers = []
 	for i in 4:
 		tiers.append(g.rarity[i] if g.gear[i] > 0 else -1)
-	fit(g.robe(), tiers)
+	temper = g.temper.duplicate()
+	fit(g.robe(), tiers, g.families)
 
 
-func fit(rank: int, tiers: Array):
+func garment(slot: int) -> MeshInstance3D:
+	var base = "" if styles[slot] == 0 else "Set" + str(styles[slot])
+	return items.get(base + PART[slot] + str(worn[slot]))
+
+
+func fit(rank: int, tiers: Array, schools = [0, 0, 0, 0]):
+	# Only instantiate a school when first equipped or viewed. The meshes
+	# remain on the shared skeleton so later swaps do not perform scene I/O.
+	styles = schools.duplicate()
+	for n in styles:
+		if n > 0 and not items.has("Set%dBlade0" % n):
+			attach(load("res://art/Robes/Set%d.glb" % n).instantiate())
 	cloak = rank
 	worn = tiers.duplicate()
 	for mesh in items.values():
@@ -79,14 +104,31 @@ func fit(rank: int, tiers: Array):
 	colour = GLEAM[tiers[0]] if tiers[0] >= 0 else Color(.033, .875, .836)
 	plume.clear()
 	for i in 5:
-		var id = ("Realm" + str(rank)) if i == 4 else (PART[i] + str(tiers[i]))
-		if items.has(id):
-			items[id].visible = true
-			plume.append(items[id].material_override)
+		var current = items.get("Realm" + str(rank)) if i == 4 else garment(i)
+		if current == null:
+			continue
+		current.visible = true
+		var material = current.material_override
+		plume.append(material)
+		if i < 4:
+			var heat = temper[i]
+			var glow_stage = (
+				int(heat >= 5) + int(heat >= 10) + int(heat >= 20) + int(heat >= 35) + int(heat >= 50)
+			)
+			material.set_shader_parameter("heat", float(glow_stage))
+			material.set_shader_parameter(
+				"luminosity", .048 + .038 * tiers[i] + (.146 if i == 0 else .0) + glow_stage * .051
+			)
+			if i == 0:
+				colour *= 1. + glow_stage * .131
 	var attire = tiers[2]
 	var jade = tiers[3]
 	var sleeve = rgb(MANTLES[rank])
 	var dye = rgb(DYES[attire]) if attire >= 0 else sleeve
+	if styles[2] > 0 and attire >= 0:
+		var cloth = rgb(THREADS[styles[2]])
+		sleeve = cloth.lerp(sleeve, .26)
+		dye = cloth.lerp(dye, .23)
 	var glow = rgb(SILK[rank])
 	for name0 in originals:
 		var mat = originals[name0].material_override
@@ -125,5 +167,6 @@ func tick(t: float, light: Vector3):
 
 
 func hour(amount: float):
+	dusk = amount
 	for part in items.values():
 		part.material_override.set_shader_parameter("dusk", amount)

@@ -140,7 +140,35 @@ func handle(e: Dictionary):
 		"level", "revive", "break":
 			play("jade", .349, .766)
 		"rupture":
-			play(["heavy", "rime", "gust", "quills"][e.zone], .331, .678)
+			play(
+				[
+					"heavy",
+					"rime",
+					"gust",
+					"quills",
+					"gust",
+					"heavy",
+					"gust",
+					"quills",
+					"rime",
+					"heavy",
+					"gust",
+					"rime",
+					"quills",
+					"heavy",
+					"rime"
+				][e.zone],
+				.331,
+				.678
+			)
+		"first":
+			play("verdict", .291, 1.238)
+		"reaction":
+			play("quills", .267, 1.381)
+		"partner":
+			play(["jade", "jade", "gust", "rime"][e.pet], .199, 1.365)
+		"remedy":
+			play("jade", .219, 1.279)
 		"impact":
 			if e.heavy:
 				play("heavy", .307, .842)

@@ -76,10 +76,11 @@ func tufts(lake: bool):
 
 
 func sow(regions, k: int):
-	var brush = tufts(k == 2)
+	var brush = tufts(k in [2, 6, 7])
 	var material = ShaderMaterial.new()
 	material.shader = BRUSH
-	material.set_shader_parameter("autumn", k == 2)
+	material.set_shader_parameter("autumn", k in [2, 6, 7])
+	material.set_shader_parameter("zone", k)
 	regions.stalks.append(material)
 	var cells = {}
 	for x in range(-36, 37):

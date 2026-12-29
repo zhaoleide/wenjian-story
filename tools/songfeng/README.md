@@ -4,7 +4,7 @@
 
 ## 角色与转职
 
-[wardrobe.py](wardrobe.py) 使用云行舟的 57 根骨骼制作 20 件装备与 4 个突破部件，沿用原角色的绑定姿势。游戏在 [wardrobe.gd](../../native/songfeng/scripts/wardrobe.gd) 中选择部件、同步动作与染色。炼气保留角色基础轮廓。境界、装备和淬炼数据分别保存。
+[wardrobe.py](wardrobe.py) 使用云行舟的 57 根骨骼制作 20 件装备与 4 个突破部件，沿用原角色的绑定姿势。[heirlooms.py](heirlooms.py) 在同一骨架上再制作九套地域装备，每套二十件，合计 200 款。游戏在 [wardrobe.gd](../../native/songfeng/scripts/wardrobe.gd) 中选择部件、同步动作与染色。炼气保留角色基础轮廓。境界、装备和淬炼数据分别保存。
 
 ```bash
 blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/wardrobe.py
@@ -17,6 +17,22 @@ blender -b output/songfeng/YunWardrobe.blend --python-exit-code 1 --python tools
 - 打开 `output/songfeng/YunWardrobe.blend`，展开「境界」「装备」集合，同时切换显示器和相机图标。默认化神配仙品。隐藏全部境界集合可查看炼气。每组装备保留一套，也可单独显隐具体部件。切换初始长剑时先隐藏另一把剑。
 - 选中 `YunXingzhou` 骨架，在动作编辑器切换 16 个动作。[ceremony.py](ceremony.py) 为四次突破额外制作了 Lotus、Phoenix、Moon 和 Sun 四段动作，每段 156 帧，60 帧每秒。检查脚本在每个动作的 5 个时间点计算所有部件的变形范围，能发现错绑和异常位移。衣料交叠还需目视检查。
 - 游戏使用 `native/songfeng/art/Regalia.glb` 和 `jianxian.glb`。重建后从 `output/songfeng/Regalia.glb` 和 `assets/jianxian.glb` 复制相应文件。保留骨骼名、动作名、形态键与同名 `.import` 设置。实时发色、衣料、剑光、日夜与技能以 Godot 为准。
+
+### 地域装备与图标
+
+在备好角色骨架后，执行以下命令生成 Set1 到 Set9。也可在第一条命令的最后加 -- 7 只生成震泽套。每个 Blender 工程默认仅显示仙品。游戏中的套系序号、部位和品质顺序与 [treasures.gd](../../native/songfeng/scripts/treasures.gd) 一致，0 保留给松风。
+
+~~~bash
+blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/heirlooms.py
+python3 tools/songfeng/check_models.py output/songfeng/Set*.glb
+cp output/songfeng/Set*.glb native/songfeng/art/Robes/
+godot --headless --editor --path native/songfeng --import
+CAPTURE_DIR="$PWD/output/songfeng" godot --path native/songfeng --script "$PWD/tools/songfeng/capture/portraits.gd" -- --probe
+cp output/songfeng/Portraits.webp native/songfeng/art/
+godot --headless --editor --path native/songfeng --import
+~~~
+
+[portraits.gd](capture/portraits.gd) 需要可用的渲染器。以正交镜头直接渲染 200 个穿戴网格，缩小后写入透明图集。每格 144 × 144，横向按部位和品质分 20 列，纵向按套系分 10 行。保留导入文件里的 mipmap 设置。图鉴、战报与实际掉落都读取同一张图集。
 
 ## 地图与生物
 
@@ -43,7 +59,7 @@ blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemb
 blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/songfeng/check_blend.py
 ```
 
-0.3.1 完整的 `Shanhai.blend` 包含 3,234 个静态摆件与三处地形，重复物件共享网格。材质预览或渲染视图可查看打包的贴图。角色、天气、水面特效、动态草叶与战斗由游戏实时绘制。无图形模式导出会省略花草实例。给 `assemble.py` 加 `-- --world --proof` 可额外渲染一张全景。
+0.4.0 完整的 `Shanhai.blend` 包含 5,577 个静态摆件与八处地形，重复物件共享网格。材质预览或渲染视图可查看打包的贴图。角色、天气、水面特效、动态草叶与战斗由游戏实时绘制。无图形模式导出会省略花草实例。给 `assemble.py` 加 `-- --world --proof` 可额外渲染一张全景。
 
 | 工具 | 用途 |
 | --- | --- |
@@ -51,15 +67,17 @@ blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/son
 | [garden.py](garden.py)、[natural.py](natural.py)、[grove.py](grove.py) | 枫树、山松、竹林、紫藤、花草、湖岸与远山 |
 | [settlement.py](settlement.py)、[artisan.py](artisan.py) | 民居、摊位、匠人、熔炉、问道碑与凌霄剑柱 |
 | [spirits.py](spirits.py)、[bestiary.py](bestiary.py)、[crane.py](crane.py)、[sword.py](sword.py) | 妖灵、首领、丹顶鹤与御剑 |
+| [menagerie.py](menagerie.py)、[roster.py](roster.py) | 根据 [Spirits.json](../../native/songfeng/art/Spirits.json) 为 14 处战区各配置五种妖灵，含沿用的 9 个模型与新增的 61 个模型 |
+| [landscapes.py](landscapes.py)、[sanctuaries.py](sanctuaries.py)、[talismans.py](talismans.py) | 各地标志物、秘境、宝匣与法宝 |
 | [forge.py](forge.py)、[layout.py](layout.py) | 几何工具、场景坐标 |
-| [check_models.py](check_models.py) | 默认检查 43 个场景和生物模型，再校验换装文件的 24 个部件、骨骼顺序、权重和四段突破动作 |
-| [test.py](test.py)、[package_mac.py](package_mac.py) | 14 组行为测试及 Mac 试玩包导出 |
+| [check_models.py](check_models.py) | 默认检查 124 个场景和生物模型，再校验十个换装文件的 204 个部件、骨骼顺序、权重和四段突破动作 |
+| [test.py](test.py)、[package_mac.py](package_mac.py) | 29 组行为测试及 Mac 试玩包导出 |
 
 空间以米计，glTF 使用 Y 轴向上、角色面向 +Z 的局部坐标。Blender 源文件中对应 `(x, -z, y)`。每件摆件的角度以度为单位，围绕竖轴旋转，`vertical` 指定额外的高度缩放。场景网格的 `COLOR_0` 保存顶点颜色，第一套 UV 对应贴图。导出后用 `round(UV2.x * 16)` 选择表面类型，用 `1 - UV2.y` 还原顶点遮蔽。[land.gd](../../native/songfeng/scripts/land.gd) 按部件名分配材质。
 
 ## 离线衣录与工程包
 
-[衣录脚本](capture/catalogue.gd) 按相同光照和动作截取五境与六组装备状态的正背面，共 60 张图。在「五境同览」中可固定初装或任意品质并排比较，切换「逐境换装」则从凡品排到仙品。点击单人图可返回详情。用安装好项目 Node 依赖和 Chrome 的环境运行网页检查，也可用环境变量 `CHROMIUM` 指定本机 Chromium 路径。测试会断网，逐一解码图片并验证桌面、手机尺寸、键盘和按住对比。
+[衣录脚本](capture/catalogue.gd) 按相同光照和动作截取五境与松风套的六组装备状态的正背面，共 60 张图。在「五境同览」中可固定初装或任意品质并排比较，切换「逐境换装」则从凡品排到仙品。点击单人图可返回详情。用安装好项目 Node 依赖和 Chrome 的环境运行网页检查，也可用环境变量 `CHROMIUM` 指定本机 Chromium 路径。测试会断网，逐一解码图片并验证桌面、手机尺寸、键盘和按住对比。
 
 ```bash
 CAPTURE_DIR="$PWD/output/songfeng/catalogue" godot --path native/songfeng --resolution 1260x1296 \
@@ -84,7 +102,7 @@ node tools/songfeng/catalogue/test.mjs preview/松风台-五境衣录.html --mov
 ```bash
 python3 tools/songfeng/check_models.py
 python3 tools/songfeng/test.py
-python3 tools/songfeng/package_art.py preview/问剑山海-松风台-0.3.1-工程.zip \
+python3 tools/songfeng/package_art.py preview/问剑山海-松风台-0.4.0-工程.zip \
   --mac output/songfeng/问剑山海-松风台-Mac.zip
 ```
 

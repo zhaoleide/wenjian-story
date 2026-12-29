@@ -2,8 +2,8 @@ extends RefCounted
 ## Piloted sword flight. Waypoints use the same steering and clearance as
 ## manual flight. Cancelling via Escape recovers the original encounter.
 const Atlas = preload("res://scripts/atlas.gd")
-const SOUTH = Vector2(-208., -239.)
-const NORTH = Vector2(208., 185.)
+const SOUTH = Vector2(-390., -399.)
+const NORTH = Vector2(390., 315.)
 var at = Vector3.ZERO
 var goal = Vector3.ZERO
 var route = -1
@@ -83,7 +83,7 @@ func zoom(delta: float):
 
 func possible(game) -> int:
 	var region = Atlas.seek(Atlas.xz(at))
-	if region < 0 or not Atlas.open(region, game):
+	if region < 0 or not Atlas.can_enter(region, game):
 		return -1
 	var offset = Atlas.local_point(region, at)
 	if not Atlas.suitable(region, offset):
@@ -98,8 +98,9 @@ func descend(game):
 		altitude = at.y
 		warn_time = 2.37
 		warn = "移动到空地上方再降落，或按 M 选择目的地"
-		if Atlas.seek(Atlas.xz(at)) == 3 and game.level < 16:
-			warn = "凌霄阙需要 16 级"
+		var zone = Atlas.seek(Atlas.xz(at))
+		if zone >= 0 and not Atlas.can_enter(zone, game):
+			warn = Atlas.name_of(zone) + "  ·  " + Atlas.gate(zone, game)
 		return
 	velocity = Vector2.ZERO
 	goal = Atlas.world(landing, Atlas.local_point(landing, at))

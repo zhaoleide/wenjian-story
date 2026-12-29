@@ -1,5 +1,5 @@
 extends SceneTree
-## Optional bridge to Blender. Export the runtime placement of the four new
+## Optional bridge to Blender. Export the runtime placement of the outer
 ## regions without transcribing the procedural layout or any player data.
 const Atlas = preload("res://scripts/atlas.gd")
 
@@ -38,7 +38,7 @@ func write_world():
 	for k in land.regions.zones.size():
 		var folder = land.regions.zones[k]
 		var origin = folder.global_position
-		data.centres.append({"name": Atlas.ROUTES[k], "x": origin.x, "y": origin.y, "z": origin.z})
+		data.centres.append({"name": Atlas.name_of(k), "x": origin.x, "y": origin.y, "z": origin.z})
 		for n in folder.get_children():
 			if n.scene_file_path.ends_with(".glb"):
 				var label = n.scene_file_path.get_file().get_basename()
@@ -81,4 +81,4 @@ func write_world():
 	print(data.pieces.size(), " placements, ", meadow, " meadow stems, ", data.terrain.size(), " fields.")
 	land.queue_free()
 	await process_frame
-	quit(0 if data.terrain.size() == 3 and data.pieces.size() > 100 else 1)
+	quit(0 if data.terrain.size() == Atlas.FIELDS.size() + 1 and data.pieces.size() > 100 else 1)

@@ -10,7 +10,8 @@ func _initialize():
 	var stale = 0
 	var extended = OS.get_cmdline_user_args().has("--long")
 	var at_cap = -1
-	var minutes = 180 if extended else 30
+	# The mortal chapter deliberately extends the late XP curve beyond three hours.
+	var minutes = 240 if extended else 30
 	for minute in minutes:
 		for i in range(1200):
 			g.advance(.05)

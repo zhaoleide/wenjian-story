@@ -9,6 +9,7 @@ uniform bool flyaway;
 uniform vec3 aura;
 uniform vec3 accent;
 uniform float luminosity;
+uniform float heat = 0.;
 uniform float dye_ratio;
 uniform float age;
 uniform bool steel;
@@ -58,6 +59,13 @@ void fragment(){
         float flint=pow(.5+.5*sin(dot(local,vec3(.594,1.,.348))*13.-4.*age),17.);
         vec3 gilding=.177*vec3(1.,.75,.391)*band*rim;
         rgb = foil + gilding + (albedo+accent*.277)*luminosity*(.134+dust*.53+rim+flint);
+        if (heat > 0.) {
+            float ripple = dot(local,vec3(8.7,17.1,13.6)) - age*(2.8+heat*.64);
+            float edge_wave = pow(max(0.,cos(ripple)),12.);
+            float bands = pow(max(0.,cos(ripple*1.77+age*3.61)),22.);
+            vec3 vein = accent*(edge_wave+.55*rim) + vec3(.98,.674,.24)*bands;
+            rgb += vein*min(.65,heat*.084)*(steel ? 1.96 : .73);
+        }
         if(steel) rgb+=accent*(.083+.34*flint+.188*rim)+vec3(.27,.246,.129)*flint;
     }
     if(dye_ratio>.0){

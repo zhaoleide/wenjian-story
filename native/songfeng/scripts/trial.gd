@@ -8,22 +8,15 @@ const DURATION = 90.
 const FOX = 0
 const WICK = 1
 const QUEEN = 2
+const ELITE = 3
+const RARE = 4
+const Spoils = preload("res://scripts/spoils.gd")
 const NAMES = ["赤尾狐", "青灯灵", "霜华 · 五尾灵君"]
-const SKILLS = ["流云", "穿林", "回雪", "剑落天门", "踏风", "莲华护体", "丹凤燎原", "霜月凝", "万剑归宗"]
+const SKILLS = Cultivation.NAMES[0]
 const ICONS = [0, 1, 4, 5, 6, 8, 3, 10, 15]
-const SKILL_TEXT = [
-	"三段剑斩，收势时横扫身后",
-	"五剑齐发，贯穿前方十米扇面",
-	"冰莲绽开，反向横扫周围两次",
-	"消耗全部剑意，三次落剑镇压目标",
-	"向移动方向闪避，可中断出招",
-	"回复一成气血，护体三秒并击退近敌",
-	"双翼连斩，灼烧前方九米内的妖灵",
-	"凝结寒月，冻结目标周围的妖灵",
-	"剑阵合围三次，重创残血目标"
-]
+const SKILL_TEXT = Cultivation.DESCRIPTIONS[0]
 const DELAY = [.0, 2.95, 6.35, 12.6, 1.62, 16., 8.4, 11.3, 19.8]
-const INVOCATIONS = ["霜华奔袭", "千枝破土", "赤羽焚波", "归墟断剑"]
+const INVOCATIONS = Atlas.INVOCATIONS
 const BEGIN = Vector2(0., 4.68)
 const HOMES = [
 	Vector2(-2.16, -1.51),
@@ -67,18 +60,40 @@ class Spirit:
 	var moving = false
 	var feint = false
 
+	var phase_two = false
+
 	func size() -> float:
-		if species == 1:
-			return .914
 		if species == 2:
-			return [1.91, 1.73, 1.54, 1.61][district]
-		return .781 if district == 2 else .842
+			return [
+				1.91, 1.73, 1.54, 1.61, 1., 1.661, 1.53, 1.635, 1.7, 1.31, 1.741, 1.75, 1.661, 1.721, 1.553
+			][district]
+		return [.781 if district == 2 else .842, .914, 1., 1.118, 1.096][species]
+
+	func rig() -> String:
+		return Atlas.models[district][species][1]
 
 	func chest_height() -> float:
-		return 1.221 if species == 1 else [.936, 1.094, 1.226, 1.365][district] * size()
+		match rig():
+			"crawler":
+				return .738 * size()
+			"knight", "titan", "wyrm":
+				return 1.37 * size()
+			"wisp", "moth", "bird":
+				return 1.221 * size()
+		return (1.094 if district == 1 else .936) * size()
+
+	func label_height() -> float:
+		match rig():
+			"crawler":
+				return 1.72 * size()
+			"knight", "titan", "wyrm":
+				return 2.611 * size()
+			"wisp", "moth", "bird":
+				return 2.329 * size()
+		return (2.629 if district == 1 or district == 8 else 2.147) * size()
 
 	func body() -> float:
-		return 1.052 if species == 2 else (.546 if species == 0 else .474)
+		return [.546, .474, 1.052, .716, .619][species]
 
 
 var random = RandomNumberGenerator.new()
@@ -105,7 +120,7 @@ var pending = -1
 var grace = 0.
 var chain = 0
 var chain_time = 0.
-var marks = 0
+var hit_count = 0
 var idle_time = 0.
 var serial = 0
 var clock = 0.
@@ -129,6 +144,9 @@ var time_left = .0
 var result = 0
 var again = .0
 var attempt = 0
+var partner_time = 3.
+var remedy_time = .0
+var charge = 0
 
 
 # Negative ids let the ground warnings share the same rendering path as a melee warning.
@@ -144,6 +162,7 @@ class Hazard:
 var hazards: Array[Hazard] = []
 var pulse_serial = -1
 var field_tier = 1
+var synced_wave = false
 
 
 func _init(seed_value = 0):
@@ -155,7 +174,13 @@ func _init(seed_value = 0):
 
 
 func tier() -> int:
-	return stage if zone == 0 else field_tier
+	if zone == 0:
+		return maxi(stage, level + 15) if journal.ordeal else stage
+	return field_tier
+
+
+func dungeon() -> bool:
+	return Atlas.dungeon(zone)
 
 
 func title(kind: int) -> String:
@@ -163,27 +188,37 @@ func title(kind: int) -> String:
 
 
 func threshold() -> int:
-	if zone in [1, 2, 3]:
-		return [0, 8, 10, 9][zone]
+	if zone != 0:
+		return Atlas.QUOTA[zone]
 	return mini(10, 6 + floori(float(stage - 1) / 2.))
 
 
-func start(automatic: bool, site = 0, arrival = Vector2.INF):
-	if not Atlas.open(site, self) or site >= Atlas.ORIGINS.size():
+func time_limit() -> float:
+	return float(Atlas.TRIAL_SECONDS[zone])
+
+
+func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
+	if not Atlas.can_enter(site, self):
 		return false
+	if touring and (not automatic or patrol.current() != site):
+		return false
+	if not touring:
+		patrol.stop()
 	settle()
 	zone = site
 	realm_mask |= 1 << zone
-	time_left = DURATION if zone == 3 else .0
+	time_left = time_limit()
 	result = 0
 	attempt = 1
+	partner_time = 3.
+	charge = 0
 	again = .0
 	hazards.clear()
-	field_tier = encounter_level()
+	prepare_wave()
 	foes.clear()
 	events.clear()
 	returns.clear()
-	pos = Atlas.bound(zone, Atlas.STOPS[zone] if arrival == Vector2.INF else arrival)
+	pos = Atlas.bound(zone, Atlas.stop(zone) if arrival == Vector2.INF else arrival)
 	face = Vector2.UP
 	force = Vector2.ZERO
 	glide = Vector2.ZERO
@@ -210,7 +245,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF):
 	auto_hunt = automatic and zone != 4
 	count = 0
 	wave = 1
-	marks = 0
+	hit_count = 0
 	sessions = 0
 	downs = 0
 	idle_time = 0.
@@ -218,14 +253,20 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF):
 	if zone == 4:
 		find_marks()
 		return true
-	if zone == 2:
+	if zone in Atlas.FIELDS:
 		find_marks()
 	for i in 4:
 		spawn(i)
-	if zone != 3:
-		for i in range(4, 9 if zone in [1, 2] else 6):
+	if not dungeon():
+		for i in range(4, 9 if zone in Atlas.FIELDS else 6):
 			returns.append({"slot": i, "after": 1.1 + (i - 4) * 1.46})
 	return true
+
+
+func prepare_wave():
+	# Keep the rate for a fight that started in patrol even if the player takes over.
+	synced_wave = patrol.active() and not journal.ordeal
+	field_tier = encounter_level()
 
 
 func encounter_level() -> int:
@@ -233,11 +274,22 @@ func encounter_level() -> int:
 		return stage
 	if zone == 4:
 		return 1
-	var base = [1, 3, 7, 16][zone]
-	return maxi(base, mini(186, roundi(level * .56) + zone + int(best * .28)))
+	if journal.ordeal:
+		return level + 15 + int(Atlas.LEVEL[zone] * .23)
+	var base = Atlas.LEVEL[zone]
+	if synced_wave:
+		return maxi(level, base)
+	return clampi(roundi(level * .62) + floori(base * .375), base, Atlas.CEILING[zone])
 
 
 func find_marks():
+	if (
+		zone in Atlas.FIELDS
+		and not (journal.secrets & (1 << zone))
+		and pos.distance_squared_to(Atlas.SECRETS[zone]) <= 5.76
+	):
+		journal.secrets |= 1 << zone
+		grant("cache", 3, 5, 125)
 	if zone == 4 and pos.length() <= 4.:
 		discover(0)
 	elif zone == 2:
@@ -247,16 +299,16 @@ func find_marks():
 
 
 func retry():
-	if result == 0 or zone != 3:
+	if result == 0 or not dungeon():
 		return
 	attempt += 1
 	wave += 1
-	time_left = DURATION
+	time_left = time_limit()
 	again = .0
 	count = 0
 	result = 0
-	field_tier = encounter_level()
-	pos = Atlas.STOPS[3]
+	prepare_wave()
+	pos = Atlas.stop(zone)
 	face = Vector2.UP
 	hp = max_health()
 	power = 66.
@@ -273,12 +325,16 @@ func conclude(won: bool):
 	if result != 0:
 		return
 	result = 1 if won else -1
-	var elapsed0 = clampi(ceili((DURATION - time_left) * 10.), 1, 900)
+	if not won:
+		patrol.finish(false)
+	var elapsed0 = clampi(ceili((time_limit() - time_left) * 10.), 1, int(time_limit() * 10.))
+	var jade = 136 + Atlas.LEVEL[zone] * 4 if won else 0
 	if won:
 		dungeon_wins += 1
-		funds += 136
-		if record == 0 or elapsed0 < record:
-			record = elapsed0
+		funds += jade
+		reward_first(elapsed0)
+		if zone == Atlas.SUMMIT and not journal.ordeal:
+			record = journal.records[zone]
 	again = 5.
 	boss = null
 	boss_ready = false
@@ -299,7 +355,7 @@ func conclude(won: bool):
 	returns.clear()
 	hazards.clear()
 	settle()
-	events.append({"kind": "verdict", "won": won, "used": elapsed0})
+	events.append({"kind": "verdict", "won": won, "used": elapsed0, "jade": jade})
 
 
 func border(p: Vector2) -> Vector2:
@@ -308,9 +364,9 @@ func border(p: Vector2) -> Vector2:
 
 func steer(p: Vector2, goal: Vector2) -> Vector2:
 	var line = p.direction_to(goal)
-	if zone not in [1, 2]:
+	if zone not in Atlas.FIELDS:
 		return line
-	for row in Atlas.GROVES:
+	for row in Atlas.groves(zone):
 		var d = Vector2(row.x, row.y) - p
 		var along = d.dot(line)
 		if along < .0 or along > minf(row.z + 2.87, p.distance_to(goal)):
@@ -334,32 +390,57 @@ func spawn(slot: int):
 	s.slot = slot
 	s.district = zone
 	var big = slot < 0
-	s.species = QUEEN if big else (WICK if (slot + wave) % 3 == 0 else FOX)
-	var wild = zone in [1, 2]
+	if big:
+		s.species = QUEEN
+	elif slot == 3:
+		s.species = ELITE
+	elif (
+		slot == 1
+		and (
+			(((journal.ordeals if journal.ordeal else journal.wins)[zone] + 1) % 5 == 0)
+			or random.randf() < .089
+		)
+	):
+		s.species = RARE
+	else:
+		s.species = WICK if (slot + wave) % 3 == 0 else FOX
+	var wild = zone in Atlas.FIELDS
 	var spots = Atlas.WILD_ORIGINS if wild else HOMES
-	var center = Vector2(0., -5.) if big else spots[slot]
-	if zone == 3:
-		center *= 1.16
+	var center = Vector2(0., -5.) if big else spots[slot % spots.size()]
+	if dungeon():
+		center *= Atlas.LIMITS[zone] / 13.
 	if clock > 0.:
 		center = center.rotated(.47 * (wave - 1) + random.randf_range(-.171, .171))
 	if center.distance_to(pos) < 3.:
 		center = -center
+	if zone >= 5 and wild and not big:
+		center *= 1.12 + .073 * sin(float(zone))
+		center = center.rotated(.341 * zone)
 	s.home = border(center)
 	s.pos = s.home
 	s.aim = pos
 	s.face = (pos - s.pos).normalized()
-	s.maximum = roundi(
-		(
-			[151., 122., 1248.][s.species]
-			* (1. + minf(37., .163 * (tier() - 1)))
-			* ([1.33, 1.31, 1.91][s.species] if zone == 3 else 1.)
-		)
-	)
+	var base = [151., 122., 1248., 238., 216.][s.species]
+	var weight = 1. + minf(24., .163 * (tier() - 1))
+	if dungeon():
+		weight *= 1.91 if big else 1.33
+	if synced_wave:
+		weight *= 1. + minf(82., level) * (.018 if big else .012)
+	elif zone >= 5:
+		weight *= 1. + Atlas.LEVEL[zone] * (.018 if big else .012)
+	if journal.ordeal:
+		weight *= 1.773
+	s.maximum = roundi(base * weight)
 	s.hp = s.maximum
 	s.delay = .92 + random.randf_range(.07, .941)
-	s.rate = [2.596, 1.621, 2.97][s.species] * random.randf_range(.93, 1.066)
+	s.rate = [2.596, 1.621, 2.97, 2.433, 3.641][s.species] * random.randf_range(.93, 1.066)
 	s.age = .0
-	s.active = big or zone == 3 or (zone == 0 and engaged and clock >= 2.)
+	s.active = (
+		big
+		or dungeon()
+		or (auto_hunt and s.species in [ELITE, RARE])
+		or (zone == 0 and engaged and clock >= 2.)
+	)
 	foes.append(s)
 	if big:
 		boss = s
@@ -386,6 +467,7 @@ func focus(s: Spirit, chase: bool):
 	selected = s
 	pursuing = chase and s != null
 	if chase:
+		patrol.stop()
 		auto_hunt = false
 
 
@@ -398,9 +480,40 @@ func lock_next():
 
 func set_auto(value: bool):
 	auto_hunt = value and zone != 4
+	if not auto_hunt:
+		patrol.stop()
 	pursuing = false
 	if not value:
 		pending = -1
+
+
+func skill_name(slot: int) -> String:
+	return Cultivation.NAMES[arts.paths[slot]][slot]
+
+
+func switch_art(slot: int, path: int) -> bool:
+	if mode == slot or not arts.unlocked(slot, path, self):
+		return false
+	arts.paths[slot] = path
+	return true
+
+
+func study(slot: int) -> bool:
+	if not unlocked(slot) or mode == slot:
+		return false
+	var cost = arts.study_cost(slot)
+	if not cost or arts.insight < cost:
+		return false
+	arts.insight -= cost
+	arts.training[slot] += 1
+	return true
+
+
+func delay(slot: int) -> float:
+	var period = DELAY[slot] * (.84 if complete(7) else 1.)
+	if slot == 4:
+		return period * [1., .76, 1.26][arts.paths[slot]] * (1. - arts.training[slot] * .037)
+	return period * (1. - arts.training[slot] * .013)
 
 
 func unlocked(action: int) -> bool:
@@ -438,7 +551,7 @@ func cast(slot: int):
 	second = false
 	third = false
 	pending = -1
-	cooldowns[slot] = DELAY[slot]
+	cooldowns[slot] = delay(slot)
 	span = DURATIONS[slot]
 	clip = ACTS[slot]
 	var target = selected if selected and selected.hp > 0 else nearest()
@@ -464,19 +577,77 @@ func cast(slot: int):
 	elif slot == 8:
 		immune = .813
 	elif slot == 4:
-		immune = .368
+		immune = .531 if arts.paths[slot] == 1 else .368
 		glide = dodge_vector
 		face = glide
 	running = false
 	events.append(
-		{"kind": "cast", "slot": slot, "at": pos, "to": aim, "face": face, "span": span, "chain": chain}
+		{
+			"kind": "cast",
+			"slot": slot,
+			"path": arts.paths[slot],
+			"at": pos,
+			"to": aim,
+			"face": face,
+			"span": span,
+			"chain": chain
+		}
 	)
+
+
+func companion(dt: float):
+	remedy_time = maxf(.0, remedy_time - dt)
+	if not arts.pet or zone == 4 or foes.is_empty():
+		return
+	partner_time -= dt
+	if partner_time > 0.:
+		return
+	var s = nearest()
+	if (
+		not s
+		or (not engaged and not s.active and pos.distance_to(s.pos) > 3.)
+		or pos.distance_to(s.pos) > 12.
+	):
+		return
+	partner_time = 5.
+	var target = s.pos
+	var was = hp
+	match arts.pet:
+		1:
+			hp = mini(max_health(), hp + roundi(max_health() * .096))
+			target = pos
+		2:
+			hit(s, 1.917, -1)
+			s.embers = maxi(s.embers, 2)
+			s.burn = .499
+		3:
+			for e in foes:
+				if target.distance_to(e.pos) < 4.06 and e.hp > 0:
+					hit(e, .867, -1)
+					e.frost = .411 if e.species == QUEEN else 1.31
+	events.append({"kind": "partner", "at": target, "pet": arts.pet, "restored": hp - was})
 
 
 func hit(spirit: Spirit, mult: float, source: int):
 	if spirit.hp <= 0:
 		return
 	spirit.active = true
+	if source >= 0:
+		mult *= 1. + .057 * arts.training[source]
+		if arts.focus == 2:
+			charge += 1
+			if charge >= 6:
+				charge = 0
+				mult += 1.771 + arts.mastery[1] * .391
+				events.append({"kind": "reaction", "at": spirit.pos})
+	if spirit.species == QUEEN and arts.focus == 3:
+		mult *= 1.27 + arts.mastery[2] * .061
+	if spirit.species == QUEEN and complete(5):
+		mult *= 1.28
+	if source > 0 and complete(8):
+		mult *= 1.2
+	if spirit.species == ELITE and spirit.warning > 0. and spirit.frost <= .0:
+		mult *= .68
 	var crit = random.randf() < lucky()
 	var amount = roundi(attack() * mult * random.randf_range(.922, 1.09) * (1.73 if crit else 1.))
 	spirit.hurt = .161
@@ -503,15 +674,24 @@ func hit(spirit: Spirit, mult: float, source: int):
 
 
 func resolve(slot: int, tick: int):
+	var path = arts.paths[slot]
 	var origin = aim if slot in [3, 7, 8] else pos
 	if slot == 5:
 		var was = hp
-		hp = mini(max_health(), hp + roundi(max_health() * .1))
-		shield = ceili(max_health() * .23)
-		protected_for = 3.
+		hp = mini(max_health(), hp + roundi(max_health() * [.1, .2, .048][path]))
+		shield = ceili(max_health() * [.23, .31, .128][path])
+		protected_for = 4.3 if path == 1 else 3.
 		events.append({"kind": "ward", "at": pos, "restored": hp - was, "shield": shield})
 	events.append(
-		{"kind": "effect", "slot": slot, "tick": tick, "at": origin, "face": face, "chain": chain}
+		{
+			"kind": "effect",
+			"slot": slot,
+			"path": path,
+			"tick": tick,
+			"at": origin,
+			"face": face,
+			"chain": chain
+		}
 	)
 	var n_hits = 0
 	for s in foes:
@@ -522,50 +702,76 @@ func resolve(slot: int, tick: int):
 		var dot = delta.normalized().dot(face)
 		match slot:
 			0:
-				if dist < 2.63 and (dot > -.36 or dist < .8 or chain == 3):
-					hit(s, [.99, 1.09, 1.593][chain - 1], slot)
+				if (
+					dist < (3.68 if path == 1 else 2.63)
+					and (path == 1 or dot > -.36 or dist < .8 or chain == 3)
+				):
+					var bonus = [1., .91, 1.665 if s.species == QUEEN else 1.248][path]
+					hit(s, [.99, 1.09, 1.593][chain - 1] * bonus, slot)
 					n_hits += 1
 			1:
-				if dist < 9.97 and (dot > .731 or dist < 1.):
-					hit(s, 1.924, slot)
+				var near = dist < [9.97, 10.14, 13.61][path]
+				if near and (dot > [.731, .137, .962][path] or dist < 1.):
+					hit(s, [1.924, 1.626, 3.186][path], slot)
+					if path == 1:
+						s.pos = border(s.pos + delta.normalized() * .644)
 					n_hits += 1
 			2:
-				if dist < 4.166:
-					hit(s, 1.43 if tick == 0 else 1.17, slot)
+				if dist < [4.166, 5.651, 4.521][path]:
+					hit(s, (1.43 if tick == 0 else 1.17) * [1., .922, 1.086][path], slot)
+					if path == 1:
+						s.frost = .28 if s.species == QUEEN else 1.17
+					if path == 2:
+						s.embers = 3
+						s.burn = .499
 					n_hits += 1
 			3:
-				if dist < 4.893:
-					hit(s, 1.776, slot)
+				if dist < [4.893, 7.197, 3.22][path]:
+					hit(s, [1.776, 1.46, 2.511][path], slot)
+					n_hits += 1
+			4:
+				if path == 2 and dist < 3.368:
+					hit(s, 1.248, slot)
 					n_hits += 1
 			5:
-				if dist < 3.14:
-					hit(s, 1.034, slot)
+				if dist < [3.14, 3.761, 5.42][path]:
+					hit(s, [1.034, .728, 2.647][path], slot)
 					if s.species != QUEEN:
-						s.pos = border(s.pos + delta.normalized() * 1.057)
+						s.pos = border(s.pos + delta.normalized() * (2.163 if path == 2 else 1.057))
 					n_hits += 1
 			6:
-				if dist < 9.21 and (dot > .626 or dist < 1.1):
-					hit(s, 1.381 if tick == 0 else 1.09, slot)
-					s.embers = 3
+				if (
+					dist < [9.21, 6.45, 11.73][path]
+					and (path == 1 or dot > (.883 if path == 2 else .626) or dist < 1.1)
+				):
+					hit(s, (1.381 if tick == 0 else 1.09) * [1., .86, 1.63][path], slot)
+					s.embers = [3, 5, 1][path]
 					s.burn = .499
 					n_hits += 1
 			7:
-				if dist < 4.27:
-					hit(s, 2.364, slot)
-					s.frost = .475 if s.species == QUEEN else 1.678
+				if dist < [4.27, 6.115, 3.786][path]:
+					hit(s, [2.364, 1.891, 3.192][path], slot)
+					s.frost = [.475, .776, .203][path] if s.species == QUEEN else [1.678, 2.991, .468][path]
+					if path == 2:
+						power = minf(100., power + 15.)
 					n_hits += 1
 			8:
-				if dist < 6.13:
+				if dist < [6.13, 9., 3.972][path]:
 					var multiplier = [1.73, 1.73, 2.52][tick]
 					if s.hp < s.maximum * .265:
 						multiplier *= 1.397
-					hit(s, multiplier, slot)
+					if path == 1 and s.species != QUEEN:
+						s.pos = border(s.pos.move_toward(origin, 1.868))
+					hit(s, multiplier * [1., .901, 1.677 if s.species == QUEEN else 1.253][path], slot)
 					n_hits += 1
 	if n_hits > 0:
 		if slot != 3:
 			power = minf(100., power + 6.)
-		hp = mini(max_health(), hp + mini(n_hits, 3) * 2)
-		marks += n_hits
+		var restore_hp = 2
+		if slot == 0:
+			restore_hp = [2, 2 + ceili(max_health() * .009), 0][path]
+		hp = mini(max_health(), hp + mini(n_hits, 3) * restore_hp)
+		hit_count += n_hits
 
 
 func fell(s: Spirit):
@@ -573,16 +779,22 @@ func fell(s: Spirit):
 	kills += 1
 	quest_hit(zone, big)
 	sessions += 1
-	var gain = (219 if big else 29) + mini(tier(), 100) * 3
-	if level == 99:
-		gain = 0
-	elif level == 98:
-		gain = mini(gain, next_level() - xp)
-	var jade = 55 if big else 5
+	journal.encounters[zone * 5 + s.species] += 1
+	var gain = Spoils.experience(self, s.species)
+	for i in 2:
+		arts.meals[i] = maxi(0, arts.meals[i] - 1)
+	if big or s.species == RARE:
+		arts.cores += 1
+		arts.insight += 2
+	if kills % 9 == 0:
+		arts.insight += 1
+	if s.species in [ELITE, RARE] or (zone in Atlas.FIELDS and kills % 7 == 0):
+		arts.herbs += 1
+	var jade = Spoils.FUNDS[s.species]
 	funds += jade
 	xp += gain
 	power = minf(100., power + (33. if big else 11.))
-	hp = mini(max_health(), hp + int(max_health() * (.34 if big else .069)))
+	hp = mini(max_health(), hp + int(max_health() * (.34 if big else .119 if complete(2) else .069)))
 	events.append(
 		{"kind": "kill", "id": s.id, "at": s.pos, "gain": gain, "jade": jade, "species": s.species}
 	)
@@ -595,37 +807,15 @@ func fell(s: Spirit):
 		events.append({"kind": "level", "value": level, "at": pos})
 	if level == 99:
 		xp = 0
-	if big or kills == 1 or sessions == 1 or random.randf() < .438:
-		var left = gear.find(0)
-		var slot = left if left >= 0 else random.randi_range(0, 3)
-		var roll = random.randf()
-		var rank = 3 if big or roll > .947 else (2 if roll > .75 else (1 if roll > .351 else 0))
-		if (
-			(big and (zone == 3 or (zone == 0 and stage % 5 == 0) or (zone in [1, 2] and wave % 5 == 0)))
-			or (tier() >= 3 and roll > .986)
-		):
-			rank = 4
-		var stat = mini(
-			MAX_SCORE,
-			2 + level + 2 * tier() + rank * 3 + random.randi_range(0, 3) + (9 if big and zone == 3 else 0)
-		)
-		var item = {
-			"kind": "drop",
-			"slot": slot,
-			"rank": rank,
-			"rating": stat,
-			"at": s.pos,
-			"after": .958,
-			"id": s.id
-		}
-		pickups.append(item)
-		events.append(item.duplicate())
+	Spoils.award(self, s)
 	if big:
+		if not dungeon():
+			reward_first(0)
 		if zone == 0:
 			best = maxi(best, stage)
 			stage = mini(9999, stage + 1)
 		else:
-			field_tier = encounter_level()
+			prepare_wave()
 		count = 0
 		wave += 1
 		next_gate = 2.241
@@ -639,13 +829,37 @@ func fell(s: Spirit):
 			returns.clear()
 			returns.append({"slot": -1, "after": 1.073})
 		else:
-			if zone == 3:
+			if dungeon():
 				if count == 4:
-					for j in 5:
+					for j in threshold() - 4:
 						returns.append({"slot": j, "after": .976 + .336 * j})
 					events.append({"kind": "reinforce"})
 			else:
 				returns.append({"slot": s.slot, "after": random.randf_range(2.199, 3.785)})
+
+
+func reward_first(tenths: int):
+	patrol.finish(true)
+	if not journal.victory(zone, tenths):
+		return
+	grant("first", 3, 4, 150 + Atlas.LEVEL[zone] * 7)
+
+
+func grant(kind: String, shards: int, dust0: int, jade: int):
+	seals[Atlas.LOOT[zone]] += shards
+	dust += dust0
+	funds += jade
+	events.append(
+		{
+			"kind": kind,
+			"zone": zone,
+			"ordeal": journal.ordeal,
+			"at": pos,
+			"jade": jade,
+			"seals": shards,
+			"dust": dust0
+		}
+	)
 
 
 func hurt(amount: int):
@@ -663,10 +877,16 @@ func hurt(amount: int):
 	hp = maxi(hp - n, 0)
 	power = minf(power + 8., 100.)
 	events.append({"kind": "wound", "at": pos, "value": n})
+	if hp > 0 and hp <= max_health() * .4 and arts.pills[0] > 0 and remedy_time <= .0:
+		arts.pills[0] -= 1
+		remedy_time = 12.
+		var amount0 = roundi(max_health() * .3)
+		hp += amount0
+		events.append({"kind": "remedy", "restored": amount0, "at": pos})
 	if hp == 0:
 		revive = 1.776
 		downs += 1
-		if zone == 3:
+		if dungeon():
 			time_left = maxf(.0, time_left - 4.)
 		pending = -1
 		mode = -1
@@ -717,6 +937,61 @@ func invocation(s: Spirit):
 				for i in [-1, 1]:
 					hazard(pos + front * 3.21 * i, 1.514, 1.593)
 
+		5:
+			for i in [-1, 1]:
+				for j in 2:
+					hazard(
+						pos + side * i * (3.73 - 2.913 * j) + front * 2.74 * (1 - j), 1.636, .854 + j * .492
+					)
+		6:
+			hazard(pos, 1.86, .88)
+			for i in 5:
+				hazard(pos + front.rotated(TAU * i / 5.) * 4.19, 1.585, 1.34 + i * .093)
+		7:
+			for i in 5:
+				hazard(pos + side * (i - 2) * 2.643 + front * (i % 2) * 1.82, 1.866, .86 + i * .227)
+		8:
+			for j in 3:
+				hazard(pos + front * (j - 1) * 3.7, 2.28, .944 + j * .281)
+			if s.phase_two:
+				for k in [-1, 1]:
+					hazard(pos + side * 3.811 * k, 1.94, 1.779)
+		9:
+			for i in 7:
+				hazard(
+					pos + front.rotated((i - 3) * .474) * 5. - front * 5., 1.871, .892 + abs(i - 3) * .19
+				)
+		10:
+			for i in 3:
+				hazard(pos + side * (i - 1) * 2.917, 1.816, .912 + i * .283)
+			if s.phase_two:
+				hazard(pos - front * 3.11, 2.032, 1.734)
+		11:
+			for j in 6:
+				hazard(pos + side.rotated(TAU * j / 6.) * 3.631, 1.763, .84)
+			hazard(pos, 2.184, 1.683)
+		12:
+			for x in [-1, 0, 1]:
+				for y in [-1, 0, 1]:
+					if s.phase_two or (abs(x) == abs(y)):
+						hazard(
+							pos + front * y * 3.92 + side * x * 3.92,
+							1.852,
+							.87 + abs(y) * .45 + abs(x) * .17
+						)
+		13:
+			for i in 7:
+				hazard(pos + side * (i - 3) * 2.21, 1.481, .87 + abs(i - 3) * .227)
+			if s.phase_two:
+				for i in [-1, 1]:
+					hazard(pos + front * 3.29 * i, 1.761, 1.598)
+		14:
+			for i in 8:
+				hazard(pos + side.rotated(TAU * i / 8.) * (5.82 - i * .336), 1.864, .917 + i * .143)
+			hazard(pos, 2.365, 1.191 if s.phase_two else 1.74)
+			if s.phase_two:
+				hazard(pos + front * 6.38, 2.36, 2.13)
+
 
 func resolve_hazards(dt: float):
 	if not boss or boss.frost > .0 or revive > .0:
@@ -732,7 +1007,14 @@ func resolve_hazards(dt: float):
 			if immune > 0.:
 				events.append({"kind": "evade", "at": pos})
 			else:
-				hurt(roundi([0., 57., 67., 92.][zone] * (1. + minf(.114 * (tier() - 1), 12.))))
+				hurt(
+					roundi(
+						(
+							[0., 57., 67., 92., 0., 71., 79., 85., 88., 91., 84., 91., 99., 111., 122.][zone]
+							* (1. + minf(.114 * (tier() - 1), 12.))
+						)
+					)
+				)
 				if revive > .0:
 					return
 
@@ -756,6 +1038,17 @@ func enemy_ai(s: Spirit, dt: float):
 	var delta = pos - s.pos
 	var dist = delta.length()
 	var big = s.species == QUEEN
+	if s.hp * 2 <= s.maximum and not s.phase_two and zone >= 5:
+		s.phase_two = true
+		if big:
+			s.rate *= 1.32
+			s.delay = minf(.51, s.delay)
+			events.append({"kind": "fury", "at": s.pos})
+		if s.species == RARE:
+			s.pos = border(s.pos + s.face.orthogonal() * 3.821)
+			s.delay = .39
+	if auto_hunt and s.species in [ELITE, RARE] and s.age > .5:
+		s.active = true
 	if not s.active and (dist < 4.61 or (engaged and dist < 9.673)) and s.age > .445:
 		s.active = true
 	if revive > 0. or s.age < .391 or s.dazed > 0.:
@@ -770,15 +1063,15 @@ func enemy_ai(s: Spirit, dt: float):
 		if s.warning == 0.:
 			if big and zone != 0 and s.variant == 1:
 				s.lunge = .234
-				s.delay = 1.563
+				s.delay = .953 if s.phase_two else 1.563
 				return
-			var leap = s.species == FOX or (big and s.variant == 1)
+			var leap = s.species in [FOX, RARE] or (big and s.variant == 1)
 			var impact = s.aim
 			s.lunge = .234
 			s.delay = random.randf_range(1.51, 2.37) if not big else 1.079
 			events.append({"kind": "impact", "at": impact, "radius": s.radius, "id": s.id, "heavy": big})
 			if impact.distance_to(pos) < s.radius:
-				var strength = [22., 28., 62.][s.species] * (1. + minf(.114 * (tier() - 1), 12.))
+				var strength = [22., 28., 62., 42., 33.][s.species] * (1. + minf(.114 * (tier() - 1), 12.))
 				if immune > 0.:
 					events.append({"kind": "evade", "at": pos})
 				else:
@@ -789,12 +1082,12 @@ func enemy_ai(s: Spirit, dt: float):
 		return
 	if s.lunge > 0.:
 		s.lunge = maxf(0., s.lunge - dt)
-		if s.species == FOX or (big and zone == 0 and s.variant == 1):
+		if s.species in [FOX, RARE] or (big and zone == 0 and s.variant == 1):
 			s.pos = s.pos.move_toward(s.aim - s.face * .735, dt * 5.3)
 		return
 	if dist > .022:
 		s.face = delta / dist
-	var reach = [1.586, 5.906, 2.243][s.species]
+	var reach = [1.586, 5.906, 2.243, 2.416, 4.031][s.species]
 	if big and zone != 0 and s.variant == 0:
 		reach = 8.973
 	s.delay = maxf(0., s.delay - dt)
@@ -803,11 +1096,18 @@ func enemy_ai(s: Spirit, dt: float):
 		s.moving = true
 	elif s.delay <= 0.:
 		s.variant = (s.variant + 1) % 3
-		s.duration = [.489, .789, .936][s.species]
-		s.radius = [1.046, 1.657, 3.133][s.species]
+		s.duration = [.489, .789, .936, .821, .652][s.species]
+		s.radius = [1.046, 1.657, 3.133, 2.247, 1.563][s.species]
 		if big and s.variant == 0:
 			s.radius = 4.347
 		s.aim = s.pos if big and s.variant != 1 else pos
+		if s.species == ELITE and s.variant == 0:
+			s.aim = s.pos
+			s.radius = 3.211
+		if s.species == RARE:
+			s.rate = 4.832
+		if big and s.phase_two and zone >= 5:
+			s.duration *= .86
 		s.warning = s.duration
 		if big and zone != 0 and s.variant == 1:
 			invocation(s)
@@ -951,6 +1251,9 @@ func act(dt: float, move: Vector2, holding: bool):
 	elapsed += dt
 	var f = elapsed / span
 	if mode == 4:
+		if arts.paths[4] == 2 and not struck:
+			struck = true
+			resolve(4, 0)
 		pos += glide * dt * (16.1 - 8.32 * f)
 	else:
 		if mode == 0 and f < .47 and aim.distance_to(pos) > 1.556:
@@ -980,8 +1283,17 @@ func advance(delta: float, move = Vector2.ZERO, holding = false):
 
 
 func tick(dt: float, move: Vector2, holding: bool):
+	if patrol.active():
+		if move.length_squared() > .021:
+			set_auto(false)
+		elif patrol.leaving():
+			patrol.delay = maxf(.0, patrol.delay - dt)
+			if patrol.ready():
+				# A straggler killed after its leader can still have pickups in flight.
+				settle()
+				return
 	clock += dt
-	if zone == 3:
+	if dungeon():
 		if result:
 			if move.length_squared() > .021:
 				set_auto(false)
@@ -1009,7 +1321,7 @@ func tick(dt: float, move: Vector2, holding: bool):
 	if revive > 0.:
 		revive = maxf(0., revive - dt)
 		if revive == 0.:
-			pos = Atlas.STOPS[zone]
+			pos = Atlas.stop(zone)
 			hp = max_health()
 			face = Vector2.UP
 			immune = 2.351
@@ -1023,8 +1335,9 @@ func tick(dt: float, move: Vector2, holding: bool):
 				heal_time = .5
 				hp = mini(max_health(), hp + ceili(max_health() * .019))
 		act(dt, move, holding)
+		companion(dt)
 		pos = border(pos + force * dt)
-		if zone == 2 or zone == 4:
+		if zone in Atlas.FIELDS or zone == 4:
 			find_marks()
 		force = force.lerp(Vector2.ZERO, minf(dt * 10.446, 1.))
 	if not hazards.is_empty():
@@ -1046,7 +1359,7 @@ func tick(dt: float, move: Vector2, holding: bool):
 	while not pickups.is_empty() and pickups[0].after <= 0.:
 		equip(pickups.pop_front())
 	if next_gate > 0.:
-		if zone == 3:
+		if dungeon():
 			next_gate = .0
 			conclude(true)
 			return

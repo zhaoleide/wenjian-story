@@ -834,4 +834,5 @@ def main():
     print("Exported regalia", path.stat().st_size)
 
 
-main()
+if __name__ == "__main__":
+    main()

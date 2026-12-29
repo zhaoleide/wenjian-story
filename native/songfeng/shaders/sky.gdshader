@@ -1,6 +1,8 @@
 shader_type sky;
 uniform sampler2D range_map : source_color, filter_linear_mipmap, repeat_disable;
 uniform float dusk=0.;
+uniform vec3 local_tint=vec3(1.);
+uniform float storm;
 float random21(vec2 p){
     return fract(53.415*fract(dot(p,vec2(.06711056,.00583715))));
 }
@@ -27,5 +29,8 @@ void sky(){
     float glint=(1.-smoothstep(.026,.272,length(st)))*smoothstep(.993714,1.,seed);
     night+=vec3(.564,.863,1.23)*(halo*.33+body*1.64+glint*light);
     vec3 high=mix(sky_tint,night,dusk);
-    COLOR=mix(horizon,high,smoothstep(-.021,.127,ray.y));
+    float flash=pow(max(.0,sin(TIME*.731+1.138)),37.)*pow(max(.0,sin(TIME*6.12)),6.);
+    float bank=smoothstep(.071,.411,ray.y+.07*sin(ray.x*15.+TIME*.067));
+    high=mix(high,vec3(.194,.147,.32)*(.47+.43*ray.y)+vec3(.43,.37,.72)*flash,storm*bank*.913);
+    COLOR=mix(horizon,high,smoothstep(-.021,.127,ray.y))*local_tint;
 }

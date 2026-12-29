@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
+uniform vec3 local_tint=vec3(1.);
 uniform sampler2D surface_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D opacity_map : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool pine = false;
@@ -39,5 +40,5 @@ void fragment() {
     }
     float haze = 1. - exp(-max(0.,dist-5.)*(.004+.008*smoothstep(15.,86.,dist)));
     color *= mix(vec3(1.),vec3(.183,.333,.644),dusk);
-    ALBEDO = mix(color,mix(vec3(.395,.59,.716),vec3(.036,.086,.154),dusk),haze);
+    ALBEDO = mix(color,mix(vec3(.395,.59,.716),vec3(.036,.086,.154),dusk)*local_tint,haze);
 }

@@ -57,6 +57,28 @@ void fragment(){
 		float shade=1.-smoothstep(.5,3.,min(abs(a.x-16.),abs(a.y-21.)));
 		c*=1.-shade*.28;
 	}
+	float fissure=noise(p*.169+vec2(.92*mottle,.58*small));
+	float cracks=1.-smoothstep(.0,.036,abs(fissure-.512));
+	if(zone==5){
+		vec3 pine=vec3(.031,.131,.105)*(.37+4.1*grain);
+		c=mix(mix(pine,c,.37),dust*vec3(.89,.742,.71),lane*.753);
+	}else if(zone==6){
+		c=mix(c,vec3(.623,.232,.267)*(.52+2.71*grain),.42*smoothstep(.263,.74,mottle));
+		float blossom=smoothstep(.68,.77,noise(p*13.53))*smoothstep(.35,.721,cloud+.27*small);
+		c=mix(c,vec3(.97,.47,.51),blossom*.887);
+	}else if(zone==7){
+		c=mix(stones*vec3(1.416,1.097,2.199),slabs*vec3(.671,.672,.938),.34+.587*lane);
+		c*=.68+.54*fissure;
+	}else if(zone==8){
+		vec3 snow=vec3(.624,.74,.846)*(.91+.092*mottle+.076*grain);
+		vec3 frosted=vec3(.267,.478,.593)+.282*ground+.11*road;
+		c=mix(snow,frosted,.79*lane+.13*small);
+		c=mix(c,stones*vec3(1.39,1.43,2.12),smoothstep(.48,.87,cloud)*smoothstep(.38,.79,mottle));
+	}else if(zone==9){
+		vec3 ash=mix(stones*vec3(1.21,.634,.536),dust*vec3(.97,.423,.334),cloud*.92);
+		c=mix(ash,slabs*vec3(1.36,.589,.424),.71*lane)*(.64+.327*small);
+		c*=1.-.819*cracks;
+	}
 	c*=.839+.338*mottle;
 	c=mix(c,ground*vec3(.717,.916,1.337),1.-smoothstep(-5.,.1,border));
 	float fog=clamp(1.-exp(-max(.0,d-7.)*(.0041+.0093*smoothstep(12.,73.,d))),.0,.971);
@@ -65,6 +87,11 @@ void fragment(){
 		vec2 tile=vec2(abs(p.x)-4.,abs(p.y)-8.);
 		float pool=exp(-.157*dot(tile,tile))+.86*exp(-.143*dot(p,p));
 		glow=vec3(.6,.265,.04)*pool*(.136+.81*dusk);
+	}
+	if(zone==9){
+		glow+=vec3(1.6,.295,.023)*pow(cracks,2.)*smoothstep(.24,.619,mottle)*(.563+.367*sin(TIME*.91+cloud*5.));
+	} else if(zone==7){
+		glow+=vec3(.256,.146,.59)*cracks*smoothstep(.49,.8,cloud)*(.76+.235*sin(1.64*TIME+p.x*.21));
 	}
 	glow+=aura*.115*max(0.,1.-dot(origin-world,origin-world)/19.);
 	ALBEDO=c*(1.-fog);

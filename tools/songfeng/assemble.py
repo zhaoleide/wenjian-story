@@ -188,11 +188,11 @@ def assemble():
     presentation = group("04  ·  湖面与相机")
     if world:
         regions = {
-            k: group(f"0{k+4}  ·  {row['name']}") for k, row in enumerate(layout["centres"]) if k > 0
+            k: group(f"{k+4:02}  ·  {row['name']}") for k, row in enumerate(layout["centres"]) if k > 0
         }
-        borders = group("09  ·  天际山脊")
+        borders = group("19  ·  天际山脊")
         regions[0] = borders
-        herbs = group("10  ·  草木与花丛")
+        herbs = group("20  ·  草木与花丛")
         fields(layout, regions)
     for i, row in enumerate(pieces):
         kind = row["model"]

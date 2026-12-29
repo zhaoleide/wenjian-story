@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, fog_disabled, specular_disabled;
+uniform vec3 local_tint=vec3(1.);
 uniform sampler2D court: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D grain: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D silk: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -35,7 +36,7 @@ void vertex(){
     }
     view_dir=CAMERA_POSITION_WORLD-pos;
     float dist=length(view_dir);
-    haze=clamp(1.-exp(-max(0.,dist-5.)*(.0041+.0093*smoothstep(12.,73.,dist))),0.,.961);
+    haze=clamp(1.-exp(-max(0.,dist-5.)*(.0038+.0071*smoothstep(18.,86.,dist))),0.,.961);
     metal=brush==1.?1.:brush==6.?.78:brush==4.?.32:0.;
     skin=(brush==0. || brush==12.)?1.:0.;
 }
@@ -52,7 +53,7 @@ float valnoise(vec2 p){
 }
 void fragment(){
     float k=brush;
-    vec3 mist=mix(vec3(.395,.59,.716),vec3(.036,.086,.154),dusk);
+    vec3 mist=mix(vec3(.395,.59,.716),vec3(.036,.086,.154),dusk)*local_tint;
     if(camera_space>0. && pos.y>.117 && dot(pos.xz,pos.xz)>144. && length(view_dir)<camera_space) discard;
     vec3 eye=normalize(view_dir);
     vec3 normal=normalize(world_n);

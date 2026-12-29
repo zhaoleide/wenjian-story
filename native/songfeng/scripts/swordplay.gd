@@ -1,6 +1,8 @@
 extends Node3D
 ## Shapes are cached. The simulation alone advances their phase and releases
 ## the same actors for reuse. No wall-clock timers or unbounded particle nodes.
+const Variations = preload("res://scripts/variations.gd")
+const Omens = preload("res://scripts/omens.gd")
 const Brush = preload("res://scripts/brushwork.gd")
 const MINT = Color(.033, .875, .836)
 const FROST = Color(.198, .529, 1.32)
@@ -14,6 +16,7 @@ const ORCHID = Color(.727, .302, 1.316)
 const MAX_ACTIVE = 144
 var silk = paint(preload("res://shaders/silk_arc.gdshader"))
 var gust = paint(preload("res://shaders/spindrift.gdshader"))
+var storm = paint(preload("res://shaders/thunder.gdshader"))
 var ray = paint(preload("res://shaders/rays.gdshader"))
 var phantom = paint(preload("res://shaders/phantom.gdshader"))
 var gate = paint(preload("res://shaders/edict.gdshader"))
@@ -73,7 +76,7 @@ func _ready():
 	snow.set_shader_parameter("diagram", preload("res://art/Spells/SnowBloom.svg"))
 	for mat in [snow, gate]:
 		mat.render_priority = -5
-	for mat in [ray, gust]:
+	for mat in [ray, gust, storm]:
 		mat.render_priority = 3
 	phantom.render_priority = 1
 	for k in 24:
@@ -298,7 +301,12 @@ func awakening(rank: int, yaw: float):
 				blade.swell = .764
 
 
-func cast(e: Dictionary, p: Vector3, dir: Vector3):
+func cast(e: Dictionary, p: Vector3, dir: Vector3, goal = Vector3.INF):
+	if goal == Vector3.INF:
+		goal = Vector3(e.to.x, p.y, e.to.y) if e.has("to") else p
+	if e.get("path", 0):
+		Variations.begin(self, e, p, dir, goal)
+		return
 	var side = dir.cross(Vector3.UP)
 	match e.slot:
 		0:
@@ -335,7 +343,7 @@ func cast(e: Dictionary, p: Vector3, dir: Vector3):
 			flecks(p + Vector3.UP * .253, GLASS, 1., 4.391, 1.953, .916, .892)
 			slash(p + Vector3.UP * .5, dir, 2.914, Color(FROST, .792), .167, 1.892, .487, .0, spiral)
 		3:
-			var target = Vector3(e.to.x, p.y, e.to.y)
+			var target = goal
 			pulse(target, GOLD, 1.089, 1.828)
 			sigil(target + Vector3.UP * .075, 4.937, Color(GOLD, .907), 1.404, true, -.636)
 			sigil(
@@ -381,7 +389,7 @@ func cast(e: Dictionary, p: Vector3, dir: Vector3):
 			pulse(p, FIRE, .971)
 			flecks(p + Vector3.UP * .417, SUN, 3., 3.526, 2.562, .921, .824)
 		7:
-			var spot = Vector3(e.to.x, p.y, e.to.y)
+			var spot = goal
 			pulse(spot, ORCHID, .823)
 			sigil(spot + Vector3.UP * .066, 4.361, Color(ORCHID, .846), 1.27, false, 1.73)
 			for t in [-1., 1.]:
@@ -398,7 +406,7 @@ func cast(e: Dictionary, p: Vector3, dir: Vector3):
 					spiral
 				)
 		8:
-			var spot = Vector3(e.to.x, p.y, e.to.y)
+			var spot = goal
 			pulse(spot, IVORY, 1.54, 2.44)
 			sigil(spot + Vector3.UP * .087, 6.167, Color(GOLD, .791), 1.575, true, 1.306)
 			# Horizontal salvos converge on the target from rotating heights.
@@ -414,10 +422,10 @@ func cast(e: Dictionary, p: Vector3, dir: Vector3):
 							5.51 * cos(theta)
 						)
 					)
-					var goal = spot + Vector3.UP * 1.003
+					var convergence = spot + Vector3.UP * 1.003
 					bolt(
 						start,
-						goal,
+						convergence,
 						2.426 if phase == 2 else 1.837,
 						GOLD if phase != 1 else MINT,
 						.468,
@@ -429,6 +437,9 @@ func cast(e: Dictionary, p: Vector3, dir: Vector3):
 
 
 func strike(e: Dictionary, p: Vector3, dir: Vector3):
+	if e.get("path", 0):
+		Variations.strike(self, e, p, dir)
+		return
 	match e.slot:
 		0:
 			var sign0 = -1. if e.chain == 2 else 1.
@@ -554,9 +565,12 @@ func strike(e: Dictionary, p: Vector3, dir: Vector3):
 
 # The red telegraph has elapsed. Keep each strike centred on that exact point.
 func rupture(p: Vector3, site: int, radius: float):
-	var tint = [FROST, FERN, FIRE, ORCHID][site]
+	var tint = [
+		FROST, FERN, FIRE, ORCHID, GOLD, GLASS, MINT, ORCHID, FROST, FIRE, SUN, FERN, ORCHID, IVORY, GOLD
+	][site]
 	flare(p + Vector3.UP * .32, tint, radius * 2.553, 3.72, .414, .23)
 	flecks(p, tint, 1., radius, 2.143, .108, .541, .0, true)
+	Omens.hazard(self, p, site, radius)
 	match site:
 		1:
 			petals(p, radius, Color(FERN, .58), .275)
@@ -603,7 +617,9 @@ func rupture(p: Vector3, site: int, radius: float):
 
 
 func contact(e: Dictionary, center: Vector3):
-	var color = [blade_colour, FERN, GLASS, GOLD, MINT, FERN, FIRE, ORCHID, GOLD][e.slot]
+	var color = (
+		[blade_colour, FERN, GLASS, GOLD, MINT, FERN, FIRE, ORCHID, GOLD][e.slot] if e.slot >= 0 else MINT
+	)
 	var large = e.critical or e.slot == 3
 	var k = 1.38 if large else .924
 	var turn = .632 if e.id % 2 else -.671
@@ -644,6 +660,14 @@ func advance(dt: float, cam: Camera3D):
 				basis0 *= Basis(Vector3.UP, a.spin * t)
 			"flare":
 				basis0 = cam.global_basis * Basis(Vector3.BACK, a.spin)
+			"lightning":
+				var front = cam.global_basis.z
+				front.y = .0
+				if front.length_squared() > .001:
+					basis0 = Basis.looking_at(front, Vector3.UP, true)
+			"wisp":
+				spot = a.birth.lerp(a.end, smoothstep(.0, .83, t)) + Vector3.UP * (a.curve * sin(t * PI))
+				basis0 = cam.global_basis * Basis(Vector3.BACK, t * PI)
 			"arrow", "wake":
 				var wake = a.what == "wake"
 				var u = clampf((t - a.hold) / (1. - a.hold), .0, 1.)

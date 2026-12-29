@@ -1,5 +1,24 @@
 extends Node3D
 
+const Atlas = preload("res://scripts/atlas.gd")
+# The local palette fades well before reaching another island.
+const WEATHER = [
+	Vector3(1., 1., 1.),
+	Vector3(.86, 1., .97),
+	Vector3(1.082, .876, .948),
+	Vector3(.87, .919, 1.159),
+	Vector3.ONE,
+	Vector3(.671, .887, .991),
+	Vector3(1.161, .827, .871),
+	Vector3(.573, .47, .887),
+	Vector3(.873, 1.17, 1.38),
+	Vector3(1.143, .571, .366),
+	Vector3(1.22, .594, .464),
+	Vector3(.367, .736, .689),
+	Vector3(.667, .503, .936),
+	Vector3(.681, .839, 1.21),
+	Vector3(1.194, 1.019, .81)
+]
 var regions = preload("res://scripts/regions.gd").new()
 var season = preload("res://scripts/season.gd").new()
 var water: ShaderMaterial
@@ -167,6 +186,25 @@ func wind(t: float):
 
 func eye(camera_pos: Vector3, actor: Vector3):
 	regions.update_camera(camera_pos, actor)
+	var tone = Vector3.ONE
+	var storm = .0
+	for i in range(1, Atlas.ORIGINS.size()):
+		var d = actor.distance_squared_to(Atlas.ORIGINS[i])
+		if d > 6790.:
+			continue
+		var f = 1. - smoothstep(Atlas.LIMITS[i], Atlas.LIMITS[i] + 36., sqrt(d))
+		tone = tone.lerp(WEATHER[i], f)
+		if i in [7, 12]:
+			storm = f
+	heavens.set_shader_parameter("local_tint", tone)
+	lacquer.set_shader_parameter("local_tint", tone)
+	water.set_shader_parameter("local_tint", tone)
+	for m in natural.values():
+		m.set_shader_parameter("local_tint", tone)
+	heavens.set_shader_parameter("storm", storm)
+	var sun = Color("#ffe7ca").lerp(Color("#95c8ff"), dusk)
+	key.light_color = sun.lerp(sun * Color(tone.x, tone.y, tone.z), .61)
+	key.light_energy = lerpf(.908, .422, dusk) * (1. - .184 * storm)
 	var dist = camera_pos.distance_to(actor + Vector3.UP * 1.36)
 	var threshold = maxf(0., dist - 1.224) if camera_pos.length_squared() > 135. else .0
 	lacquer.set_shader_parameter("camera_space", threshold)

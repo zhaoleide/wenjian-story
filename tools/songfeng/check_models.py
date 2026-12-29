@@ -4,9 +4,30 @@ import argparse
 import json
 from pathlib import Path
 from struct import iter_unpack, unpack_from
+from roster import RECIPES
 
 ROOT = Path(__file__).resolve().parents[2]
 LANDMARKS = {
+    "TideMirror": {"TideMirror"},
+    "StormSeal": {"StormSeal"},
+    "DeepPearl": {"DeepPearl"},
+    "DragonGate": {"DragonGate"},
+    "SkyJian": {"SkyJian"},
+    "StormWheel": {"StormWheel"},
+    "GraveArch": {"GraveArch"},
+    "SoulLight": {"SoulLight"},
+    "VixenArch": {"VixenArch"},
+    "Dais": {"Dais"},
+    "Crucible": {"Crucible"},
+    "CinderCrag": {"CinderCrag"},
+    "GlassIce": {"GlassIce"},
+    "FrostFir": {"FrostFir"},
+    "StormMast": {"StormMast"},
+    "MoonBridge": {"MoonBridge"},
+    "Blossom": {"Blossom"},
+    "MoonDrum": {"MoonDrum"},
+    "WolfStockade": {"WolfStockade"},
+    "Reliquary": {"Reliquary"},
     "Pine": {"Pine", "Needles"},
     "RedCrown": {"WhiteCrane", "WingL", "FanL", "WingR", "FanR"},
     "Thicket": {"Fern", "Sorrel", "MossRock"},
@@ -61,6 +82,21 @@ LANDMARKS = {
     "Swordguard": {"Harness", "Mask", "ArmL", "ArmR"},
     "Warden": {"Harness", "Mask", "ArmL", "ArmR", "Halo"},
 }
+PIVOTS = {
+    "bird": {"Chest", "Head", "WingL", "WingR"},
+    "moth": {"Chest", "Head", "WingL", "WingR"},
+    "knight": {"Harness", "Mask", "ArmL", "ArmR"},
+    "titan": {"Harness", "Mask", "ArmL", "ArmR", "LegR", "LegL"},
+    "beast": {"Chest", "Head", "Tail"}
+    | {p + k + s for p in ("", "Paw") for k in ("Fore", "Rear") for s in "LR"},
+    "wisp": {"Light", "Halo", "CordL", "CordR"},
+    "wyrm": {"Chest", "Head", "ManeL", "ManeR", "Tail"},
+    "crawler": {"Shell", "Head"} | {"Leg" + s + str(i) for i in range(4) for s in "LR"},
+}
+for creature, spec in RECIPES.items():
+    LANDMARKS[creature] = PIVOTS[spec[0]]
+
+
 for quad in ("MistFox", "SnowQueen", "Roe", "Stag"):
     limbs = {leg + side for side in "LR" for leg in ("Fore", "Rear")}
     LANDMARKS.setdefault(quad, set()).update(
@@ -93,7 +129,8 @@ def inspect(path):
 
     found = {n["name"] for n in doc["nodes"] if "mesh" in n}
     assert not LANDMARKS.get(path.stem, set()) - found, (path.stem, found)
-    clothing = path.stem == "Regalia"
+    regional = path.stem.startswith("Set")
+    clothing = path.stem == "Regalia" or regional
     required = {"POSITION", "NORMAL", "COLOR_0", "TEXCOORD_0", "TEXCOORD_1"}
     if clothing:
         player = (ROOT / "native/songfeng/art/jianxian.glb").read_bytes()
@@ -102,17 +139,21 @@ def inspect(path):
             len(set(names)) == 57 and bind_names(doc) == names
         ), "Attachments must match the heroine rig"
         garments = {slot + str(j) for slot in ("Shawl", "Jade", "Blade", "Ring") for j in range(5)}
-        garments.update({"Realm" + str(r) for r in range(1, 5)})
-        assert found == garments, found ^ garments
-        assert {clip["name"] for clip in doc["animations"]} == {"Lotus", "Phoenix", "Moon", "Sun"}
-        for clip in doc["animations"]:
-            targets = [c["target"] for c in clip["channels"]]
-            rotation = {doc["nodes"][c["node"]]["name"] for c in targets if c["path"] == "rotation"}
-            assert rotation == set(names), (clip["name"], rotation ^ set(names))
-            for sampler in clip["samplers"]:
-                times = [t for t, in values(sampler["input"])]
-                assert times[0] == 0 and abs(times[-1] - 2.6) < 0.001
-                assert all(a < b for a, b in zip(times, times[1:]))
+        if regional:
+            assert found == {path.stem + name for name in garments}
+            assert not doc.get("animations")
+        else:
+            garments.update({"Realm" + str(r) for r in range(1, 5)})
+            assert found == garments, found ^ garments
+            assert {clip["name"] for clip in doc["animations"]} == {"Lotus", "Phoenix", "Moon", "Sun"}
+            for clip in doc["animations"]:
+                targets = [c["target"] for c in clip["channels"]]
+                rotation = {doc["nodes"][c["node"]]["name"] for c in targets if c["path"] == "rotation"}
+                assert rotation == set(names), (clip["name"], rotation ^ set(names))
+                for sampler in clip["samplers"]:
+                    times = [t for t, in values(sampler["input"])]
+                    assert times[0] == 0 and abs(times[-1] - 2.6) < 0.001
+                    assert all(a < b for a, b in zip(times, times[1:]))
         assert all(n.get("skin") == 0 for n in doc["nodes"] if "mesh" in n)
         required = {"POSITION", "NORMAL", "COLOR_0", "WEIGHTS_0", "JOINTS_0"}
     triangle_count = 0
@@ -153,5 +194,6 @@ if __name__ == "__main__":
         missing = (required | set(LANDMARKS)) - {s.stem for s in sources}
         assert not missing, missing
         sources.append(art / "Regalia.glb")
+        sources.extend(art / "Robes" / f"Set{j}.glb" for j in range(1, 10))
     for file in sources:
         inspect(file)

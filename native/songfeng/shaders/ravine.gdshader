@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
+uniform vec3 local_tint=vec3(1.);
 uniform sampler2D surface_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float dusk = 0.;
 uniform float camera_space = 0.;
@@ -42,6 +43,6 @@ void fragment() {
     // Low-lying pockets of mist break the rock/water boundary.
     float fog = 1. - exp(-max(0., dist-7.) * (.004 + .009 * smoothstep(15., 86., dist)));
     float low = (1. - smoothstep(-2.,6.31,pos.y))*smoothstep(25.,78.,dist);
-    vec3 atmosphere = mix(vec3(.404,.59,.693), vec3(.036,.091,.169), dusk);
+    vec3 atmosphere = mix(vec3(.404,.59,.693), vec3(.036,.091,.169), dusk)*local_tint;
     ALBEDO = mix(rock, atmosphere, clamp(fog + low * .19, 0., .984));
 }

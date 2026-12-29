@@ -34,6 +34,8 @@ const HEIGHTS = {
 	"Lamp": Vector2(.89, 2.62)
 }
 var land
+const Frontier = preload("res://scripts/frontier.gd")
+var frontier = Frontier.new()
 var market = preload("res://scripts/market.gd").new()
 var zones = []
 var lawns = []
@@ -62,12 +64,13 @@ func setup(stage, layout):
 		add_child(root)
 		root.position = Atlas.ORIGINS[i]
 		zones.append(root)
-		if i in [1, 2, 4]:
+		if i in Atlas.FIELDS or i == Atlas.TOWN:
 			terrain(i)
 	field(1)
 	field(2)
 	town()
 	summit()
+	frontier.arrange(self)
 	skylines()
 	for i in 3:
 		signet(i)
@@ -75,10 +78,10 @@ func setup(stage, layout):
 
 
 func ceiling(model: String, place: Vector3, size: float, vertical: float):
-	if not HEIGHTS.has(model):
+	if not HEIGHTS.has(model) and not Frontier.HEIGHTS.has(model):
 		return
 	var p = Atlas.xz(place)
-	var dims = HEIGHTS[model]
+	var dims = HEIGHTS.get(model, Frontier.HEIGHTS.get(model))
 	var r = dims.x * size
 	var height = place.y + dims.y * size * vertical
 	var data = Vector4(p.x, p.y, r, height)
@@ -100,13 +103,17 @@ func clearance(p: Vector2) -> float:
 		var dist = delta.length() - item.z
 		if dist < 12.:
 			top = maxf(top, (item.w + .851) * (1. - smoothstep(.62, 11.9, dist)))
-	var summit = p.distance_to(Atlas.xz(Atlas.ORIGINS[3]))
-	if summit < 36.:
-		top = maxf(top, 25.16 * (1. - smoothstep(19., 36., summit)))
-	for i in [1, 2, 4]:
-		var d = p - Atlas.xz(Atlas.ORIGINS[i])
-		if d.length_squared() < 2323.:
-			top = maxf(top, Atlas.level(i, d) + Atlas.ORIGINS[i].y + 1.1)
+	for i in Atlas.DUNGEONS:
+		var d = p.distance_squared_to(Atlas.xz(Atlas.ORIGINS[i]))
+		var edge = Atlas.LIMITS[i] + 4.
+		if d < (edge + 17.) * (edge + 17.):
+			top = maxf(top, (Atlas.ORIGINS[i].y + 1.16) * (1. - smoothstep(edge, edge + 17., sqrt(d))))
+	for i in range(1, 10):
+		if i == 3:
+			continue
+		var delta = p - Atlas.xz(Atlas.ORIGINS[i])
+		if delta.length_squared() < 3600.:
+			top = maxf(top, ground(i, delta) + Atlas.ORIGINS[i].y + 1.1)
 	return top
 
 
@@ -143,7 +150,7 @@ func terrain(k: int):
 	var tex = PackedVector2Array()
 	var indices = PackedInt32Array()
 	var step = .93
-	var res = 56
+	var res = 65 if k >= 5 else 56
 	var side = 2 * res + 1
 	for z in range(-res, res + 1):
 		for x in range(-res, res + 1):
@@ -384,8 +391,8 @@ func summit():
 
 
 func skylines():
-	for j in 51:
-		var p = Vector2.from_angle(j * TAU / 51.) * Vector2(237., 267.) - Vector2(0., 37.)
+	for j in 85:
+		var p = Vector2.from_angle(j * TAU / 85.) * Vector2(434., 426.) - Vector2(0., 37.)
 		var scale0 = rng.randf_range(1.16, 3.178)
 		prop(0, "Ridge" if j % 3 else "Peak", p, -6., j * .452, scale0, 1.22, 184.)
 
@@ -393,21 +400,22 @@ func skylines():
 func signet(j: int):
 	var k = 4 if j == 0 else 2
 	var p = Atlas.LANDMARKS[j]
+	var tint = [Vector3(.237, .97, .861), Vector3(.253, .682, 1.34), Vector3(1.23, .741, .143)][j]
+	signs.append(beacon(k, p, tint, 1.39 if j == 0 else 1.))
+
+
+func beacon(k: int, p: Vector2, tint: Vector3, scale0: float):
 	var parent = Node3D.new()
 	zones[k].add_child(parent)
 	parent.position = Vector3(p.x, Atlas.level(k, p) + .063, p.y)
-	signs.append(parent)
 	var material = land.shader(BEACON)
-	material.set_shader_parameter(
-		"tint", [Vector3(.237, .97, .861), Vector3(.253, .682, 1.34), Vector3(1.23, .741, .143)][j]
-	)
+	material.set_shader_parameter("tint", tint)
 	marker_materials.append(material)
 	for i in 2:
 		var node = MeshInstance3D.new()
 		node.material_override = material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(node)
-		var scale0 = 1.39 if j == 0 else 1.
 		if i == 0:
 			var disc = PlaneMesh.new()
 			disc.size = Vector2(5.17, 5.17) * scale0
@@ -422,6 +430,7 @@ func signet(j: int):
 			node.mesh = light
 			node.position.y = 5. * scale0
 		node.set_instance_shader_parameter("beam", float(i))
+	return parent
 
 
 func update_signs(mask: int):

@@ -268,9 +268,26 @@ func show_drop(e: Dictionary):
 		light.set_instance_shader_parameter("style", 3.)
 		light.set_instance_shader_parameter("tint", Color(color, .718))
 	node.position = point(e.at, .094)
-	drops[e.id] = {"node": node, "origin": node.position, "elapsed": 0., "tint": color}
-	pillar(point(e.at), Color(color, .789), 2.32, .55, .925)
-	circle(point(e.at), .614, color, .764)
+	# Payment can happen in the same tick as the drop at a dungeon exit.
+	# Give the visible reward its own clock even when the bag is settled.
+	var trophy = e.get("trophy", false)
+	var span = 1.78 if trophy else 1.25 if e.rank >= 3 else .958
+	drops[e.id] = {
+		"node": node,
+		"origin": node.position,
+		"elapsed": .0,
+		"span": span,
+		"paid": false,
+		"trophy": trophy,
+		"rank": e.rank,
+		"family": e.family,
+		"slot": e.slot
+	}
+	pillar(point(e.at), Color(color, .789), 3.96 if trophy else 2.32, .817 if trophy else .55, span * .927)
+	circle(point(e.at), 1.31 if trophy else .614, color, span * .879)
+	if trophy or e.rank >= 3:
+		arts.flecks(node.position, color, 1., 1.82, 2.55, .905, span * .836, .085)
+		circle(point(e.at), .837, FILIGREE, span * .69, .178, 2.)
 
 
 func handle(e: Dictionary):
@@ -290,12 +307,16 @@ func handle(e: Dictionary):
 			comets(p + Vector3.UP * .322, Vector3.UP * .363, ROSE, 14 if e.heavy else 6, e.radius * .73)
 			if e.heavy:
 				arc(p + Vector3.UP * .306, Vector3.FORWARD, .094, e.radius, Color(ROSE, .691), .443, true)
+				if district == 0:
+					arts.rupture(p, 0, e.radius)
+		"first", "cache", "reaction", "remedy":
+			arts.Omens.blessing(arts, e, p)
 		"rupture":
 			arts.rupture(p, e.zone, e.radius)
 		"hit":
 			arts.contact(e, p + Vector3.UP * e.height)
 		"cast":
-			arts.cast(e, p, Vector3(e.face.x, 0., e.face.y))
+			arts.cast(e, p, Vector3(e.face.x, 0., e.face.y), point(e.get("to", e.at)))
 		"effect":
 			arts.strike(e, p, Vector3(e.face.x, 0., e.face.y))
 		"kill":
@@ -309,8 +330,7 @@ func handle(e: Dictionary):
 			show_drop(e)
 		"gear":
 			if drops.has(e.id):
-				drops[e.id].node.queue_free()
-				drops.erase(e.id)
+				drops[e.id].paid = true
 
 
 func stream(dt: float, rig: Skeleton3D, bone: int, attack: int):
@@ -372,14 +392,19 @@ func cycle(dt: float, g, cam: Camera3D):
 		if not found:
 			warnings[id].queue_free()
 			warnings.erase(id)
-	for drop in drops.values():
+	for id in drops.keys():
+		var drop = drops[id]
 		drop.elapsed += dt
 		var t: float = drop.elapsed
-		var u = smoothstep(.442, .948, t)
+		if (drop.paid and t >= drop.span) or t > 2.4:
+			drop.node.queue_free()
+			drops.erase(id)
+			continue
+		var u = smoothstep(drop.span * .509, drop.span, t)
 		var y = .719 * sin(minf(t / .31, 1.) * PI * .5) + sin(t * 7.) * .103 + .375 * sin(PI * u)
 		drop.node.position = drop.origin.lerp(point(g.pos, .512), u) + Vector3.UP * y
 		drop.node.rotation.y += dt * 4.992
-		drop.node.scale = Vector3.ONE * maxf(.02, 1. - u)
+		drop.node.scale = Vector3.ONE * maxf(.02, 1. - u) * (1.393 if drop.trophy else 1.)
 	for i in range(flakes.size() - 1, -1, -1):
 		var f = flakes[i]
 		f.age += dt

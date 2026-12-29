@@ -3,6 +3,7 @@ extends Node3D
 
 const Atlas = preload("res://scripts/atlas.gd")
 var species: int
+var kind: String
 var body: Node3D
 var mat: ShaderMaterial
 var shadow: MeshInstance3D
@@ -20,39 +21,38 @@ var last = Vector2.ZERO
 var roll = 0.
 
 
+func model_for(spirit) -> String:
+	return Atlas.models[spirit.district][spirit.species][0]
+
+
 func setup(spirit, land, art):
 	species = spirit.species
+	kind = spirit.rig()
 	radius = spirit.size()
-	var models = [
-		["MistFox", "Wick", "SnowQueen"],
-		["Roe", "Wick", "Stag"],
-		["Luan", "Wick", "Empress"],
-		["Swordguard", "Wick", "Warden"]
-	]
-	body = land.carving(models[spirit.district][species], false, false)
+	body = land.carving(model_for(spirit), false, false)
 	add_child(body)
 	mat = land.lacquer.duplicate()
 	mat.set_shader_parameter("camera_space", .0)
 	mat.set_shader_parameter("aura", Vector3.ZERO)
-	if species == 1 and spirit.district != 0:
-		mat.set_shader_parameter(
-			"spirit_light",
-			[Vector3.ZERO, Vector3(.39, 1., .284), Vector3(1., .183, .093), Vector3(.686, .241, 1.)][
-				spirit.district
-			]
-		)
 	for part in body.find_children("*", "MeshInstance3D", true, false):
 		part.material_override = mat
 		joints[String(part.name)] = part
 		if String(part.name).begins_with("Tail"):
 			plumes.append(part)
-	if species != 1 and spirit.district <= 1:
+	if kind == "beast":
 		for id in ["ForeL", "ForeR", "RearL", "RearR"]:
 			joints["Paw" + id].reparent(joints[id], true)
-	if species != 1 and spirit.district == 3:
+	if kind in ["knight", "titan"]:
 		for id in ["Mask", "ArmL", "ArmR"]:
 			joints[id].reparent(joints.Harness, true)
-	shadow = art.contact(self, 1.652 * radius, (1.37 if species == 1 else 2.684) * radius)
+	if kind == "wyrm":
+		for id in ["Jaw", "ManeL", "ManeR"]:
+			joints[id].reparent(joints.Head, true)
+	shadow = art.contact(
+		self,
+		(2.781 if kind in ["wyrm", "crawler"] else 1.652) * radius,
+		(1.37 if species == 1 else 2.684) * radius
+	)
 	last = spirit.pos
 	phase = spirit.id * 2.399
 	rotation.y = atan2(spirit.face.x, spirit.face.y)
@@ -85,8 +85,8 @@ func advance(dt: float, s):
 	if s.frost > 0.:
 		mat.set_shader_parameter("surge", Vector3(.28, .868, 1.482) * minf(1., s.frost * 5.32))
 		return
-	if species == 1:
-		body.position.y = 1.221 + .14 * sin(creature_time) + .278 * duck + .093 * stagger
+	if kind == "wisp":
+		body.position.y = 1.221 * radius + .14 * sin(creature_time) + .278 * duck + .093 * stagger
 		body.rotation.z = .098 * sin(creature_time * .637) + .22 * stagger
 		body.rotation.x = .16 * walk - .27 * duck
 		joints.Halo.rotation.z = s.age * .568 + duck * 1.371
@@ -96,10 +96,19 @@ func advance(dt: float, s):
 			)
 			joints[key].rotation.z = .158 * sin(creature_time * .877)
 		return
-	if s.district == 3:
+	if kind == "crawler":
+		skitter(creature_time, walk, duck, jump, stagger)
+		return
+	if kind == "wyrm":
+		coil(creature_time, walk, duck, jump, stagger)
+		return
+	if kind == "titan":
+		brute(creature_time, walk, duck, jump, stagger)
+		return
+	if kind == "knight":
 		duelist(s, creature_time, walk, duck, jump, stagger)
 		return
-	if s.district == 2:
+	if kind in ["moth", "bird"]:
 		bird(s, creature_time, walk, duck, jump, stagger)
 		return
 	body.position.y = radius * (.066 * walk * abs(sin(gait)) + .254 * jump - .123 * duck + .041 * stagger)
@@ -132,7 +141,7 @@ func advance(dt: float, s):
 
 func bird(s, t: float, walk: float, duck: float, jump: float, stagger: float):
 	var great = species == 2
-	var beat = t * (2.911 if great else 3.737)
+	var beat = t * (2.911 if great else 4.88 if kind == "moth" else 3.737)
 	var flap = sin(beat)
 	var glide = .837 - .342 * walk
 	var stroke = glide * flap + .114 * sin(beat * 2.) + .297 * duck - .191 * jump
@@ -176,9 +185,66 @@ func duelist(s, t: float, walk: float, duck: float, jump: float, stagger: float)
 		-.21 * walk + .61 * swing - .46 * jump,
 		.19 + .036 * breath + .652 * swing - .21 * jump
 	)
-	if species == 2:
+	if joints.has("Halo"):
 		joints.Halo.rotation.z = .21 * s.age + .663 * swing
 		joints.Halo.scale = Vector3.ONE * (1. + .034 * breath + .128 * swing - .116 * jump)
+
+
+func skitter(t: float, walk: float, duck: float, jump: float, stagger: float):
+	body.position.y = radius * (.041 * absf(cos(gait)) * walk + .221 * jump - .137 * duck)
+	joints.Shell.rotation.z = .036 * sin(t * 1.734) + .11 * stagger
+	joints.Head.rotation.x = .061 * cos(t) + .211 * jump - .288 * duck
+	joints.Head.rotation.y = .161 * sin(t * .644)
+	if joints.has("Tail"):
+		joints.Tail.rotation = Vector3(
+			.11 * cos(t) - .39 * duck + .761 * jump, .073 * sin(t), .061 * sin(t * 1.74)
+		)
+	for sign0 in [-1, 1]:
+		var side = "L" if sign0 > 0 else "R"
+		if joints.has("Claw" + side):
+			joints["Claw" + side].rotation.x = .131 * sign0 * sin(t) - .624 * duck + .449 * jump
+			joints["Claw" + side].rotation.y = sign0 * (.241 * duck - .193 * jump)
+		for i in 4:
+			var a = gait * 1.263 + i * 2.336 + sign0 * 1.57
+			var leg = joints["Leg" + side + str(i)]
+			leg.rotation.y = (.481 * sin(a) * walk + .022 * sin(t * 1.226 + i)) * sign0
+			leg.rotation.z = (.193 * maxf(0., cos(a)) * walk + .127 * duck - .145 * jump) * sign0
+
+
+func brute(t: float, walk: float, duck: float, jump: float, stagger: float):
+	body.position.y = radius * (.084 * absf(sin(gait)) * walk + .22 * jump - .11 * duck)
+	joints.Harness.rotation.y = .093 * walk * sin(gait) + .311 * duck - .443 * jump
+	joints.Harness.rotation.x = .129 * walk - .098 * duck + .221 * jump - .17 * stagger
+	joints.Mask.rotation.x = .033 * sin(t * 1.162) - .079 * duck + .13 * stagger
+	joints.Mask.rotation.y = .111 * cos(t) - joints.Harness.rotation.y * .72
+	for sign0 in [-1, 1]:
+		var side = "L" if sign0 > 0 else "R"
+		var step = sin(gait) * walk * sign0
+		joints["Leg" + side].rotation.x = .513 * step
+		joints["Arm" + side].rotation.x = (
+			-.039 * cos(t) - .261 * step - duck * (1.16 if sign0 == -1 else .684) + .962 * jump
+		)
+		joints["Arm" + side].rotation.z = (.063 * sin(t + .74) + .432 * duck) * sign0
+
+
+func coil(t: float, walk: float, duck: float, jump: float, stagger: float):
+	var breath = sin(t * .757)
+	body.position.y = radius * (.027 + .022 * breath + .153 * walk + .232 * jump)
+	joints.Chest.scale.y = 1. + .034 * breath + .09 * duck
+	joints.Head.position.y = 1.916 * joints.Chest.scale.y
+	joints.Head.rotation = Vector3(
+		.064 * cos(t) - .334 * duck + .41 * jump + .136 * stagger,
+		.214 * sin(.697 * t),
+		.071 * cos(t * .913)
+	)
+	joints.Jaw.rotation.x = .068 * (1. + sin(t)) + .463 * duck - .082 * jump
+	joints.Tail.rotation.y = .176 * sin(t) + .073 * jump
+	for sign0 in [-1, 1]:
+		var side = "L" if sign0 > 0 else "R"
+		joints["Mane" + side].rotation.y = sign0 * (.178 * sin(t) + .096 * walk)
+		joints["Mane" + side].rotation.x = .127 * cos(t * .731) + .154 * jump
+		if joints.has("Arm" + side):
+			joints["Arm" + side].rotation.x = .296 * sign0 * sin(t) - .491 * duck + .487 * jump
 
 
 func retire():

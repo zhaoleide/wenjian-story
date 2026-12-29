@@ -8,8 +8,30 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from forge import make, OUT
 from check_models import inspect
+from roster import RECIPES
+from functools import partial
 
 LIBRARY = {
+    "TideMirror": "talismans.mirror",
+    "StormSeal": "talismans.seal",
+    "DeepPearl": "talismans.pearl",
+    "DragonGate": "sanctuaries.dragon_gate",
+    "SkyJian": "sanctuaries.sky_jian",
+    "StormWheel": "sanctuaries.thunder_drum",
+    "GraveArch": "sanctuaries.grave_arch",
+    "SoulLight": "sanctuaries.soul_light",
+    "VixenArch": "sanctuaries.vixen_arch",
+    "Dais": "sanctuaries.dais",
+    "Crucible": "landscapes.crucible",
+    "CinderCrag": "landscapes.crag",
+    "GlassIce": "landscapes.ice",
+    "FrostFir": "landscapes.fir",
+    "StormMast": "landscapes.storm_mast",
+    "MoonBridge": "landscapes.moon_bridge",
+    "Blossom": "landscapes.peach",
+    "MoonDrum": "landscapes.moon_drum",
+    "WolfStockade": "landscapes.stockade",
+    "Reliquary": "landscapes.reliquary",
     "Forge": "artisan.smithy",
     "Strings": "artisan.strings",
     "Tinker": "artisan.tinker",
@@ -54,7 +76,10 @@ LIBRARY = {
     "SnowQueen": "spirits.queen",
     "Wick": "spirits.wick",
 }
+assert not RECIPES.keys() & LIBRARY.keys(), "An environment model shadows a creature"
+LIBRARY.update({name: "menagerie.make_creature" for name in RECIPES})
 for name in (sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []) or LIBRARY:
     module, fn = LIBRARY[name].split(".")
-    make(name, getattr(import_module(module), fn))
+    build = getattr(import_module(module), fn)
+    make(name, partial(build, *RECIPES[name]) if name in RECIPES else build)
     inspect(OUT / "models" / f"{name}.glb")
