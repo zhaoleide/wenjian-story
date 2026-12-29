@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, fog_disabled, specular_disabled;
+#include "res://shaders/sight.gdshaderinc"
 uniform float breeze = 0.;
 uniform vec3 mist = vec3(.615,.769,.853);
 uniform vec3 local_tint=vec3(1.);
@@ -10,6 +11,7 @@ uniform float dusk=0.0;
 uniform float camera_space=0.;
 uniform vec3 spirit_light=vec3(0.);
 uniform vec3 surge=vec3(0.);
+uniform vec3 contact_glow=vec3(0.);
 uniform bool creature=false;
 uniform bool practice=false;
 uniform float dissolve=0.;
@@ -42,7 +44,7 @@ void vertex(){
         VERTEX.z+=.077*sin(pos.x*1.59+breeze*2.2+pos.y*2.27)*(1.-smoothstep(-.32,2.,pos.y));
     }
     view_dir=CAMERA_POSITION_WORLD-pos;
-    float dist=length(view_dir);
+    float dist=haze_distance(length(view_dir));
     float height=VERTEX.y;
     float boundary=1.-smoothstep(1.6,17.,height);
     float low=(.687+.283*sin(pos.x*.25+pos.z*.139+breeze*.077))*boundary;
@@ -64,7 +66,7 @@ float valnoise(vec2 p){
 void fragment(){
     float k=brush;
     vec3 bank=mix(mist*.779,vec3(.031,.077,.15),dusk)*mix(vec3(1.),local_tint,.743);
-    if(camera_space>0. && pos.y>.117 && dot(pos.xz,pos.xz)>144. && length(view_dir)<camera_space) discard;
+    if(camera_space>0. && pos.y>.117 && dot(pos.xz,pos.xz)>144. && obscures(pos,CAMERA_POSITION_WORLD,camera_space,FRAGCOORD.xy)) discard;
     float release = 0.;
     if (dissolve>.0){
         // Keep the edge attached to each falling limb in object space.
@@ -191,7 +193,7 @@ void fragment(){
         c=mix(c,vec3(.13,.35,.44),.287);
         amb+=vec3(.046,.547,.646)*(.048+.671*rim);
     }
-    amb+=surge*(rim+.093);
+    amb+=surge*(rim+.093)+contact_glow*(.223+.846*rim);
     glow=mix(glow,vec3(1.73,1.79,1.36)*(.784+.216*sin(grain_pos.y*21.)),release);
     ALBEDO=clamp(c*clamp(occ,.0,1.)*(1.-haze),vec3(0.),vec3(1.65));
     EMISSION=clamp(mix(amb+glow,bank,haze),vec3(.0),vec3(3.));

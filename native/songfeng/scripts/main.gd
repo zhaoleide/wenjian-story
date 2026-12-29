@@ -275,7 +275,10 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
 	hero.position = Atlas.world(game.zone, game.pos, .002)
 	hero.rotation = Vector3(0., PI, 0.)
 	camera.view("play", PI)
-	if site >= 5 or site in Atlas.FIELDS:
+	if profile.options.distance > 0.:
+		camera.desired = profile.options.distance
+		camera.radius = camera.desired
+	elif site >= 5 or site in Atlas.FIELDS:
 		camera.vista = 2.38
 	camera.aim(0., "play", hero, game)
 	song.play("gust", .33)
@@ -671,6 +674,19 @@ func _input(e):
 		if e.meta_pressed or e.ctrl_pressed:
 			return
 		var key = e.physical_keycode if e.physical_keycode != 0 else e.keycode
+		if mode in ["play", "soar", "flight"]:
+			if key in [KEY_0, KEY_KP_0]:
+				if mode == "play":
+					camera.chase()
+					remember_zoom()
+				elif mode == "soar":
+					sky.reset_view()
+				else:
+					ride.reset_view()
+				return
+			if key in [KEY_MINUS, KEY_KP_SUBTRACT, KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
+				zoom(.205 if key in [KEY_MINUS, KEY_KP_SUBTRACT] else -.205)
+				return
 		if key == KEY_L:
 			tap("night")
 			return
@@ -820,6 +836,14 @@ func zoom(delta: float):
 		ride.zoom(delta)
 	else:
 		camera.zoom(delta, mode != "play")
+		if mode == "play":
+			remember_zoom()
+
+
+func remember_zoom():
+	profile.options.distance = camera.desired
+	dirty = true
+	hud.zoom_age = 1.4
 
 
 func turn(motion: Vector2):

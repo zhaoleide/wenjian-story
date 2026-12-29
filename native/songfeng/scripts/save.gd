@@ -3,7 +3,9 @@ extends RefCounted
 var file = "user://terrace.json"
 var previous = "user://terrace-previous.json"
 var temporary = "user://terrace-writing.json"
+const Lens = preload("res://scripts/lens.gd")
 const DEFAULTS = {
+	"distance": 0.,  # Unset until the player chooses a ground zoom.
 	"music": true,
 	"sound": true,
 	"shake": true,
@@ -48,7 +50,10 @@ func read(game):
 		if save_data.get("options") is Dictionary:
 			for k in options:
 				var flag = save_data.options.get(k)
-				if k == "quality" and (flag is float or flag is int):
+				if k == "distance":
+					if (flag is float or flag is int) and is_finite(flag) and flag > 0.:
+						options[k] = clampf(float(flag), Lens.NEAR_DISTANCE, Lens.FAR_DISTANCE)
+				elif k == "quality" and (flag is float or flag is int):
 					options[k] = clampi(int(flag), 0, 2)
 				elif k != "quality" and flag is bool:
 					options[k] = flag

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, fog_disabled, specular_disabled;
+#include "res://shaders/sight.gdshaderinc"
 uniform float breeze = 0.;
 uniform sampler2D turf: source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D sand: source_color,filter_linear_mipmap_anisotropic,repeat_enable;
@@ -25,7 +26,7 @@ float noise(vec2 seed){
 	return mix(mix(hash(v),hash(v+vec2(1.,0.)),f.x),mix(hash(v+vec2(0.,1.)),hash(v+1.),f.x),f.y);
 }
 void fragment(){
-	float d=length(world-CAMERA_POSITION_WORLD);
+	float d=haze_distance(length(world-CAMERA_POSITION_WORLD));
 	float border=UV.x;
 	float small=noise(p*2.64);
 	float cloud=noise(p*.141);

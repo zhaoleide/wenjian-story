@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode ambient_light_disabled, fog_disabled, specular_disabled;
+#include "res://shaders/sight.gdshaderinc"
 uniform sampler2D stone:source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D decor:source_color,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform vec4 tint:source_color;
@@ -21,7 +22,7 @@ void fragment(){
 	float r=length(xz);
 	if(r>15.71) discard;
 	float a=atan(xz.y,xz.x);
-	float d=length(world-CAMERA_POSITION_WORLD);
+	float d=haze_distance(length(world-CAMERA_POSITION_WORLD));
 	float t=TIME;
 	float petals=zone==10?9.:zone==11?4.:zone==12?8.:zone==13?12.:6.;
 	float spokes=cos(a*petals);

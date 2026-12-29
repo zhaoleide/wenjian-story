@@ -19,7 +19,12 @@ const FOLEY = [
 	"cinder",
 	"shatter",
 	"quake",
-	"snap"
+	"snap",
+	"body",
+	"arc",
+	"clap",
+	"gather",
+	"roll"
 ]
 var day: AudioStreamPlayer
 var battle: AudioStreamPlayer
@@ -104,7 +109,11 @@ func contact(e: Dictionary):
 	collision_until = phase + .064
 	var hard = e.get("rig", "") in ["knight", "titan", "crawler", "wyrm"]
 	var pitch = .91 if e.get("boss", false) else 1.
-	var force = .439 if e.critical else .32
+	var force = .523 if e.critical else .421
+	var chain = e.get("chain", 1)
+	var heavy = (e.slot == 0 and chain == 3) or (e.slot in [3, 8, 13] and e.get("beat", 0) == 2)
+	if e.slot != 10 or e.get("beat", 0) == 0:
+		play("body", .557 if heavy else (.397 if e.critical else .307), pitch * (.817 if heavy else 1.087))
 	var path = e.get("path", 0)
 	if e.slot == 7 or (e.slot == 2 and path != 2):
 		play("shatter", force, pitch)
@@ -116,6 +125,8 @@ func contact(e: Dictionary):
 		play("clash", force, pitch * (1.115 if e.slot == 1 else 1.))
 	else:
 		play("cut", force, pitch * (.851 if e.slot == 0 and e.get("chain", 1) == 3 else 1.))
+	if e.slot == 0 and chain == 3:
+		play("quake", .227, 1.215)
 	if e.critical or e.slot in [3, 8]:
 		play("strike", .159, .767 * pitch)
 
@@ -125,7 +136,7 @@ func handle(e: Dictionary):
 		"cast":
 			match e.slot:
 				0:
-					play("edge" + str(e.chain - 1), .353)
+					play("edge" + str(e.chain - 1), .278)
 				1:
 					play("quills", .395)
 				2:
@@ -147,8 +158,7 @@ func handle(e: Dictionary):
 		"effect":
 			if e.slot in [3, 8] and e.tick == 2:
 				play("quake", .323, .953)
-			elif e.slot == 0 and e.chain == 3:
-				play("quake", .152, 1.369)
+
 			match e.slot:
 				6:
 					play("heavy", .242, 1.41)

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded,blend_mix,cull_disabled,depth_draw_never,fog_disabled,shadows_disabled;
+#include "res://shaders/sight.gdshaderinc"
 uniform vec3 mist;
 uniform bool shaft;
 uniform bool gloom;
@@ -28,6 +29,7 @@ void vertex(){
         w.y+=height*(1.76+4.2*r.w)-.665+r.z*.946;
         strength=smoothstep(valley?6.:9.,valley?14.:18.,d)*(1.-smoothstep(47.,97.,d));
     }
+    strength*=1.-.91*combat_view.w;
     mood=r;
     POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(w,1.);
 }

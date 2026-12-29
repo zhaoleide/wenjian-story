@@ -38,6 +38,7 @@ var cy = 450.
 var zones = []
 var dt_acc = 0.
 var time = 0.
+var zoom_age = .0
 var can_rise = false
 var alert = ""
 var alert_age = 0.
@@ -84,6 +85,7 @@ func _ready():
 
 func tick(dt: float):
 	time += dt
+	zoom_age = maxf(0., zoom_age - dt)
 	if metrics:
 		# Physics clamps large steps. Use wall time for an honest frame average.
 		var now = Time.get_ticks_usec()
@@ -152,6 +154,7 @@ func begin():
 
 
 func reset():
+	zoom_age = .0
 	alert_age = 0.
 	banner_age = 0.
 	pending.clear()
@@ -1057,7 +1060,8 @@ func world_labels():
 			if banner_age > .0 and absf(x - cx) < 242. and absf(y - height * .192) < 77.:
 				continue
 			var alpha = 1. - smoothstep(.44, 1., t)
-			var pt = roundi(n.size * (.963 + .141 * sin(PI * minf(1., t * 2.))))
+			var bump = (1. - smoothstep(.041, .241, t)) * .296
+			var pt = roundi(n.size * (.946 + bump))
 			if labels:
 				var half_width = HEAVY.get_string_size(n.label, HORIZONTAL_ALIGNMENT_LEFT, -1, pt).x * .5
 				var covered = false
@@ -1105,6 +1109,11 @@ func combat():
 				Color(ROSE, 0.)
 			)
 	world_labels()
+	if zoom_age > .0:
+		var fade = smoothstep(0., .326, zoom_age)
+		var y = cy + 116.
+		slot(Rect2(cx - 94., y - 16., 188., 32.), Color(VOID, .79 * fade), Color(GOLD, .4 * fade), 16.)
+		words("视距 %.1f 米    ·    0 复位" % app.camera.desired, cx, y, 16, Color(WHITE, fade), TEXT)
 	identity()
 	compass()
 	target_bar()
@@ -1131,7 +1140,7 @@ func combat():
 		words(text, 49, y, 16, GOLD, HEAVY, -1)
 	if g.clock < 10.66 and opt.hints:
 		var c = Color(WHITE, 1. - smoothstep(8.6, 10.66, g.clock))
-		words("WASD 移动    拖动转向    滚轮缩放    H 隐藏界面", 37, height - 117, 16, c, TEXT, -1)
+		words("WASD 移动    拖动转向    滚轮缩放    0 复位    H 隐藏界面", 37, height - 117, 16, c, TEXT, -1)
 	if g.revive > 0.:
 		gradient(Rect2(0, cy - 115, width, 234), Color(VOID, .654), Color(VOID, .234), true)
 		words("凝神回气", cx, cy - 18, 39, GOLD, BRUSH)
@@ -1188,7 +1197,7 @@ func pause():
 	words("操  作", x, y - 10, 22, WHITE, BRUSH, -1)
 	var book = [
 		["W A S D", "移动，结束自动修行"],
-		["鼠标拖动", "转动视角，滚轮缩放"],
+		["拖动转向", "滚轮或 - / = 缩放，0 复位"],
 		["左键 / J", "出剑，长按连击"],
 		["点选妖灵", "追击目标，Tab 切换锁定"],
 		["Q / E / R", "飞剑 / 环斩 / 满剑意绝技"],

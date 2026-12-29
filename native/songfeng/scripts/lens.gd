@@ -1,5 +1,9 @@
 extends Camera3D
 ## Orbit camera. The player may always drag away from automatic framing.
+const NEAR_DISTANCE = 2.72
+const FAR_DISTANCE = 36.
+const CHASE = 7.697
+const ELEVATION = .317
 var yaw = .0
 var pitch = .367
 var radius = 7.883
@@ -65,8 +69,8 @@ func view(mode: String, heading: float):
 		radius = desired
 	if mode == "play":
 		yaw = .0
-		pitch = .317
-		desired = 7.697
+		pitch = ELEVATION
+		desired = CHASE
 		radius = desired
 		lockout = 1.872
 		kick = 0.
@@ -132,7 +136,17 @@ func zoom(direction: float, photo: bool):
 	manual_view(1.35)
 	full_length = false
 	vista = .0
-	desired = clampf(desired * exp(direction), 1.182 if photo else 2.72, 10.4 if photo else 12.11)
+	desired = clampf(
+		desired * exp(direction), 1.182 if photo else NEAR_DISTANCE, 10.4 if photo else FAR_DISTANCE
+	)
+	lockout = 2.107
+
+
+func chase():
+	manual_view(1.35)
+	vista = .0
+	desired = CHASE
+	pitch = ELEVATION
 	lockout = 2.107
 
 
@@ -148,25 +162,8 @@ func cue(e: Dictionary, auto: bool):
 			cinema.begin(e, auto)
 			if e.slot in [3, 8]:
 				impact(.043)
-		"effect":
-			if e.slot in [3, 8]:
-				var last = e.tick == 2
-				impact(.148 if last else .076)
-				if last:
-					cinema.accent(.207, .812)
-				elif e.tick == 0:
-					cinema.accent(.116, .488)
-			elif e.slot == 0 and e.chain == 3:
-				impact(.083)
-				cinema.accent(.067, .603)
-			elif e.slot == 2 and e.tick == 1:
-				impact(.061)
 		"hit":
-			if e.slot < 0 or e.get("beat", 0) < 0:
-				return
-			impact(.083 if e.critical else .026)
-			if e.critical:
-				cinema.accent(.061, .565)
+			cinema.contact(e, auto)
 		"kill":
 			if e.species == 2:
 				cinema.accent(.354, .79)
@@ -201,17 +198,21 @@ func aim(dt: float, mode: String, model: Node3D, g):
 		pitch = lerpf(.289, .041, b)
 		desired = lerpf(8.49, 10.27, b)
 	var aspect = get_viewport().get_visible_rect().size.aspect()
-	if combat and g.auto_hunt and lockout <= 0. and g.selected and g.mode != 4:
+	# The overhead view is a stable map of the fight. Do not spin after each kill.
+	radius = desired if snap else lerpf(radius, desired, 1. - exp(-dt * 11.3))
+	var overlook = smoothstep(10.45, FAR_DISTANCE, radius) if combat else .0
+	if combat and g.auto_hunt and lockout <= 0. and g.selected and g.mode != 4 and overlook < .69:
 		var toward = g.pos - g.selected.pos
 		var ideal = atan2(toward.x, toward.y)
 		var offset = angle_difference(yaw, ideal)
 		if absf(offset) > .439:
-			yaw += clampf(offset * dt * 2.042, -dt * 1.801, dt * 1.801)
+			yaw += (
+				clampf(offset * dt * 2.042, -dt * 1.801, dt * 1.801) * (1. - smoothstep(.08, .69, overlook))
+			)
 	if approach:
 		yaw = .283 + .084 * sin(age * .174)
 		pitch = .039 + .012 * cos(age * .193)
 		desired = 5.422 + .124 * cos(age * .236)
-	radius = desired if snap else lerpf(radius, desired, 1. - exp(-dt * 11.3))
 	var blend = smoothstep(1.576, 5.61, radius)
 	var goal = model.position
 	var up = lerpf(2.039, 1.112, blend)
@@ -226,12 +227,12 @@ func aim(dt: float, mode: String, model: Node3D, g):
 		field = lerpf(29.73, 38.9, blend)
 		var amount = [0., .32, .66, 1., .0, .28, .56, .58, 1.][g.mode] if g.mode >= 0 else .0
 		reveal = lerpf(reveal, amount if enabled else .0, 1. - exp(-dt * (8.81 if amount > 0. else 4.96)))
-		field += reveal * 6.19
+		field = lerpf(field + reveal * 6.19, 44.8, overlook)
 		up += reveal * .262
 		if g.boss:
 			up += .173
 			# Show the mark underfoot and the taller leaders' faces in the same frame.
-			field += 1.059 if g.zone == 0 else 7.846 * blend
+			field += (1.059 if g.zone == 0 else 7.846 * blend) * (1. - overlook)
 	elif mode == "gear":
 		# The sword crosses a much wider arc than the idle stance. Ease out
 		# only at normal viewing distances so a manual close-up stays put.
@@ -246,16 +247,16 @@ func aim(dt: float, mode: String, model: Node3D, g):
 	if museum and radius < 2.276:
 		up -= .01
 	var turn = yaw
-	var tilt = pitch
+	var tilt = lerpf(pitch, .742 + .753 * pitch, overlook)
 	var travel = radius
 	if combat and enabled:
 		# Staggered floor marks can outlast the boss's own warning.
 		var danger = not g.hazards.is_empty() or (g.boss != null and g.boss.warning > .0)
 		cinema.pose(dt, radius, danger)
-		turn += cinema.swing
-		tilt += cinema.raise
-		travel += cinema.pull
-		goal += cinema.lead
+		turn += cinema.swing * (1. - overlook)
+		tilt += cinema.raise * (1. - overlook)
+		travel += cinema.pull * (1. - overlook)
+		goal += cinema.lead * (1. - overlook)
 	var look = Vector3(sin(turn) * cos(tilt), sin(tilt), cos(turn) * cos(tilt))
 	var right = Vector3(cos(turn), 0., -sin(turn))
 	goal += Vector3.UP * up + right * (side * radius * aspect * 2. * tan(deg_to_rad(field) * .5))
@@ -266,11 +267,15 @@ func aim(dt: float, mode: String, model: Node3D, g):
 	if not combat:
 		shake = 0.
 		kick = 0.
-	var target = focus + side_shake * shake * .211
-	position = target + look * (travel - kick)
+	var steady = 1. - .83 * overlook
+	var assist = (
+		steady * smoothstep(2.12, 6.1, radius) if combat and enabled and cinema.manual <= .0 else .0
+	)
+	var target = focus + side_shake * shake * .211 * steady + cinema.recoil * assist
+	position = target + look * (travel - kick * steady - cinema.punch * assist)
 	position.y = maxf(position.y, model.position.y + .26)
 	look_at(target)
-	fov = field if snap or mode == "gear" else lerpf(fov, field - 5.46 * kick, 1. - exp(-dt * 8.6))
+	fov = field if snap or mode == "gear" else lerpf(fov, field - 5.46 * kick * steady, 1. - exp(-dt * 8.6))
 	optics.visible = quality > 0 and not combat
 	if optics.visible:
 		blur.set_shader_parameter("focus", radius)

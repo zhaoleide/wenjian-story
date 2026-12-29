@@ -14,6 +14,14 @@ var remaining = .0
 var hold = .0
 var depth = .0
 var automatic = false
+# A quick catch followed by a spring-back. Keep the impulse in wall time:
+# slowing the sword should not slow down the camera response as well.
+var catch_left = .0
+var force = .0
+var passage = .0
+var shove = Vector3.ZERO
+var recoil = Vector3.ZERO
+var punch = .0
 
 
 func release():
@@ -27,8 +35,16 @@ func release():
 
 func reset():
 	release()
-	remaining = .0
+	clear_impact()
 	manual = .0
+
+
+func clear_impact():
+	remaining = .0
+	catch_left = .0
+	force = .0
+	recoil = Vector3.ZERO
+	punch = .0
 
 
 func override_view(seconds: float):
@@ -40,13 +56,69 @@ func begin(e: Dictionary, auto: bool):
 	release()
 	automatic = auto
 	if e.slot == 4:
-		remaining = .0
+		clear_impact()
 	if e.slot not in [3, 8] or manual > .0:
 		return
 	shot = e.slot
 	span = e.span
 	var d: Vector2 = e.to - e.at
 	axis = Vector3(d.x, .0, d.y).limit_length(3.93)
+
+
+func contact(e: Dictionary, auto: bool):
+	# Only a confirmed blade or spell contact can catch time. A whole group
+	# hit on one beat shares the strongest response and one recovery.
+	var beat = e.get("beat", 0)
+	if e.slot < 0 or beat < 0:
+		return
+	automatic = auto
+	var weight = .87
+	match e.slot:
+		0:
+			weight = [.9, 1.09, 1.89][clampi(e.get("chain", 1), 1, 3) - 1]
+		2, 6:
+			weight = 1.26 if beat == 1 else .818
+		3, 8:
+			weight = 2.23 if beat == 2 else (1.27 if beat == 0 else .672)
+		7, 9, 11:
+			weight = 1.43
+		10:
+			weight = .78 if beat == 0 else .32
+		12:
+			weight = 1.14 if beat == 0 else .51
+		13:
+			weight = 2.39 if beat == 2 else .813
+	if e.critical:
+		weight += .319
+	if e.get("discharge", false):
+		weight += .243
+	weight = minf(weight, 2.59)
+	var length = weight * .042 * (.316 if automatic else 1.)
+	if length <= catch_left:
+		return
+	catch_left = length
+	var heading: Vector2 = e.get("direction", Vector2.UP)
+	var side = 1. if e.get("chain", 1) != 2 else -1.
+	var forward = Vector3(heading.x, 0., heading.y).normalized()
+	shove = (.044 * forward + .052 * Vector3(-forward.z, .0, forward.x) * side + .027 * Vector3.UP)
+	passage = .0
+	force = weight * (.334 if automatic else 1.)
+	spring(.0)
+
+
+func spring(dt: float):
+	if force <= .0:
+		return
+	passage += dt
+	var t = minf(passage / (.141 + .048 * force), 1.)
+	var first = 1. - smoothstep(.0, .517, t)
+	var settle = sin(PI * smoothstep(.22, 1., t))
+	recoil = shove * (first - .32 * settle) * force
+	punch = (.094 * first - .031 * settle) * force
+	if t >= 1.:
+		force = .0
+		recoil = Vector3.ZERO
+		punch = .0
 
 
 func accent(duration: float, intensity: float):
@@ -67,6 +139,11 @@ func area(x: float) -> float:
 
 func step(dt: float) -> float:
 	manual = maxf(.0, manual - dt)
+	spring(dt)
+	var caught = minf(dt, catch_left)
+	catch_left -= caught
+	# Leave a trickle of simulation for dodge cancels and input buffering.
+	dt -= caught * .942
 	if remaining <= .0:
 		return dt
 	var from = remaining / hold

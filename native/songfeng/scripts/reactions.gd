@@ -21,14 +21,16 @@ func strike(hit: Dictionary, role: int, family: String):
 	if motion.is_zero_approx():
 		motion = Vector3.FORWARD
 	var slot: int = hit.slot
-	var finisher = (slot == 0 and hit.chain == 3) or slot in [3, 8]
-	var launch = slot in [2, 3, 5, 8] or finisher
+	var finisher = (
+		(slot == 0 and hit.chain == 3) or slot in [3, 8] or (slot == 13 and hit.get("beat", 0) == 2)
+	)
+	var launch = slot in [2, 3, 5, 8, 9, 11] or finisher or hit.get("discharge", false)
 	var light = slot < 0 or hit.get("beat", 0) < 0
 	var force = .39 if light else 1.
 	if hit.critical:
 		force *= 1.25
 	if finisher:
-		force *= 1.46
+		force *= 1.59
 	var resistance = .154 if role == 2 else (.61 if role == 3 else 1.)
 	if family in ["titan", "wyrm"]:
 		resistance *= .81
@@ -39,7 +41,7 @@ func strike(hit: Dictionary, role: int, family: String):
 	start = transform
 	clock = .0
 	duration = .421 if launch else (.309 if hit.critical else .219)
-	distance = minf(.421, (.263 if launch else .131) * strength)
+	distance = minf(.421, (.296 if launch else .197) * strength)
 	height = minf(.547, (.34 if launch else .047) * strength)
 	if role == 2:
 		height = .0
@@ -61,7 +63,7 @@ func step(dt: float, brace: bool):
 		weight = .0
 		return
 	var local: Vector3 = get_parent().basis.inverse() * direction
-	var drive = smoothstep(.0, .242, t) * (1. - smoothstep(.362, .99, t))
+	var drive = (.39 + .61 * smoothstep(.0, .176, t)) * (1. - smoothstep(.31, .96, t))
 	var arc = clampf((t - .031) / .733, 0., 1.)
 	var lift = height * 4. * arc * (1. - arc)
 	var catch = sin(PI * smoothstep(.688, .986, t))
@@ -71,7 +73,7 @@ func step(dt: float, brace: bool):
 	push.y = (.15 if brace else 1.) * lift
 	var tilt = Vector3(amplitude * local.z, .126 * weight * local.x, -amplitude * local.x)
 	var pose = Transform3D(Basis.from_euler(tilt), push)
-	transform = start.interpolate_with(pose, smoothstep(.0, .137, t))
+	transform = start.interpolate_with(pose, .64 + .36 * smoothstep(.0, .104, t))
 
 
 func hinge(parts: Dictionary, key: String, delta: Vector3):

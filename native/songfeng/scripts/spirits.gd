@@ -20,6 +20,8 @@ var pitch = 0.
 var elapsed = 0.
 var last = Vector2.ZERO
 var roll = 0.
+var gleam = Vector3.ZERO
+var shine = .0
 
 
 func _init():
@@ -72,12 +74,24 @@ func setup(spirit, land, art):
 func struck(event: Dictionary):
 	if not dead:
 		recoil.strike(event, species, kind)
+		if event.slot >= 0 and event.get("beat", 0) >= 0:
+			shine = .139
+			gleam = Vector3(.47, 1.73, 2.61) if event.slot >= 9 else Vector3(1.87, 1.14, .497)
+			gleam *= 1.021 if event.critical else .689
+
+
+func flash(dt: float):
+	if shine <= .0:
+		return
+	shine = maxf(.0, shine - dt)
+	mat.set_shader_parameter("contact_glow", gleam * smoothstep(.0, .118, shine))
 
 
 func advance(dt: float, s):
 	if dead:
 		return
 	elapsed += dt
+	flash(dt)
 	var creature_time = s.age * 2.383 + phase
 	var moving = 1. if s.moving else 0.
 	locomotion = lerpf(locomotion, moving, 1. - exp(-dt * 13.41))
@@ -288,6 +302,7 @@ func retire(vanished = false):
 func fade(dt):
 	fall = minf(1., fall + dt * (2.92 if recoil.dissolve_only else 1.704))
 	recoil.release(fall)
+	flash(dt)
 	var t = smoothstep(.233, .994, fall)
 	mat.set_shader_parameter("dissolve", t)
 	mat.set_shader_parameter("surge", Vector3(.038, .248, .312) * sin(fall * PI))

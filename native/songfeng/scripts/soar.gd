@@ -78,7 +78,7 @@ func orbit(delta: Vector2):
 
 
 func zoom(delta: float):
-	target_zoom = clampf(target_zoom * exp(delta), 4.19, 13.26)
+	target_zoom = clampf(target_zoom * exp(delta), 4.19, 44.)
 
 
 func possible(game) -> int:
@@ -188,9 +188,10 @@ func frame(dt: float, app):
 	var cam = app.camera
 	cam_height = lerpf(cam_height, p.y, 1. - exp(-dt * 10.533))
 	var center = Vector3(p.x, cam_height + 1.423, p.z)
-	var look = Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	var tilt = lerpf(pitch, .56 + .676 * pitch, smoothstep(12., 44., radius))
+	var look = Vector3(sin(yaw) * cos(tilt), sin(tilt), cos(yaw) * cos(tilt))
 	cam.yaw = yaw
-	cam.pitch = pitch
+	cam.pitch = tilt
 	cam.position = center + look * radius
 	cam.position.y = maxf(cam.position.y, .513)
 	cam.look_at(center)

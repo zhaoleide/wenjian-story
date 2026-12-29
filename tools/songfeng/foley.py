@@ -207,4 +207,50 @@ bolt = noise(t, 367, 9448) * np.exp(-12.7 * t) * 0.411
 for at in [0.0, 0.014, 0.051]:
     bolt += noise(t, 184, 4220) * arc(t, at, 0.005) + thud(t, 594, 183, 48.0) * arc(t, at + 0.016, 0.027)
 save("snap", bolt, 0.218)
+# Contact is separate from the swish. A second, shorter midrange knock
+# carries the weight on small laptop speakers that roll off the low end.
+t = clock(0.291)
+mass = thud(t, 144, 79, 45) * np.exp(-28 * t) * 2.24
+mass += thud(t, 263, 144, 67) * np.exp(-38 * t) * 1.81
+mass += noise(t, 129, 769) * arc(t, 0.011, 0.014) * 1.07 + noise(t, 891, 4189) * np.exp(-78 * t) * 0.73
+mass += noise(t, 77, 348) * arc(t, 0.054, 0.027) * 0.755
+save("body", mass, 0.084)
+
+# Rising static before a sword discharge, then a compact rip for each jump.
+t = clock(0.532)
+static = noise(t, 614, 5503) * arc(t, 0.251, 0.137) * 0.318
+static += noise(t, 109, 637) * arc(t, 0.307, 0.151) * 0.725
+static += signal.chirp(t, 93, 0.405, 1127, method="quadratic") * arc(t, 0.244, 0.132) * 0.408
+for at in np.linspace(0.0, 1.0, 27):
+    u = 0.02 + 0.349 * (1.0 - (1.0 - at) ** 1.61)
+    static += noise(t, 505, 7397) * arc(t, u, 0.0014 + rng.uniform(0.0, 0.003)) * (0.174 + 0.517 * at)
+save("gather", static, 0.197)
+
+t = clock(0.377)
+zap = noise(t, 314, 5611) * np.exp(-23 * t) + thud(t, 573, 137, 36) * arc(t, 0.025, 0.025) * 1.27
+for at in [0.004, 0.012, 0.018, 0.037, 0.049, 0.091, 0.105, 0.15]:
+    zap += noise(t, 834, 8399) * arc(t, at, 0.0027) * 1.4 * np.exp(-12.0 * at)
+zap += noise(t, 129, 837) * arc(t, 0.056, 0.063) * 0.617
+save("arc", zap, 0.273)
+
+# A close thunderclap starts as two sharp shocks. A wider low tail rolls
+# across the valley, with a few delayed reflections after the initial split.
+t = clock(0.801)
+crack = noise(t, 124, 1767) * np.exp(-9.1 * t) * 1.23 + noise(t, 53, 233) * arc(t, 0.112, 0.133) * 1.542
+crack += noise(t, 637, 7174) * np.exp(-29.0 * t) * 1.314 + thud(t, 316, 51, 47) * np.exp(-17 * t) * 2.707
+for start in [0.0, 0.014, 0.047, 0.068, 0.125, 0.211, 0.268]:
+    crack += noise(t, 227, 5384) * arc(t, start, 0.007 + start * 0.083) * np.exp(-6.37 * start) * 1.413
+save("clap", crack, 0.462)
+t = clock(1.859)
+roll = noise(t, 38, 126) * 1.58 + noise(t, 107, 338) * 0.92 + noise(t, 247, 837) * 0.39
+roll *= (
+    arc(t, 0.127, 0.152)
+    + 0.617 * arc(t, 0.42, 0.242)
+    + 0.397 * arc(t, 0.791, 0.406)
+    + 0.155 * arc(t, 1.28, 0.287)
+)
+for start in [0.102, 0.253, 0.371, 0.616, 0.67, 0.92, 1.203]:
+    roll += noise(t, 89, 797) * arc(t, start, 0.035 + start * 0.061) * np.exp(-1.967 * start) * 0.851
+save("roll", roll, 0.559)
+
 print("Foley", len(list(DEST.glob("*.wav"))), "sounds")

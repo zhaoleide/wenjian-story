@@ -89,7 +89,7 @@ func orbit(d: Vector2):
 
 
 func zoom(d: float):
-	wanted = clampf(wanted * exp(d), 3.94, 10.75)
+	wanted = clampf(wanted * exp(d), 3.94, 36.)
 
 
 func progress() -> float:
@@ -161,6 +161,7 @@ func advance(dt: float, hero: Node3D, camera: Camera3D):
 	var pitch = clampf(.229 + back.y / radius * .487 + look.y, -.165, 1.18)
 	if not controls:
 		pitch += .121 * sin(progress() * TAU * 2. - 1.46)
+	pitch = lerpf(pitch, .67 + .506 * pitch, smoothstep(10., 36., radius))
 	var focus = p + Vector3.UP * 1.268
 	var pos = focus + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * radius
 	pos.y = maxf(.399, pos.y)

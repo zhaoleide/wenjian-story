@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
+#include "res://shaders/sight.gdshaderinc"
 uniform float breeze = 0.;
 uniform vec3 local_tint=vec3(1.);
 uniform sampler2D surface_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -20,7 +21,7 @@ void fragment() {
     float dist = length(CAMERA_POSITION_WORLD-p);
     float opacity = texture(opacity_map, UV).r;
     float cutoff = mix(pine ? .275 : .421, pine ? .181 : .273, smoothstep(4.,44.,dist));
-    if(opacity < cutoff || dist < camera_space) discard;
+    if(opacity < cutoff || obscures(p,CAMERA_POSITION_WORLD,camera_space,FRAGCOORD.xy)) discard;
     vec3 scan = texture(surface_map, UV).rgb;
     float lum = dot(scan,vec3(.34,.52,.14));
     float ao = (1. - UV2.y);
@@ -39,6 +40,7 @@ void fragment() {
         color *= mix(vec3(.746,.69,.87),vec3(1.32,1.48,1.27),tint);
         color += pow(abs(dot(normalize(CAMERA_POSITION_WORLD-p),vec3(-.61,-.61,-.508))),4.) * ao * vec3(.13,.079,.009);
     }
+    dist=haze_distance(dist);
     float haze = 1. - exp(-max(0.,dist-5.)*(.004+.008*smoothstep(15.,86.,dist)));
     color *= mix(vec3(1.),vec3(.183,.333,.644),dusk);
     ALBEDO = mix(color,mix(vec3(.395,.59,.716),vec3(.036,.086,.154),dusk)*local_tint,haze);

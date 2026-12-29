@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
+#include "res://shaders/sight.gdshaderinc"
 uniform float breeze = 0.;
 uniform vec3 mist = vec3(.615,.769,.853);
 uniform sampler2D foliage : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -14,7 +15,7 @@ void vertex() {
     VERTEX.y+=.042*sin(p.z*1.94+breeze*1.73+p.y+UV.x*1.81);
 }
 void fragment(){
-    if(camera_space>0. && distance(p,CAMERA_POSITION_WORLD)<camera_space) discard;
+    if(camera_space>0. && obscures(p,CAMERA_POSITION_WORLD,camera_space,FRAGCOORD.xy)) discard;
     vec4 leaf=texture(foliage,UV);
     if(leaf.a<.48) discard;
     float glow=max(0.,dot(-normalize(p-CAMERA_POSITION_WORLD),vec3(.79,-.31,.65)));
@@ -29,7 +30,7 @@ void fragment(){
     float ember=smoothstep(.299,.95,.57*slant+.39*vein+.16*light);
     c*=mix(vec3(.631,.672,.924),vec3(1.246,1.184,1.081),ember);
     c+=vec3(.126,.057,.009)*pow(ember,4.)*light;
-    float dist=distance(p,CAMERA_POSITION_WORLD);
+    float dist=haze_distance(distance(p,CAMERA_POSITION_WORLD));
     c*=mix(vec3(1.),vec3(.368,.303,.624),dusk);
     vec3 horizon=mix(mist*.779,vec3(.033,.073,.159),dusk);
     ALBEDO=mix(clamp(c,vec3(.0),vec3(1.62)),horizon,clamp(1.-exp(-max(0.,dist-6.)*.0071),0.,.87));

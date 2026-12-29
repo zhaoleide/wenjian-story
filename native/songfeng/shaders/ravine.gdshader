@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
+#include "res://shaders/sight.gdshaderinc"
 uniform vec3 local_tint=vec3(1.);
 uniform sampler2D surface_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float dusk = 0.;
@@ -16,7 +17,7 @@ void vertex() {
 void fragment() {
     vec3 eye = CAMERA_POSITION_WORLD - pos;
     float dist = length(eye);
-    if (pos.y > .119 && dist < camera_space) discard;
+    if (pos.y > .119 && obscures(pos,CAMERA_POSITION_WORLD,camera_space,FRAGCOORD.xy)) discard;
     vec3 n = normalize(axis);
     vec3 scan = texture(surface_map, UV).rgb;
     float value = dot(scan, vec3(.38,.46,.16));
@@ -41,6 +42,7 @@ void fragment() {
     rock *= (.46 + .54 * pool) * (.56 + .47 * (1. - UV2.y));
     rock *= mix(vec3(1.), vec3(.132, .241, .511), dusk);
     // Low-lying pockets of mist break the rock/water boundary.
+    dist=haze_distance(dist);
     float fog = 1. - exp(-max(0., dist-7.) * (.004 + .009 * smoothstep(15., 86., dist)));
     float low = (1. - smoothstep(-2.,6.31,pos.y))*smoothstep(25.,78.,dist);
     vec3 atmosphere = mix(vec3(.404,.59,.693), vec3(.036,.091,.169), dusk)*local_tint;

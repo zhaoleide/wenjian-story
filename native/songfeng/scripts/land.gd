@@ -244,7 +244,12 @@ func eye(camera_pos: Vector3, actor: Vector3):
 	var sun = Color("#ffe7ca").lerp(Color("#95c8ff"), dusk)
 	key.light_color = sun.lerp(sun * Color(tone.x, tone.y, tone.z), .61)
 	key.light_energy = lerpf(.908, .422, dusk) * (1. - .184 * storm)
-	var dist = camera_pos.distance_to(actor + Vector3.UP * 1.36)
+	var eye_level = actor + Vector3.UP * 1.36
+	var dist = camera_pos.distance_to(eye_level)
+	var wide = smoothstep(10.4, 35., dist)
+	RenderingServer.global_shader_parameter_set(
+		"combat_view", Vector4(eye_level.x, eye_level.y, eye_level.z, wide)
+	)
 	var threshold = maxf(0., dist - 1.224) if camera_pos.length_squared() > 135. else .0
 	lacquer.set_shader_parameter("camera_space", threshold)
 	leaves.set_shader_parameter("camera_space", threshold)
