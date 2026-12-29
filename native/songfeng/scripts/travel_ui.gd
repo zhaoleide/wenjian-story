@@ -103,11 +103,11 @@ func labels(h, air: bool):
 		if i == 5:
 			pos = Atlas.ORIGINS[4]
 		if i == 8:
-			pos += Vector3(2.1, .0, .0)
+			pos = Atlas.world(4, app.land.regions.market.BENCH)
 		var dist = app.hero.position.distance_to(pos)
 		if dist < 3. or dist > 270. or not air and dist > 54.:
 			continue
-		var target = pos + Vector3.UP * (9.76 if air else 5.32 if i == 5 else 3.168)
+		var target = pos + Vector3.UP * (9.76 if air else 5.32 if i == 5 else 4.33 if i == 8 else 3.168)
 		var active = app.sky.route == i if air else i == interest
 		if camera.is_position_behind(target):
 			continue
@@ -125,7 +125,10 @@ func labels(h, air: bool):
 		points.append(p)
 		var tone = h.GOLD if active else h.JADE
 		h.slot(Rect2(p.x - 76, p.y - 17, 152, 34), Color(h.VOID, .811), Color(tone, .516), 6.)
-		h.words(Atlas.ROUTES[i] + "   " + str(roundi(dist)) + " 米", p.x, p.y, 16, tone, h.HEAVY)
+		var name0 = Atlas.ROUTES[i] + "   " + str(roundi(dist)) + " 米"
+		if not air and i == 8 and app.smith():
+			name0 = "铸剑师 · 阿砚"
+		h.words(name0, p.x, p.y, 16, tone, h.HEAVY)
 		h.diamond(p.x, p.y + 19, 4., tone, 1.38)
 
 

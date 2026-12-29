@@ -24,7 +24,7 @@ const STOPS = [
 	Vector2(0., 2.72),
 	Vector2(-20., -14.),
 	Vector2(19., 9.),
-	Vector2(6., -1.)
+	Vector2(5.68, .891)
 ]
 const LANDMARKS = [Vector2.ZERO, Vector2(-20., -14.), Vector2(19., 9.)]
 const GUIDES = [
@@ -82,6 +82,8 @@ const FENCES = [
 	[Vector2(8., 10.), Vector2(1.22, 2.16), 3.],
 	[Vector2(8., -11.), Vector2(1.22, 2.16), 3.],
 	[Vector2(26., 0.), Vector2(4., 4.), 17.],
+	[Vector2(5.83, 6.81), Vector2(.38, .45), 5.24],
+	[Vector2(5.83, -6.1), Vector2(.38, .45), 5.24],
 	[Vector2(4., 16.), Vector2(.83, .83), 8.],
 	[Vector2(4., -16.), Vector2(.83, .83), 8.]
 ]

@@ -107,10 +107,7 @@ def dwelling():
     return [m]
 
 
-def market(porcelain):
-    m = Carving("Dyehouse" if porcelain else "Fruits")
-    blues = [0x2A7277, 0x2A767F, 0xE9C891] if porcelain else [0xCC5532, 0xB93529, 0xFFCA70]
-    rng = Random(812)
+def canopy(m, blues):
     for s in BOTH:
         for j in BOTH:
             m.lathe(
@@ -153,6 +150,13 @@ def market(porcelain):
             GOLD,
             4,
         )
+
+
+def market(porcelain):
+    m = Carving("Dyehouse" if porcelain else "Fruits")
+    blues = [0x2A7277, 0x2A767F, 0xE9C891] if porcelain else [0xCC5532, 0xB93529, 0xFFCA70]
+    rng = Random(812)
+    canopy(m, blues)
     m.block((0, 0.487, 0), (3.236, 0.918, 1.491), BARK, TIMBER)
     m.block((0, 0.911, 0), (3.409, 0.113, 1.638), TEAL if porcelain else RED, TIMBER)
     for i in range(11):

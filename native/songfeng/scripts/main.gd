@@ -130,6 +130,9 @@ func _ready():
 func update_attire():
 	wardrobe.sync(game)
 	blades.arts.blade_colour = wardrobe.colour
+	ride.band.set_instance_shader_parameter(
+		"tint", Color(wardrobe.colour, .826) if game.gear[0] > 0 else ride.SEA
+	)
 
 
 func lighting(amount: float):
@@ -400,7 +403,7 @@ func arrive(site: int, p: Vector2):
 	else:
 		start(hunting, site, p)
 	if site == 4 and game.pos.distance_to(Atlas.STOPS[8]) < 3.:
-		angle = -PI * .5
+		angle = -1.472
 	if site == 4 and game.pos.distance_to(Atlas.STOPS[5]) < 3.:
 		angle = .0
 	camera.yaw = angle
@@ -465,6 +468,11 @@ func tap(id: String):
 				open_panel("gear", "shelf")
 			elif mode == "play" and game.result:
 				game.retry()
+		"mission":
+			if game.ready() or Atlas.next_stop(game) == game.zone:
+				open_panel("gear", "realm")
+			else:
+				chart()
 		"workshop":
 			chart(8)
 		"hold":
@@ -872,6 +880,10 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 	if mode not in ["pause", "map"]:
 		age += step
 		land.wind(age)
+		if land.regions.market.animate(age) and game.zone == Atlas.TOWN and mode == "play":
+			var closeness = 1. - smoothstep(3., 15., game.pos.distance_to(Atlas.STOPS[8]))
+			if closeness > 0.:
+				song.play("strike", .191 * closeness, 1.519)
 		if mode == "play":
 			game.advance(step, move, holding)
 			sync(step)

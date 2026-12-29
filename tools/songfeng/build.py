@@ -10,6 +10,10 @@ from forge import make, OUT
 from check_models import inspect
 
 LIBRARY = {
+    "Forge": "artisan.smithy",
+    "Strings": "artisan.strings",
+    "Tinker": "artisan.tinker",
+    "Host": "artisan.host",
     "Swordguard": "bestiary.sentinel",
     "Warden": "bestiary.lord",
     "Luan": "bestiary.bird",

@@ -366,9 +366,134 @@ def jade(p, tier):
         bead(p, (0.042 * cos(a), 1.366 + 0.038 * sin(a), 0.172), 0.009, HONEY, "Hips")
 
 
+def brocade(p, tier, d, k):
+    """A short storm cape, a crescent veil, crane fans and split firebird tails.
+    Hang the free ends off the sash chain so they trail the sword arm in a dash.
+    """
+    dark, c, light = GRADES[tier]
+
+    def fastening(v):
+        return chain(
+            v, (0.0, "Chest"), (0.261, "Spine"), (0.431, "Hips"), (0.65, "Sash1" + k), (1.0, "Sash2" + k)
+        )
+
+    def cape(u, v):
+        w = u - 0.5
+        x = 0.189 + 0.172 * v + 0.032 * sin(v * pi)
+        z = -0.137 - v * (0.214 + 0.081 * tier) - 0.096 * v * v
+        width = 0.161 + 0.166 * sin(v * pi * 0.71)
+        depth = 1.047 - 0.207 * abs(w)
+        if tier == 1:
+            depth = 0.75 - 0.226 * u + 0.052 * sin(pi * 3 * u)
+        if tier == 2:
+            x += 0.169 * sin(4.233 * v)
+            depth += 0.19 * u
+        if tier == 3:
+            x += 0.199 * v
+            depth -= 0.218 * u + 0.378 * v * v
+            width *= 1 - 0.89 * v
+        if tier == 4:
+            x += 0.286 * sin(3.161 * v + 0.3) * v + 0.097 * v
+            depth += 0.403 * (1 - u) + 0.133 * sin(5 * pi * u)
+        wind = 0.041 * sin(v * 7.0 + u * 2.0) * v
+        return (
+            d * (x + w * width + wind),
+            1.816 - depth * v,
+            z + w * width * 0.481 + 0.029 * cos(18.0 * u + v * 2.34) * v,
+        )
+
+    def weave(u, v):
+        tone = colors(dark, c, 0.22 + 0.473 * v + 0.199 * sin(v * 6.0 + u * 15.0))
+        if 0.88 < v < 0.976:
+            tone = colors(tone, light, 0.387)
+        if v >= 0.976 or u == 0.0 or u == 1.0:
+            tone = HONEY
+        return cape(u, v), tone, fastening(v)
+
+    p.grid(16, 21, weave, flip=d < 0)
+    for u in (0.04, 0.914):
+        p.line([cape(u, j / 21) for j in range(22)], 0.0047, IVORY if tier == 2 else HONEY, fastening, 4)
+    for j in range(3):
+        p.line(
+            [
+                cape(0.104 + 0.8 * t / 21, 0.898 - 0.031 * j + 0.037 * cos(2 * pi * t / 21))
+                for t in range(22)
+            ],
+            0.0031,
+            HONEY if j != 1 else light,
+            fastening(0.894 - 0.03 * j),
+            4,
+        )
+
+    arm = "Arm" + k
+    if tier == 2:
+        # Two filigreed crescents, tips pointing down over the sleeves.
+        for j in range(2):
+
+            def arc(t):
+                a = pi * (t * 0.98 + 0.12)
+                return (
+                    d * (0.297 + 0.224 * sin(a)),
+                    1.692 + 0.153 * cos(a),
+                    0.118 - 0.161 * j - 0.024 * t,
+                )
+
+            p.strand(
+                [(*arc(i / 21), 0.001 + 0.027 * sin(pi * i / 21)) for i in range(22)],
+                HONEY if j else c,
+                arm,
+                8,
+            )
+            p.line([arc(i / 17) for i in range(18)], 0.005, IVORY, arm)
+            stone(p, arc(0.85), 0.731, light, arm)
+    if tier >= 3:
+        # White crane pinions / triple vermilion flames.
+        for j in range(4 if tier == 3 else 3):
+            end = (
+                (d * (0.653 - j * 0.037), 1.947 - j * 0.104, -0.136 + j * 0.054)
+                if tier == 3
+                else (d * (0.48 + 0.083 * j), 2.069 - 0.072 * j, -0.036 - 0.063 * j)
+            )
+            feather(
+                p,
+                (d * 0.244, 1.81, -0.039),
+                end,
+                0.053 if tier == 3 else 0.061,
+                GOLD if tier == 3 else dark,
+                IVORY if tier == 3 else c,
+                arm,
+                d * 0.094,
+                -0.011,
+            )
+        for j in range(4):
+            end = (
+                (d * (0.591 + 0.071 * j), 0.527 + j * 0.159, -0.241 - 0.118 * j)
+                if tier == 3
+                else (d * (0.657 + 0.072 * j), 0.179 + 0.157 * j, -0.336 - 0.1 * j)
+            )
+            feather(
+                p,
+                (d * 0.196, 1.392, -0.104),
+                end,
+                0.077 if tier == 3 else 0.099,
+                IVORY if tier == 3 else dark,
+                GOLD if j % 2 else c,
+                "Sash1" + k,
+                d * (0.151 if tier == 3 else 0.194),
+                -0.127,
+            )
+        for j in range(2):
+            a = 0.401 + 0.073 * j
+            loc = (d * a, 1.453 + 0.057 * j, -0.028)
+            p.line([(d * 0.329, 1.812, 0.061), (d * a, 1.721, 0.036), loc], 0.0035, HONEY, arm, 4, 3)
+            stone(p, loc, 0.916, c, arm)
+
+
 def shawl(p, tier):
     dark, c, light = GRADES[tier]
     for d, k in SIDES:
+        if tier:
+            brocade(p, tier, d, k)
         # Raised embroidered yoke, with an articulated cap on the arm.
         arm = "Arm" + k
         anchor = (d * 0.226, 1.844, -0.008)

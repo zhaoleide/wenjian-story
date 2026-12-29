@@ -98,12 +98,17 @@ func run():
 		if g.ready():
 			break
 	check(g.ready() and g.level >= 3, "first mission from a new player")
-	key(KEY_K)
+	await refresh()
+	click("mission")
 	await refresh()
 	var t = g.clock
 	var money = g.funds
 	click("ascend")
 	await refresh()
+	check(
+		not app.hud.can_rise and not app.hud.pending.any(func(i): return i[0].ends_with("可突破")),
+		"expired notification dismissed"
+	)
 	check(app.hud.book.shine > 0. and app.wardrobe.cloak == 1, "ceremony updates model")
 	check(g.funds == money + 86 and g.realm == 1 and g.unlocked(5) and not g.unlocked(6), "rank and skill")
 	for i in 34:
@@ -123,6 +128,10 @@ func run():
 	click("back")
 	await refresh()
 	check(g.auto_hunt and app.mode == "play", "resume hunt")
+	click("mission")
+	await refresh()
+	check(app.mode == "map" and app.next_port == 5, "next mission opens the chart on the tablet")
+	key(KEY_ESCAPE)
 	print("ADVANCEMENT ", failures.size(), " failures, ", buttons, " clicks, hunt ", log.keys())
 	await app.song.release_audio()
 	app.queue_free()

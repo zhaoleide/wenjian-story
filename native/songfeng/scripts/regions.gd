@@ -24,6 +24,7 @@ const HEIGHTS = {
 	"Ridge": Vector2(8.411, 15.),
 	"Peak": Vector2(8.121, 16.3),
 	"Stele": Vector2(1.82, 5.),
+	"Forge": Vector2(2.38, 3.45),
 	"Stall": Vector2(2.38, 3.45),
 	"Pottery": Vector2(2.38, 3.45),
 	"Bank": Vector2(5.7, 1.76),
@@ -33,6 +34,7 @@ const HEIGHTS = {
 	"Lamp": Vector2(.89, 2.62)
 }
 var land
+var market = preload("res://scripts/market.gd").new()
 var zones = []
 var lawns = []
 var stalks = []
@@ -91,7 +93,8 @@ func ceiling(model: String, place: Vector3, size: float, vertical: float):
 
 func clearance(p: Vector2) -> float:
 	var id = Vector2i((p / 12.).floor())
-	var top = -.12
+	var span = p - Atlas.xz(Atlas.ORIGINS[Atlas.TOWN])
+	var top = 5.45 if absf(span.x) < 7.22 and absf(absf(span.y) - 6.45) < 1.72 else -.12
 	for item in levels.get(id, []):
 		var delta = p - Vector2(item.x, item.y)
 		var dist = delta.length() - item.z
@@ -333,7 +336,7 @@ func town():
 	prop(k, "Hall", Vector2(0., -23.), .0, .0, 1.17)
 	prop(k, "Hall", Vector2(0., 27.), .0, PI, 1.091)
 	prop(k, "Stall", Vector2(-10.8, -1.), .0, PI / 2., 1.42)
-	prop(k, "Pottery", Vector2(9.6, -1.), .0, -PI / 2., 1.42)
+	market.setup(self)
 	for j in [-1, 1]:
 		prop(k, "Tower", Vector2(26. * j, 0.), .0, 0., 1.336)
 		for m in [-1, 1]:

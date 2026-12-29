@@ -37,6 +37,7 @@ var cy = 450.
 var zones = []
 var dt_acc = 0.
 var time = 0.
+var can_rise = false
 var alert = ""
 var alert_age = 0.
 var alert_len = 0.
@@ -98,6 +99,15 @@ func tick(dt: float):
 	if app.mode == "gear":
 		book.tick(dt)
 	if app.mode == "play":
+		var ready_now = g.ready()
+		if ready_now and not can_rise:
+			announce(
+				g.REALMS[g.realm + 1] + "可突破",
+				"按 K 换上「" + g.ROBES[g.realm + 1] + "」并习得" + g.SKILLS[5 + g.realm],
+				3.281
+			)
+			app.song.play("jade", .338, 1.312)
+		can_rise = ready_now
 		alert_age = maxf(0., alert_age - dt)
 		banner_age = maxf(0., banner_age - dt)
 		damage = maxf(0., damage - dt * 2.99)
@@ -139,6 +149,15 @@ func reset():
 	zones.clear()
 	damage = 0.
 	equip_new = false
+
+
+func promoted():
+	# The fight (including banner time) was paused while the ceremony played.
+	can_rise = false
+	var label = g.REALMS[g.realm] + "可突破"
+	if announcement == label:
+		banner_age = .0
+	pending = pending.filter(func(item): return item[0] != label)
 
 
 func notice(title: String, duration = 2.):
@@ -716,6 +735,39 @@ func icons():
 		draw_circle(Vector2(141, y - 16), 4.6, ROSE)
 
 
+func mission():
+	if g.realm == 4 or not app.profile.options.hints and not g.ready():
+		return
+	var can = g.ready()
+	var r = g.realm
+	var port = Atlas.next_stop(g)
+	var guide = port != g.zone and not can
+	var box = Rect2(37, 216, 303, 63)
+	var hot = zone("mission", box)
+	var label = g.DUTIES[r] + "    ·    " + g.REALMS[r + 1]
+	var text = ""
+	if can:
+		text = "历练完成，查看突破奖励"
+	elif port >= 5:
+		text = "前往" + Atlas.ROUTES[Atlas.DISTRICTS[port]] + " · " + Atlas.ROUTES[port]
+	elif g.quest_count < g.TARGETS[r]:
+		text = Atlas.ROUTES[r] + "斩妖    " + str(g.quest_count) + " / " + str(g.TARGETS[r])
+	elif not g.quest_boss:
+		text = Atlas.ROUTES[r] + " · 击败" + Atlas.OPPONENTS[r][2].get_slice(" ", 0)
+	else:
+		text = "继续修行至 " + str(g.LEVELS[r + 1]) + " 级"
+	var tone = JADE if can else GOLD
+	if hot:
+		text = "打开地图，御剑前往" if guide else "查看境界与突破奖励"
+	gradient(box, Color("#09212ae7") if hot or can else Color("#0c1d28bf"), Color("#06192200"))
+	stroke(37, 219, 37, 276, Color(tone, .616), 2.)
+	diamond(37, 248, 5., tone, 1.5)
+	words(label, 52, 232, 18, tone, BRUSH, -1)
+	words(text, 52, 260, 16, WHITE, TEXT, -1)
+	if guide or can:
+		keycap("K" if can else "M", 257, 231, hot or can)
+
+
 func hunt_button(y: float):
 	var toggle = Rect2(cx - 107, y - 26, 214, 52)
 	var lit = zone("auto", toggle)
@@ -755,6 +807,8 @@ func world_labels():
 			or (p.x > width - 385 and p.y < 169)
 			or (absf(p.x - cx) < 254 and p.y < 111 and g.boss)
 		):
+			continue
+		if g.realm < 4 and (app.profile.options.hints or g.ready()) and p.x < 358 and p.y < 307:
 			continue
 		if p.distance_to(aim + Vector2(0., 52.)) < 73.:
 			continue
@@ -824,6 +878,7 @@ func combat():
 	compass()
 	target_bar()
 	icons()
+	mission()
 	receipts()
 	if g.clock < 10.66 and opt.hints:
 		var c = Color(WHITE, 1. - smoothstep(8.6, 10.66, g.clock))

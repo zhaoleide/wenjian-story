@@ -156,6 +156,7 @@ func receive(id: String) -> bool:
 		preview()
 	elif page == "realm" and id == "ascend":
 		if g.promote():
+			h.promoted()
 			look = g.realm
 			app.profile.write(g)
 			preview()
