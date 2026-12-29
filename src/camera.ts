@@ -69,6 +69,8 @@ export function blocksView(hero: Point3, eye: Point3, obstacle: Obstacle) {
 }
 
 const tracking = () => ({ yaw: 0, pitch: 0.194, distance: 5.79 })
+const fullDistance = 6.02,
+  farDistance = 8.2
 const portrait = (actor: number) => ({ yaw: actor, pitch: 0.012, distance: 1.582 })
 
 export class CameraRig {
@@ -104,7 +106,7 @@ export class CameraRig {
   fullBody() {
     if (!this.close) return
     this.close.pitch = 0.061
-    this.close.distance = 6.02
+    this.close.distance = fullDistance
   }
   restore() {
     this.close = undefined
@@ -119,7 +121,7 @@ export class CameraRig {
   dolly(delta: number) {
     if (this.mode === 'wide') return
     const look = this.settings
-    look.distance = clamp(look.distance * Math.exp(delta), this.close ? 1.19 : 2.85, this.close ? 8.2 : 12.4)
+    look.distance = clamp(look.distance * Math.exp(delta), this.close ? 1.19 : 2.85, this.close ? farDistance : 12.4)
   }
   tick(dt: number, state: Situation) {
     const { actor, aspect, combat, guided, seat, flying, hunting = false } = state
@@ -139,12 +141,17 @@ export class CameraRig {
     }
     const narrow = clamp(1 - aspect, 0, 0.64)
     if (this.close) {
-      const whole = clamp((look.distance - 1.66) / 4.36)
+      const whole = clamp((look.distance - 1.66) / (fullDistance - 1.66))
+      const scale = 1 + 0.19 * narrow
+      // Preserve the head-to-boot preset. Only a further zoom-out on tall
+      // screens widens the lens to include a held sword at any rotation.
+      const extra = clamp((look.distance - fullDistance) / (farDistance - fullDistance))
+      const wideFov = (360 / Math.PI) * Math.atan(2.25 / (farDistance * scale * aspect))
       return {
         ...look,
-        distance: look.distance * (1 + 0.19 * narrow) + whole * seat * 2.23,
+        distance: look.distance * scale + whole * seat * 2.23,
         height: 2.044 - whole * 1.029 + seat * (1 - 0.5 * whole),
-        fov: 23 + whole * 8,
+        fov: 23 + whole * 8 + clamp(wideFov - 31, 0, 45) * extra,
         shoulder: 0,
       }
     }

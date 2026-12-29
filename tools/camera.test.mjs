@@ -128,3 +128,24 @@ test('近景按镜头实际朝向识别挡住角色的檐角，越过屋顶或�
   assert(!blocksView({ x: 0, y: 4.1, z: 0 }, { x: 0, y: 6.5, z: 8 }, house))
   assert(!blocksView(base, { x: 0, y: 2.5, z: 3 }, { ...house, z: 7 }))
 })
+
+test('竖屏近照继续拉远，可绕剑尖转一周，点全身即恢复原来大小', () => {
+  for (const aspect of [0.35, 0.395, 390 / 844, 320 / 568, 0.76, 1, 1.77]) {
+    const rig = new CameraRig()
+    rig.inspect(Math.PI)
+    rig.fullBody()
+    const state = { ...walk, aspect }
+    const body = rig.tick(0, state)
+    close(body.fov, 31)
+    rig.dolly(8)
+    const far = rig.tick(0, state)
+    const halfAngle = Math.atan(Math.tan((far.fov * Math.PI) / 360) * aspect)
+    // The longest sword + hand stays within this radius at rest, at any yaw.
+    assert(far.distance * Math.sin(halfAngle) > 2.1, '可见半径不足 ' + aspect)
+    if (aspect >= 1) close(far.fov, 31)
+    rig.fullBody()
+    const reset = rig.tick(0, state)
+    close(reset.distance, body.distance)
+    close(reset.fov, body.fov)
+  }
+})
