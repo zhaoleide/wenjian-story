@@ -578,7 +578,7 @@ func cast(slot: int):
 		immune = .813
 	elif slot == 4:
 		immune = .531 if arts.paths[slot] == 1 else .368
-		glide = dodge_vector
+		glide = face if dodge_vector.is_zero_approx() else dodge_vector
 		face = glide
 	running = false
 	events.append(
@@ -671,6 +671,7 @@ func hit(spirit: Spirit, mult: float, source: int, beat = 0):
 			"path": arts.paths[source] if source >= 0 else 0,
 			"beat": beat,
 			"boss": spirit.species == QUEEN,
+			"rig": spirit.rig(),
 			"direction": (spirit.pos - pos).normalized() if spirit.pos != pos else face
 		}
 	)

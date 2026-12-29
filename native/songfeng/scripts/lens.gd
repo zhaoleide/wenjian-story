@@ -10,7 +10,12 @@ var sway = 0.
 var ceremony = .0
 var shake = 0.
 var kick = 0.
-var enabled = true
+var cinema = preload("res://scripts/cinema.gd").new()
+var enabled = true:
+	set(value):
+		enabled = value
+		if not enabled:
+			reset_motion()
 var blur: ShaderMaterial
 var optics: MeshInstance3D
 var last_view = ""
@@ -41,7 +46,15 @@ func _ready():
 	add_child(optics)
 
 
+func reset_motion():
+	cinema.reset()
+	kick = .0
+	shake = .0
+	reveal = .0
+
+
 func view(mode: String, heading: float):
+	reset_motion()
 	vista = .0
 	if mode == "photo":
 		full_length = false
@@ -78,6 +91,7 @@ func save():
 
 
 func recover():
+	reset_motion()
 	if not hold.is_empty():
 		yaw = hold[0]
 		pitch = hold[1]
@@ -90,7 +104,17 @@ func recover():
 	last_view = ""
 
 
+func manual_view(duration: float):
+	# Start dragging from the currently rendered view, including an active arc.
+	if cinema.shot >= 0:
+		yaw += cinema.swing
+		pitch = clampf(pitch + cinema.raise, -.039, .917)
+		radius += cinema.pull
+	cinema.override_view(duration)
+
+
 func orbit(d: Vector2, photo: bool):
+	manual_view(2.67)
 	vista = .0
 	lockout = 4.3
 	yaw -= d.x * .00517
@@ -105,6 +129,7 @@ func gallery(clip: String, whole: bool):
 
 
 func zoom(direction: float, photo: bool):
+	manual_view(1.35)
 	full_length = false
 	vista = .0
 	desired = clampf(desired * exp(direction), 1.182 if photo else 2.72, 10.4 if photo else 12.11)
@@ -113,6 +138,46 @@ func zoom(direction: float, photo: bool):
 
 func relative(motion: Vector2):
 	return motion.rotated(-yaw)
+
+
+func cue(e: Dictionary, auto: bool):
+	if not enabled:
+		return
+	match e.kind:
+		"cast":
+			cinema.begin(e, auto)
+			if e.slot in [3, 8]:
+				impact(.043)
+		"effect":
+			if e.slot in [3, 8]:
+				var last = e.tick == 2
+				impact(.148 if last else .076)
+				if last:
+					cinema.accent(.207, .812)
+				elif e.tick == 0:
+					cinema.accent(.116, .488)
+			elif e.slot == 0 and e.chain == 3:
+				impact(.083)
+				cinema.accent(.067, .603)
+			elif e.slot == 2 and e.tick == 1:
+				impact(.061)
+		"hit":
+			if e.slot < 0 or e.get("beat", 0) < 0:
+				return
+			impact(.083 if e.critical else .026)
+			if e.critical:
+				cinema.accent(.061, .565)
+		"kill":
+			if e.species == 2:
+				cinema.accent(.354, .79)
+				impact(.173)
+		"impact":
+			if e.heavy:
+				impact(.096)
+		"wound":
+			impact(.083)
+		"down", "revive":
+			reset_motion()
 
 
 func impact(amount: float):
@@ -180,8 +245,17 @@ func aim(dt: float, mode: String, model: Node3D, g):
 		up += .851 * smoothstep(5.55, 9.4, radius)
 	if museum and radius < 2.276:
 		up -= .01
-	var look = Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
-	var right = Vector3(cos(yaw), 0., -sin(yaw))
+	var turn = yaw
+	var tilt = pitch
+	var travel = radius
+	if combat and enabled:
+		cinema.pose(dt, radius, g.boss != null and g.boss.warning > .0)
+		turn += cinema.swing
+		tilt += cinema.raise
+		travel += cinema.pull
+		goal += cinema.lead
+	var look = Vector3(sin(turn) * cos(tilt), sin(tilt), cos(turn) * cos(tilt))
+	var right = Vector3(cos(turn), 0., -sin(turn))
 	goal += Vector3.UP * up + right * (side * radius * aspect * 2. * tan(deg_to_rad(field) * .5))
 	focus = goal if snap or not combat else focus.lerp(goal, fast)
 	shake = maxf(0., shake - dt * 1.397)
@@ -191,7 +265,7 @@ func aim(dt: float, mode: String, model: Node3D, g):
 		shake = 0.
 		kick = 0.
 	var target = focus + side_shake * shake * .211
-	position = target + look * (radius - kick)
+	position = target + look * (travel - kick)
 	position.y = maxf(position.y, model.position.y + .26)
 	look_at(target)
 	fov = field if snap or mode == "gear" else lerpf(fov, field - 5.46 * kick, 1. - exp(-dt * 8.6))

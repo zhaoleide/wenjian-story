@@ -53,7 +53,6 @@ var mode = "home"
 var return_mode = "home"
 var hidden = false
 var age = 0.
-var slow = 0.
 var elapsed = 0.
 var cursor = Vector2.ZERO
 var pressed = 0
@@ -290,7 +289,7 @@ func clean_world():
 	living.clear()
 	dead.clear()
 	game.events.clear()
-	slow = 0.
+	camera.reset_motion()
 	hit_hold = 0.
 	pressed = 0
 	hud.reset()
@@ -903,41 +902,21 @@ func sync(dt: float):
 		ledger.seconds += dt
 	for event in game.events:
 		ledger.account(event, game.zone)
+		camera.cue(event, game.auto_hunt)
 		match event.kind:
 			"cast":
 				last_animation = ""
-				if event.slot in [3, 8]:
-					camera.impact(.043)
-			"effect":
-				if event.slot in [3, 8]:
-					camera.impact(.135 if event.tick == 2 else .082)
-					if event.tick == 2:
-						slow = maxf(slow, .094)
-				elif event.slot == 2 and event.tick == 1 or event.slot == 0 and event.chain == 3:
-					camera.impact(.068)
 			"hit":
 				if living.has(event.id):
 					living[event.id].struck(event)
-				if event.critical:
-					camera.impact(.116)
-					slow = maxf(slow, .059)
-				else:
-					camera.impact(.034)
 			"kill", "retire":
 				if living.has(event.id):
 					var model = living[event.id]
 					model.retire(event.kind == "retire")
 					dead.append(model)
 					living.erase(event.id)
-				if event.kind == "kill" and event.species == 2:
-					slow = .296
-					camera.impact(.189)
 				dirty = true
-			"impact":
-				if event.heavy:
-					camera.impact(.096)
 			"wound":
-				camera.impact(.083)
 				hit_hold = 1.
 			"cache":
 				land.regions.frontier.show_caches(game.journal.secrets)
@@ -995,8 +974,7 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 	var goal = 1. if profile.options.night else 0.
 	if land.dusk != goal:
 		lighting(move_toward(land.dusk, goal, dt * .826))
-	slow = maxf(0., slow - dt)
-	var step = dt * (.536 if slow > 0. else 1.)
+	var step = camera.cinema.step(dt) if mode == "play" else dt
 	if mode not in ["pause", "map", "report"]:
 		age += step
 		land.wind(age)

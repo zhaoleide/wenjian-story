@@ -1206,7 +1206,7 @@ func pause():
 		["window", "显示模式    F11", "全屏" if fullscreen else "窗口"],
 		["music", "背景音乐", p.music],
 		["sound", "环境与战斗音效", p.sound],
-		["shake", "镜头震动", p.shake],
+		["shake", "战斗运镜", p.shake],
 		["numbers", "伤害数字", p.numbers],
 		["hints", "入场操作提示", p.hints],
 		["night", "光照    L", "月夜" if p.night else "清晨"]

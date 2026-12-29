@@ -13,7 +13,13 @@ const FOLEY = [
 	"step",
 	"verdict",
 	"quills",
-	"rime"
+	"rime",
+	"clash",
+	"cut",
+	"cinder",
+	"shatter",
+	"quake",
+	"snap"
 ]
 var day: AudioStreamPlayer
 var battle: AudioStreamPlayer
@@ -24,6 +30,7 @@ var progress = 0.
 var bed = 0.
 var phase = 0.
 var lockout = {}
+var collision_until = -1.
 var music = true
 var sounds = true
 var quiet = false
@@ -89,6 +96,30 @@ func play(clip: String, volume = .36, speed = 1.):
 			break
 
 
+func contact(e: Dictionary):
+	if not sounds or e.slot < 0 or e.get("beat", 0) < 0 or phase < collision_until:
+		return
+	# A many-target slash has a single transient. Preserve headroom for
+	# the floor impact and two following strikes of either finisher.
+	collision_until = phase + .064
+	var hard = e.get("rig", "") in ["knight", "titan", "crawler", "wyrm"]
+	var pitch = .91 if e.get("boss", false) else 1.
+	var force = .439 if e.critical else .32
+	var path = e.get("path", 0)
+	if e.slot == 7 or (e.slot == 2 and path != 2):
+		play("shatter", force, pitch)
+	elif e.slot == 6 or (e.slot == 2 and path == 2):
+		play("cinder", force * .872, pitch)
+	elif e.slot == 4:
+		play("snap", force, pitch)
+	elif hard:
+		play("clash", force, pitch * (1.115 if e.slot == 1 else 1.))
+	else:
+		play("cut", force, pitch * (.851 if e.slot == 0 and e.get("chain", 1) == 3 else 1.))
+	if e.critical or e.slot in [3, 8]:
+		play("strike", .159, .767 * pitch)
+
+
 func handle(e: Dictionary):
 	match e.kind:
 		"cast":
@@ -114,6 +145,10 @@ func handle(e: Dictionary):
 				8:
 					play("focus", .524, .791)
 		"effect":
+			if e.slot in [3, 8] and e.tick == 2:
+				play("quake", .323, .953)
+			elif e.slot == 0 and e.chain == 3:
+				play("quake", .152, 1.369)
 			match e.slot:
 				6:
 					play("heavy", .242, 1.41)
@@ -130,7 +165,7 @@ func handle(e: Dictionary):
 				play("rime", .273, 1.114 - .223 * e.tick)
 				play("edge2", .309, .873)
 		"hit":
-			play("strike", .468 if e.critical else .289, 1.14 if e.slot == 1 else 1.)
+			contact(e)
 		"wound":
 			play("strike", .329, .68)
 		"gear":
@@ -171,7 +206,8 @@ func handle(e: Dictionary):
 			play("jade", .219, 1.279)
 		"impact":
 			if e.heavy:
-				play("heavy", .307, .842)
+				play("heavy", .274, .842)
+				play("quake", .216, .873)
 		"evade":
 			play("gust", .194, 1.31)
 

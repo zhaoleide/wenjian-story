@@ -147,4 +147,64 @@ toll += noise(t, 317, 3931) * (0.896 * np.exp(-29 * t) + 0.288 * arc(t, 0.263, 0
 for delay in [0.062, 0.148, 0.21, 0.29]:
     toll += noise(t, 340, 2610) * arc(t, delay, 0.015) * 0.393
 save("verdict", toll, 0.484)
+
+# Original impact recordings synthesized as aperiodic collisions. The guard
+# and the tip have independent inharmonic resonances, a few ms out of phase.
+t = clock(0.857)
+steel = noise(t, 1780, 11610) * np.exp(-92 * t) * 1.77 + noise(t, 216, 1801) * np.exp(-33 * t)
+for n, ratio in enumerate((1.0, 1.758, 2.39, 3.091, 4.814, 6.591)):
+    for delay, hz in ((0.0, 1097.0), (0.013, 791.0)):
+        lag = np.maximum(0.0, t - delay)
+        steel += 0.663 / (1.0 + 0.29 * n) * ring(lag, hz * ratio, 0.159 / (1.0 + n * 0.317))
+steel += (
+    thud(t, 210, 104, 48) * 1.74 * np.exp(-24 * t) + noise(t, 2616, 9302) * arc(t, 0.091, 0.041) * 0.213
+)
+save("clash", steel, 0.296)
+
+# Draw the blade through cloth or a soft pelt. Two short fibres tear behind it.
+t = clock(0.447)
+slice0 = noise(t, 151, 1263) * 1.41 * np.exp(-27 * t) + 0.53 * noise(t, 1182, 6173) * arc(
+    t, 0.037, 0.033
+)
+slice0 += thud(t, 186, 74, 28.0) * 2.44 * np.exp(-26 * t)
+for at in [0.008, 0.052, 0.084]:
+    slice0 += noise(t, 169, 3379) * arc(t, at, 0.007) * 0.689
+save("cut", slice0, 0.196)
+
+# A frozen shell breaks. Tiny chips rebound irregularly behind the first snap.
+t = clock(0.813)
+glass = 1.12 * noise(t, 131, 3426) * np.exp(-58 * t) + thud(t, 254, 82, 48.0) * np.exp(-27 * t)
+for start in [0.0, 0.007, *rng.uniform(0.014, 0.285, 26)]:
+    lag = np.maximum(0.0, t - start)
+    glass += (
+        ring(lag, rng.uniform(2166, 7124), rng.uniform(0.011, 0.088)) * 0.252 * np.exp(-start * 6.79)
+    )
+    glass += noise(t, 2710, 9865) * arc(t, start, 0.005) * 0.472 * np.exp(-start * 5.817)
+save("shatter", glass, 0.241)
+
+# Sudden ignition, then a bed of crackling sparks.
+t = clock(0.794)
+fire = thud(t, 154, 51, 21) * arc(t, 0.058, 0.079) * 1.43
+fire += noise(t, 55, 314) * arc(t, 0.09, 0.148) + noise(t, 211, 2132) * np.exp(-6.473 * t) * 0.651
+for start in rng.uniform(0.009, 0.467, 42):
+    fire += (
+        noise(t, 1586, 8212) * arc(t, start, rng.uniform(0.001, 0.006)) * 0.473 * np.exp(-start * 2.419)
+    )
+save("cinder", fire, 0.221)
+
+# The floor heaves, individual rocks drop back with increasing separation.
+t = clock(1.118)
+rock = noise(t, 37, 133) * arc(t, 0.147, 0.191) * 1.81 + thud(t, 123, 44, 14) * np.exp(-5.0 * t) * 1.49
+rock += noise(t, 256, 1931) * np.exp(-24 * t)
+chatter = noise(t, 794, 5941) + noise(t, 88, 614) * 1.76
+for start in [0.011, 0.043, *rng.uniform(0.031, 0.701, 27)]:
+    rock += chatter * arc(t, start, rng.uniform(0.005, 0.017)) * 0.73 * np.exp(-start * 3.96)
+save("quake", rock, 0.341)
+
+# Electric arc for the thunder step. Three rapid transients with a short hiss.
+t = clock(0.489)
+bolt = noise(t, 367, 9448) * np.exp(-12.7 * t) * 0.411
+for at in [0.0, 0.014, 0.051]:
+    bolt += noise(t, 184, 4220) * arc(t, at, 0.005) + thud(t, 594, 183, 48.0) * arc(t, at + 0.016, 0.027)
+save("snap", bolt, 0.218)
 print("Foley", len(list(DEST.glob("*.wav"))), "sounds")
