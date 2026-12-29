@@ -35,7 +35,8 @@ export interface PlayerModel {
     casting: number,
     art: number,
     contact: boolean,
-    flying?: boolean
+    flying?: boolean,
+    distance?: number
   ): void
   sit(t: number, seat: number, moving: boolean, air: boolean): void
 }

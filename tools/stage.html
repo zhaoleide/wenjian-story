@@ -8,13 +8,14 @@ import {startCover} from '../src/cover'
 import {Stage} from '../src/scene'
 import {Cast} from '../src/appearance'
 import {loadFloors} from '../src/world'
+import {loadSurfaces} from '../src/realmSurfaces'
 import {learned,spellIds} from '../src/data'
 import {newSave} from '../src/gear'
 import {Game,idle} from '../src/sim'
 const opt=new URLSearchParams(location.search)
 const appearance = opt.get('hero') === 'swordsman' ? 'swordsman' : 'jianxian'
 const {renderer,resize}=startCover(appearance)
-const [hero] = await Promise.all([new Cast().prepare(appearance),loadFloors(renderer)])
+const [hero] = await Promise.all([new Cast().prepare(appearance),loadFloors(renderer),loadSurfaces(renderer)])
 const stage=new Stage(renderer,Number(opt.get('id'))||0,hero)
 const data=newSave()
 data.clears.fill(1)

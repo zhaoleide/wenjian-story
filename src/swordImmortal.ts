@@ -44,6 +44,8 @@ export class SwordImmortal implements PlayerModel {
   private readonly direction = new T.Vector3()
   private readonly target = new T.Vector3()
   private last?: number
+  private gait = 0
+  private ridePhase = 0
   private locomotion = 0
   private flight = 0
   private dashStart?: number
@@ -137,7 +139,7 @@ export class SwordImmortal implements PlayerModel {
     action.time = clamp(phase) * action.getClip().duration
     action.setEffectiveWeight(weight)
   }
-  private alignBlade(age: number, swing?: ReturnType<typeof swingAt>) {
+  private alignBlade(age: number, strength: number, swing?: ReturnType<typeof swingAt>) {
     // Resolve the final direction in actor space, after all action weights
     // are applied. The same pivot carries the original and equipped swords.
     this.grip.updateWorldMatrix(true, false)
@@ -147,7 +149,7 @@ export class SwordImmortal implements PlayerModel {
     const aim = this.target
     if (swing) {
       const theta = swing.theta(swing.crest)
-      const reach = T.MathUtils.smoothstep(age, 0, 0.037) * (1 - T.MathUtils.smoothstep(age, 0.165, 0.32))
+      const reach = strength * (1 - T.MathUtils.smoothstep(age, 0.165, 0.32))
       aim
         .set(Math.sin(theta) * 2.87, swing.height, Math.cos(theta) * 2.87)
         .sub(hand)
@@ -175,13 +177,18 @@ export class SwordImmortal implements PlayerModel {
     casting: number,
     art: number,
     contact: boolean,
-    flying = false
+    flying = false,
+    distance?: number
   ) {
+    const delta = this.last === undefined || this.seated.visible ? 1 : t - this.last
     this.seated.visible = false
     this.rig.position.y = 0
     this.begin(t)
-    const delta = this.last === undefined ? 1 : t - this.last
     this.last = t
+    // The run's stance travels 0.72 units in a quarter cycle. In the
+    // stationary fitting room keep the action's own 32-frame tempo.
+    if (distance === undefined) this.gait = ((t * 60) / 32) % 1
+    else if (walking && !dashing && distance < 3) this.gait = (this.gait + distance / 2.88) % 1
     const fade = delta < 0 || delta > 0.25 ? 1 : 1 - Math.exp(-delta * 19)
     this.locomotion += (Number(walking) - this.locomotion) * fade
     this.flight += (Number(flying) - this.flight) * fade
@@ -189,42 +196,54 @@ export class SwordImmortal implements PlayerModel {
     else this.dashStart = undefined
     // Use the simulation's own attack clock, including hit-stop. A slower
     // device may skip frames without moving the blade away from its trail.
-    let weight = 0
+    // The simulation allows held attacks while casting. Lay each action
+    // over the remaining weight, so the lower layers return continuously.
+    let weight = 0,
+      strike = 0,
+      cast = 0
     const age = 0.32 - attack
     let swing: ReturnType<typeof swingAt> | undefined
     if (this.dashStart !== undefined) {
       const phase = (t - this.dashStart) / 0.165
       weight = T.MathUtils.smoothstep(phase, 0, 0.22) * (1 - T.MathUtils.smoothstep(phase, 0.61, 1))
       this.sample('Dodge', phase, weight)
-    } else if (attack > 0) {
+    }
+    if (attack > 0) {
       swing = swingAt(combo, age, contact)
       const stroke = combo === 2 ? 0.194 : 0.153
       // Keep the motion continuous as the contact hold releases.
       const sampled = (1 - Math.cbrt(1 - swing.sweep)) * stroke
       const time = T.MathUtils.lerp(sampled, age, T.MathUtils.smoothstep(age, stroke, 0.32))
-      weight = T.MathUtils.smoothstep(attack, 0, 0.08) * T.MathUtils.smoothstep(age, 0, 0.036)
-      this.sample(strikes[combo % 3], time / 0.32, weight)
-    } else if (casting > 0) {
-      weight = clamp(casting / 0.084) * clamp((0.45 - casting) / 0.051)
-      this.sample(skills(art), 1 - casting / 0.45, weight)
+      strike = (1 - weight) * T.MathUtils.smoothstep(attack, 0, 0.116) * T.MathUtils.smoothstep(age, 0, 0.062)
+      this.sample(strikes[combo % 3], time / 0.32, strike)
+      weight += strike
+    }
+    if (casting > 0) {
+      cast =
+        (1 - weight) * T.MathUtils.smoothstep(casting, 0, 0.104) * T.MathUtils.smoothstep(0.45 - casting, 0, 0.082)
+      this.sample(skills(art), 1 - casting / 0.45, cast)
+      weight += cast
     }
     const rest = (1 - weight) * (1 - this.flight)
     this.sample('Fly', (t / 2.3) % 1, (1 - weight) * this.flight)
-    this.sample('Run', ((t * 60) / 32) % 1, rest * this.locomotion)
+    this.sample('Run', this.gait, rest * this.locomotion)
     this.sample('Idle', reduced ? 0 : (t / 3.6) % 1, rest * (1 - this.locomotion))
     this.mixer.update(0)
     this.authored.copy(this.grip.quaternion)
-    if (this.hand.visible) this.alignBlade(age, swing)
+    if (this.hand.visible) this.alignBlade(age, strike, swing)
     this.relics.pose(t, walking, false, flying, weight)
-    this.relics.orbitSwords(t, this.locomotion, casting > 0 ? weight : 0)
+    this.relics.orbitSwords(t, this.locomotion, cast)
   }
   sit(t: number, seat: number, moving: boolean, air: boolean) {
+    const delta = this.seated.visible && this.last !== undefined ? Math.max(0, t - this.last) : 0
+    this.ridePhase = this.seated.visible ? (this.ridePhase + delta / (moving ? 1.1 : 3.3)) % 1 : 0
     this.seated.visible = true
     this.hand.visible = false
-    this.last = this.dashStart = undefined
+    this.last = t
+    this.dashStart = undefined
     this.locomotion = this.flight = 0
     this.begin(t)
-    this.sample('Ride', (t / (moving ? 1.1 : 3.3)) % 1)
+    this.sample('Ride', this.ridePhase)
     this.mixer.update(0)
     this.authored.copy(this.grip.quaternion)
     this.rig.position.y = seat - 1.138

@@ -219,3 +219,56 @@ test('跑动、腾空和命中停顿混合时长剑离地，连斩命中段与�
       }
     }
 })
+
+test('连续普攻和施法共用战斗时钟，交替让出权重时手腕和剑尖不会突跳', async () => {
+  const { Game, newSave, idle } = await import('./logic.mjs')
+  const { make, Vector3 } = await loadCast()
+  for (const skill of [1, 2, 4, 8]) {
+    const s = newSave()
+    s.level = 35
+    s.spellbook = [1, 2, 4, 8, 9]
+    const g = new Game(s, 304),
+      a = make()
+    const input = idle()
+    input.attack = true
+    let hand, tip
+    for (let i = 0; i < 60; i++) {
+      if (i === 7) assert(g.cast(skill, input))
+      g.step(1 / 60, input)
+      const p = g.player
+      a.pose(i / 60, p.move, p.attack, p.combo, p.dash > 0, p.casting, skill, p.contact)
+      a.root.updateMatrixWorld(true)
+      const grip = a.hand.getWorldPosition(new Vector3())
+      const point = new Vector3(0, 2, 0).applyMatrix4(a.sword.matrixWorld)
+      if (i === 7) assert(p.attack > 0 && p.casting > 0)
+      if (i >= 18 && i <= 25) {
+        assert(grip.distanceTo(hand) < 0.62, [skill, i, '手腕', grip.distanceTo(hand)])
+        assert(point.distanceTo(tip) < 2.32, [skill, i, '剑尖', point.distanceTo(tip)])
+      }
+      hand = grip
+      tip = point
+    }
+  }
+})
+
+test('骑乘变速保留发带位置，跑步支撑脚按实走距离保持接地', async () => {
+  const { make, Vector3 } = await loadCast()
+  const a = make()
+  const at = n => a.root.getObjectByName(n).getWorldPosition(new Vector3())
+  a.sit(1.1, 1.1, false, false)
+  const before = at('Ribbon4R')
+  a.sit(1.1 + 1 / 60, 1.1, true, false)
+  assert(at('Ribbon4R').distanceTo(before) < 0.055)
+  for (const speed of [6.33, 3.5]) {
+    const b = make()
+    let fixed
+    for (let i = 0; i < 7; i++) {
+      b.root.position.z = (i * speed) / 60
+      b.pose(i / 60, true, 0, 0, false, 0, 0, false, false, i ? speed / 60 : 0)
+      const foot = b.root.getObjectByName('FootL').getWorldPosition(new Vector3())
+      fixed ??= foot
+      assert(Math.abs(foot.z - fixed.z) < 0.022, [speed, i, '滑步', foot.z - fixed.z])
+      assert(Math.abs(foot.y - 0.119) < 0.012, [speed, i, '离地', foot.y])
+    }
+  }
+})

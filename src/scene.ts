@@ -213,6 +213,8 @@ export class Stage {
     this.hero.halo.forEach((blade, k) => (blade.visible = halo && g.save.level >= [2, 7, 14][k]))
     this.hero.hand.visible = !speaker && (!inAir||v.airborne)
     this.skySword.visible = this.altitude > 0.06
+    const lastPosition = this.hero.root.position
+    const distance = Math.hypot(p.x - lastPosition.x, p.z - lastPosition.z)
     this.hero.root.position.set(p.x, floor(p.x, p.z) + this.altitude, p.z)
     this.hero.root.rotation.y = p.a
     this.hero.root.rotation.x = p.life <= 0 ? 1.45 : 0
@@ -226,7 +228,9 @@ export class Stage {
       this.hero.sit(this.clock, rig.seat, p.move, inAir)
     } else {
       this.steeds.hide()
-      this.hero.pose(this.clock, p.move && !inAir, p.attack, p.combo, p.dash > 0, p.casting, fx.art, p.contact, inAir)
+      this.hero.pose(
+        this.clock, p.move && !inAir, p.attack, p.combo, p.dash > 0, p.casting, fx.art, p.contact, inAir, distance
+      )
     }
     const alive = new Set<number>()
     for (const e of g.mobs) if (e.hp > 0) alive.add(e.uid)

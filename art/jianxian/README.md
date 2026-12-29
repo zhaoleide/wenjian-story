@@ -21,7 +21,7 @@ npm ci
 npm run model:build
 ```
 
-运行后打开 `output/jianxian/yun-xingzhou.blend`。场景采用每秒 60 帧，在动作编辑器选择骨架 `YunXingzhou` 即可切换动作。选中 `Face` 可以在形态键中预览 `Blink`。构建时会覆盖同名场景、模型和游戏图片，在 Blender 内另行修改的版本请另存。
+运行后打开 `output/jianxian/yun-xingzhou.blend`。场景采用每秒 60 帧，在动作编辑器选择骨架 `YunXingzhou` 即可切换动作。选中 `Face` 可以在形态键中预览 `Blink`。工程在材质预览中打开。按数字键盘 0 切入全身相机，按 F12 可渲染。想看近景，在场景属性里把相机改成 `Portrait`。编辑骨架时可在视图右上角打开「视图叠加层」。构建时会覆盖同名场景、模型和游戏图片，在 Blender 内另行修改的版本请另存。
 
 ## 制作与接入
 
@@ -33,6 +33,7 @@ npm run model:build
 | [attire.py](../../tools/jianxian/attire.py) | 交领、袖口、手指、金鹤披肩、裙片、鞋靴和佩剑 |
 | [rig.py](../../tools/jianxian/rig.py) | 51 根骨骼。左右按人物自身区分 |
 | [motion.py](../../tools/jianxian/motion.py) | 双关节逆向运动学、支撑脚、分层衣摆和发带的跟随动作 |
+| [studio.py](../../tools/jianxian/studio.py) | Blender 预览灯光、地面和全身与近景相机，均在 GLB 导出后加入 |
 | [swordImmortal.ts](../../src/swordImmortal.ts) | 动作混合、命中停顿、眨眼、换装和武器方向修正 |
 | [appearance.ts](../../src/appearance.ts) | 本机偏好、模型加载缓存、场景与预览的独立实例 |
 

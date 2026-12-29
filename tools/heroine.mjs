@@ -1,16 +1,41 @@
 // The same offline file is used on Pages and for downloads. Exercise both
-// choices in one live session as well as on reload. Never import the game.
+// choices in one live session as well as on reload. Seed one pre-v5 save.
 import { chromium } from 'playwright'
 import { pathToFileURL } from 'node:url'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { newSave, learned, parseProgress, displayGear } from './logic.mjs'
 
 const url = pathToFileURL('dist/问剑山海-归灯.html').href
 const dir = 'output/heroine'
 mkdirSync(dir, { recursive: true })
 const report = { errors: [], network: [], results: [] }
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
-async function check(width, height, touch = false, first = 'jianxian') {
+function oldSlot() {
+  const s = newSave()
+  s.v = 3
+  delete s.wild
+  s.level = 19
+  s.step = 1
+  s.stones = 413
+  s.kills = 85
+  s.spellbook = learned(s.level).slice(0, 5)
+  s.items = s.items.map((_, slot) => ({
+    slot,
+    set: 2,
+    level: 16,
+    quality: 3,
+    plus: 5,
+    uid: s.next++,
+    roll: 7,
+    affix: 0,
+    lock: false,
+  }))
+  s.stash = [{ ...s.items[0], uid: s.next++, set: 1, lock: true }]
+  assert(parseProgress(JSON.stringify(s)))
+  return s
+}
+async function check(width, height, touch = false, first = 'jianxian', saveData) {
   const name = width + 'x' + height
   const ctx = await browser.newContext({
     offline: true,
@@ -119,6 +144,11 @@ async function check(width, height, touch = false, first = 'jianxian') {
   }
   const save = () => p.evaluate(() => localStorage.getItem('wenjian.guideng.v2'))
   try {
+    if (saveData)
+      await p.addInitScript(raw => {
+        const key = 'wenjian.guideng.v2'
+        if (localStorage.getItem(key) === null) localStorage.setItem(key, raw)
+      }, JSON.stringify(saveData))
     await p.goto(url)
     await p.waitForSelector('#start-btn')
     await status('jianxian')
@@ -134,7 +164,12 @@ async function check(width, height, touch = false, first = 'jianxian') {
       [true, false, false, false, false, false]
     )
     if (first === 'jianxian') await click(first)
+    if (saveData) assert.equal(await save(), JSON.stringify(saveData))
     const start = await play(first)
+    if (saveData) {
+      assert.equal(start.hero.level, saveData.level)
+      assert.deepEqual(start.glory, displayGear(saveData.items))
+    }
     await snap('field')
     await mirror(first)
     await home()
@@ -147,7 +182,7 @@ async function check(width, height, touch = false, first = 'jianxian') {
     assert.equal(await save(), before)
     const next = await play(second)
     assert.deepEqual(next.glory, start.glory)
-    assert.equal(next.level, start.level)
+    assert.equal(next.hero.level, start.hero.level)
     await mirror(second)
     await home()
     await p.reload()
@@ -158,8 +193,15 @@ async function check(width, height, touch = false, first = 'jianxian') {
     await status(first)
     const again = await play(first)
     assert.deepEqual(again.glory, start.glory)
-    assert.equal(again.level, start.level)
-    report.results.push({ name, first, second, touch })
+    assert.equal(again.hero.level, start.hero.level)
+    if (saveData) {
+      const stored = JSON.parse(await save())
+      for (const field of ['items', 'stash', 'level', 'spellbook', 'stones', 'kills', 'step'])
+        assert.deepEqual(stored[field], saveData[field], field)
+      assert.equal(stored.v, 5)
+      assert(!('appearance' in stored))
+    }
+    report.results.push({ name, first, second, touch, version: saveData?.v, level: start.hero.level })
     console.log('OK', name, first, second)
   } catch (e) {
     await snap('failure').catch(() => {})
@@ -171,7 +213,7 @@ async function check(width, height, touch = false, first = 'jianxian') {
 try {
   await check(1366, 768)
   await check(390, 844, true, 'swordsman')
-  await check(640, 360, true)
+  await check(568, 320, true, 'jianxian', oldSlot())
   assert.deepEqual(report.errors, [])
   assert.deepEqual(report.network, [])
 } finally {

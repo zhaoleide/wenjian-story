@@ -33,8 +33,6 @@ else:
 
     animate(actor)
     dest = ROOT / 'assets' / 'jianxian.glb'
-    bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=str(OUTPUT / 'yun-xingzhou.blend'), compress=True)
 
 bpy.ops.export_scene.gltf(
     filepath=str(dest),
@@ -54,3 +52,9 @@ bpy.ops.export_scene.gltf(
     export_lights=False,
 )
 print('Exported', dest, dest.stat().st_size, 'bytes')
+if '--bind-only' not in sys.argv:
+    from studio import setup
+
+    setup(scene, actor)
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUTPUT / 'yun-xingzhou.blend'), compress=True)
