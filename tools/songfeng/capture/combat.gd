@@ -46,7 +46,29 @@ func run():
 		app.hidden = m[-1] == "bare"
 		app.camera.view("play", PI)
 		walk(35)
-		if m[1] == "cast":
+		if m[1] == "close":
+			var slot = int(m[2])
+			g.arts.pet = 0
+			g.switch_art(slot, int(m[3]))
+			g.power = 100.
+			g.dodge_vector = Vector2.UP
+			g.chain = int(m[4]) - 1
+			g.chain_time = .9
+			g.selected = g.foes[0]
+			for k in g.foes.size():
+				var foe = g.foes[k]
+				foe.pos = g.pos + Vector2(.5 + 2.16 * k, -1.991 - 1.06 * k)
+				foe.face = (g.pos - foe.pos).normalized()
+				foe.hp = 2000000
+				foe.maximum = foe.hp
+				foe.dazed = 2.1
+			app.camera.yaw = .88
+			app.camera.desired = 5.724
+			app.camera.radius = app.camera.desired
+			app.camera.lockout = 2.
+			g.cast(slot)
+			walk(int(m[5]))
+		elif m[1] == "cast":
 			var i = int(m[2])
 			g.switch_art(i, int(m[3]))
 			g.power = 100.

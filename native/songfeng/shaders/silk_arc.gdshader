@@ -34,9 +34,19 @@ void fragment() {
     if (stroke < .5) {
         mask *= curve * enter * tail;
     } else if (stroke < 1.5) {
-        mask = (.051+.468*pow(y,1.63)+.509*thread(y-.931,.021)+.129*flow+.078*grains)*smoothstep(.02,.98,x);
-        mask *= (1.-smoothstep(.934,1.,y))*smoothstep(.01,.14,y);
-        color = mix(dye.rgb,vec3(1.8,1.62,1.3),.64*smoothstep(.83,.963,y));
+        // A washed silk interior with two broken gold threads and a bright honed edge.
+        float tail_fade=smoothstep(.0,.93,x);
+        float taper=smoothstep(.0,.49,x)*smoothstep(.0,.17,y);
+        float spine=thread(y-.967+.016*(1.-x)*sin(direction*1.716),.012);
+        float lane=y+.103*(1.-x)+wave*.556;
+        float outer=thread(lane-.862,.008)*(.686+.314*sin(14.5*x));
+        float inner=thread(lane-.516-.17*sin(3.*x),.006)*smoothstep(.09,.521,x);
+        float ripple=.77+.23*flow;
+        float glaze=(.287+.121*grains+.212*flow)*pow(y,1.581)*ripple+.259*mid;
+        mask = (glaze+spine*1.07+outer*.631+inner*.626)*tail_fade*taper;
+        mask *= 1.-smoothstep(.982,1.,y);
+        color = mix(dye.rgb,vec3(1.845,1.733,1.429),.86*spine+.17*outer);
+        color = mix(color,vec3(1.623,.903,.299),inner*.907);
     } else if (stroke < 2.5) {
         float d = abs(y-.5+.31*wave);
         float point = 1.-smoothstep(.012,.077,d);

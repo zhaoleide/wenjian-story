@@ -14,6 +14,7 @@ const FERN = Color(.22, 1.16, .639)
 const IVORY = Color(1.6, 1.43, .835)
 const ORCHID = Color(.727, .302, 1.316)
 const MAX_ACTIVE = 144
+var impacts = preload("res://scripts/impacts.gd").new()
 var silk = paint(preload("res://shaders/silk_arc.gdshader"))
 var gust = paint(preload("res://shaders/spindrift.gdshader"))
 var storm = paint(preload("res://shaders/thunder.gdshader"))
@@ -99,6 +100,7 @@ func retire(i: int):
 
 
 func wipe():
+	impacts.advance(3.)
 	while active.size():
 		retire(active.size() - 1)
 	resonance = 0.
@@ -528,10 +530,10 @@ func strike(e: Dictionary, p: Vector3, dir: Vector3):
 				spiral
 			)
 			if last:
-				flare(p + Vector3.UP * 1.273, GOLD, 7.62, 4.061, .558, -.178)
+				flare(p + Vector3.UP * 1.273, Color(GOLD, .76), 6.414, 3.87, .491, -.178)
 				flare(p + Vector3.UP * 3.51, Color(SUN, .681), 4.344, 8., .582, .0, .0, 1.)
 				flecks(p, IVORY, 2., 4.911, 3.923, 1.234, .807)
-				sigil(p + Vector3.UP * .09, 5.094, Color(SUN, .739), .566, true, .863)
+				sigil(p + Vector3.UP * .09, 5.094, Color(SUN, .56), .566, true, .863)
 			flecks(p, GOLD, 0., r * 1.17, 2.07, 1.399, .51, .0, not last)
 
 		5:
@@ -555,11 +557,11 @@ func strike(e: Dictionary, p: Vector3, dir: Vector3):
 			var tint = GOLD if e.tick != 1 else MINT
 			var spot = p + Vector3.UP * 1.121
 			pulse(p, tint, 1.413)
-			flare(spot, tint, 6.6 if last else 3.87, 2.22, .344, e.tick * 1.347 - .877)
+			flare(spot, Color(tint, .704), 5.29 if last else 3.87, 1.97, .311, e.tick * 1.347 - .877)
 			flecks(spot, tint, 0., 5.166, 2.882, 1.56, .46)
 			slash(spot, dir, 4.26 if last else 3.849, tint, e.tick * .496 - .485, -2.327, .561, .0, spiral)
 			if last:
-				petals(p + Vector3.UP * .15, 5.516, Color(IVORY, .817), .606)
+				petals(p + Vector3.UP * .15, 5.516, Color(IVORY, .486), .606)
 				flecks(p, GOLD, 2., 5.421, 4.768, 1.336, .924)
 
 
@@ -616,20 +618,8 @@ func rupture(p: Vector3, site: int, radius: float):
 			slash(p + Vector3.UP * .231, Vector3.BACK, radius, Color(ORCHID, .637), .121, 4.144, .453, .068)
 
 
-func contact(e: Dictionary, center: Vector3):
-	var color = (
-		[blade_colour, FERN, GLASS, GOLD, MINT, FERN, FIRE, ORCHID, GOLD][e.slot] if e.slot >= 0 else MINT
-	)
-	var large = e.critical or e.slot == 3
-	var k = 1.38 if large else .924
-	var turn = .632 if e.id % 2 else -.671
-	flare(center, color, k * 1.941, k * 1.222, .23, turn)
-	if large:
-		flare(center, IVORY, 2.031, .724, .211, -turn, .016)
-	flecks(center, color, 0., k * 1.59, k * 1.094, k, .391, .0, true)
-
-
 func advance(dt: float, cam: Camera3D):
+	impacts.advance(dt)
 	resonance = maxf(.0, resonance - dt * 2.594)
 	for idx in range(active.size() - 1, -1, -1):
 		var a = active[idx]

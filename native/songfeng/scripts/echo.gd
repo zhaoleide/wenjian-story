@@ -6,6 +6,7 @@ var echoes: Array[Skeleton3D] = []
 var dyes: Array[ShaderMaterial] = []
 var ages = [1., 1.]
 var phase = 0
+var swords: Array[MeshInstance3D] = []
 const PARTS = ["Locks", "Face", "Porcelain", "JadeSilk", "SilkTie", "Jian", "Boots"]
 
 
@@ -25,6 +26,8 @@ func setup(rig: Skeleton3D):
 			if not part is MeshInstance3D or part.name not in PARTS:
 				continue
 			var n = MeshInstance3D.new()
+			if part.name == "Jian":
+				swords.append(n)
 			n.mesh = part.mesh
 			n.skin = part.skin
 			n.skeleton = NodePath("..")
@@ -34,6 +37,12 @@ func setup(rig: Skeleton3D):
 			ghost.add_child(n)
 		echoes.append(ghost)
 		dyes.append(mat)
+
+
+func equip(blade: MeshInstance3D):
+	for copy in swords:
+		copy.mesh = blade.mesh
+		copy.skin = blade.skin
 
 
 func wipe():

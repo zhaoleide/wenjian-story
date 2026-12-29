@@ -28,6 +28,11 @@ var ribbon: ImmediateMesh
 var district = 0
 const Atlas = preload("res://scripts/atlas.gd")
 var history = []
+var blade_length = 1.619
+var weapon: Mesh
+var previous_slot = -1
+const LIFETIME = .183
+const SAMPLE_LIMIT = 32
 var warnings = {}
 var drops = {}
 var flakes: Array[Flash] = []
@@ -306,6 +311,7 @@ func handle(e: Dictionary):
 			circle(p, e.radius * 1.13, Color(ROSE, .801), .32, 0., 2.)
 			comets(p + Vector3.UP * .322, Vector3.UP * .363, ROSE, 14 if e.heavy else 6, e.radius * .73)
 			if e.heavy:
+				arts.impacts.quake(arts, district, p, e.radius, ROSE)
 				arc(p + Vector3.UP * .306, Vector3.FORWARD, .094, e.radius, Color(ROSE, .691), .443, true)
 				if district == 0:
 					arts.rupture(p, 0, e.radius)
@@ -314,11 +320,13 @@ func handle(e: Dictionary):
 		"rupture":
 			arts.rupture(p, e.zone, e.radius)
 		"hit":
-			arts.contact(e, p + Vector3.UP * e.height)
+			arts.impacts.contact(arts, e, p + Vector3.UP * e.height)
 		"cast":
 			arts.cast(e, p, Vector3(e.face.x, 0., e.face.y), point(e.get("to", e.at)))
 		"effect":
-			arts.strike(e, p, Vector3(e.face.x, 0., e.face.y))
+			var heading = Vector3(e.face.x, 0., e.face.y)
+			arts.strike(e, p, heading)
+			arts.impacts.landing(arts, e, district, p, heading)
 		"kill":
 			comets(p + Vector3.UP, Vector3.UP * .39, WARM if e.species == 2 else TURQUOISE, 18, 1.413)
 		"level", "revive":
@@ -333,29 +341,74 @@ func handle(e: Dictionary):
 				drops[e.id].paid = true
 
 
-func stream(dt: float, rig: Skeleton3D, bone: int, attack: int):
+func equip(item: MeshInstance3D, rest: Transform3D):
+	if weapon == item.mesh:
+		return
+	# The tip lies along local +Y. Project the actual bound, excluding the tassel.
+	weapon = item.mesh
+	blade_length = (rest.affine_inverse() * item.transform * weapon.get_aabb()).end.y
+	history.clear()
 	ribbon.clear_surfaces()
+
+
+func edge(a: Vector3, b: Vector3, t: float):
+	ribbon.surface_set_uv(Vector2(t, .0))
+	ribbon.surface_add_vertex(a.lerp(b, .58 * (1. - smoothstep(.03, .91, t))))
+	ribbon.surface_set_uv(Vector2(t, 1.))
+	ribbon.surface_add_vertex(b)
+
+
+func stream(dt: float, rig: Skeleton3D, bone: int, attack: int):
+	if dt <= .0:
+		return
+	if ribbon.get_surface_count():
+		ribbon.clear_surfaces()
 	for i in range(history.size() - 1, -1, -1):
 		history[i].age += dt
-		if history[i].age > .148:
+		if history[i].age > LIFETIME:
 			history.remove_at(i)
-	if attack >= 0 and attack != 4 and dt > .0:
-		var blade_frame = (
-			global_transform.affine_inverse() * rig.global_transform * rig.get_bone_global_pose(bone)
-		)
-		history.append(
-			{"age": 0., "a": blade_frame * (Vector3.UP * .271), "b": blade_frame * (Vector3.UP * 1.491)}
-		)
-		trail.set_instance_shader_parameter("dye", Color(WARM if attack == 3 else arts.blade_colour, .846))
+	if attack >= 0 and attack != 4:
+		var hand = global_transform.affine_inverse() * rig.global_transform * rig.get_bone_global_pose(bone)
+		var a = hand * (Vector3.UP * .273)
+		var b = hand * (Vector3.UP * blade_length)
+		if previous_slot != attack or (history.size() and history.back().a.distance_to(a) > 1.494):
+			history.clear()
+		if history.size() >= SAMPLE_LIMIT:
+			history.pop_front()
+		history.append({"age": .0, "a": a, "b": b})
+		var colour = [
+			arts.blade_colour,
+			arts.MINT,
+			arts.GLASS,
+			arts.GOLD,
+			arts.MINT,
+			arts.FERN,
+			arts.FIRE,
+			arts.ORCHID,
+			arts.GOLD
+		][attack]
+		trail.set_instance_shader_parameter("dye", Color(colour, .887))
+	previous_slot = attack
 	if history.size() < 2:
 		return
 	ribbon.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for pair in history:
-		var t = 1. - pair.age / .148
-		ribbon.surface_set_uv(Vector2(t, 0))
-		ribbon.surface_add_vertex(pair.a)
-		ribbon.surface_set_uv(Vector2(t, 1))
-		ribbon.surface_add_vertex(pair.b)
+	for i in history.size() - 1:
+		var v = history[i]
+		var w = history[i + 1]
+		var span = v.b.distance_to(w.b)
+		var sections = clampi(ceili(span / .127), 1 if simple else 2, 3 if simple else 9)
+		var before = history[maxi(0, i - 1)]
+		var after = history[mini(i + 2, history.size() - 1)]
+		for j in sections:
+			var f = float(j) / sections
+			var root0 = v.a.cubic_interpolate(w.a, before.a, after.a, f)
+			var tip = v.b.cubic_interpolate(w.b, before.b, after.b, f)
+			var delta = tip - root0
+			# The between-frame edge cannot stretch away from the moving hilt.
+			var reach = lerpf(v.b.distance_to(v.a), w.b.distance_to(w.a), f)
+			edge(root0, root0 + delta.normalized() * reach, 1. - lerpf(v.age, w.age, f) / LIFETIME)
+	var latest = history.back()
+	edge(latest.a, latest.b, 1. - latest.age / LIFETIME)
 	ribbon.surface_end()
 
 

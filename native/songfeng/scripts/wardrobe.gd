@@ -89,6 +89,10 @@ func garment(slot: int) -> MeshInstance3D:
 	return items.get(base + PART[slot] + str(worn[slot]))
 
 
+func weapon() -> MeshInstance3D:
+	return originals.Jian if worn[0] < 0 else garment(0)
+
+
 func fit(rank: int, tiers: Array, schools = [0, 0, 0, 0]):
 	# Only instantiate a school when first equipped or viewed. The meshes
 	# remain on the shared skeleton so later swaps do not perform scene I/O.

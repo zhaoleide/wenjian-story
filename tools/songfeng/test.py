@@ -37,6 +37,7 @@ SUITES = {
     "finery": "FINERY 0 failures",
     "forms": "FORMS 0 failures",
     "reactions": "REACTIONS 0 failures",
+    "impacts": "IMPACTS 0 failures",
     "smoke": "SMOKE 0 problems",
     "shutdown": "CLOSE pending loot saved",
     "endurance": "ENDURANCE auto=true stale=0",

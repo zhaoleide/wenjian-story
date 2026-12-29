@@ -260,7 +260,7 @@ static func strike(fx, e, p: Vector3, dir: Vector3):
 			fx.flare(center, tint, 5.27, 2.623, .421, e.tick * 1.167 - .915)
 			fx.pulse(p, tint, 1.531 if last else .796)
 			if last:
-				fx.petals(p + Vector3.UP * .091, r, Color(fx.IVORY, .729), 1.33)
+				fx.petals(p + Vector3.UP * .091, r, Color(fx.IVORY, .488), 1.33)
 				if not broad:
 					Omens.thunder(fx, p, 6.856, fx.GOLD)
 		4:

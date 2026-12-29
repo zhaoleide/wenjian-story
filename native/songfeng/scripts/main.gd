@@ -153,6 +153,9 @@ func _ready():
 func update_attire():
 	wardrobe.sync(game)
 	blades.arts.blade_colour = wardrobe.colour
+	var blade = wardrobe.weapon()
+	blades.equip(blade, rig.get_bone_global_rest(sword))
+	echo.equip(blade)
 	ride.band.set_instance_shader_parameter(
 		"tint", Color(wardrobe.colour, .826) if game.gear[0] > 0 else ride.SEA
 	)
