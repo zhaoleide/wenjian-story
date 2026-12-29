@@ -114,11 +114,11 @@ func sow(regions, k: int):
 	regions.stalks.append(material)
 	var cells = {}
 	var clumps = []
-	for x in range(-36, 37):
-		for z in range(-36, 37):
+	for x in range(-65, 66):
+		for z in range(-42, 66):
 			var p = Vector2(x + rng.randf_range(-.43, .43), z + rng.randf_range(-.43, .43)) * 1.191
 			var margin = Atlas.edge(k, p) - p.length()
-			if margin < .14:
+			if margin < .14 or (p.y > 37 and p.distance_to(Atlas.Country.site(k, 3)) < 12.):
 				continue
 			var road = absf(p.x + sin(p.y * .183) * 4.137 + cos(p.y * .127) * 1.763)
 			var lane = absf(p.y + sin(p.x * .169) * 5.53 + p.x * .47)

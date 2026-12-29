@@ -28,6 +28,8 @@ static func experience(g, species: int) -> int:
 static func grade(g, species: int) -> int:
 	var roll = g.random.randf()
 	if species == 2:
+		if g.wild.camp == Atlas.Country.KING:
+			return 4 if roll < .35 else 3
 		var clears = g.journal.ordeals if g.journal.ordeal else g.journal.wins
 		if g.zone == Atlas.SUMMIT or (Atlas.dungeon(g.zone) and not clears[g.zone]):
 			return 4
@@ -53,14 +55,19 @@ static func award(g, s):
 	if shards + dust:
 		g.events.append({"kind": "resource", "family": family, "seals": shards, "dust": dust})
 	# A fresh hero gets a weapon. Re-entering the map does not reset the drop roll.
-	if g.kills > 1 and not leader and not rare and g.random.randf() >= PROBABILITY[s.species]:
+	if (
+		g.kills > 1
+		and not leader
+		and not rare
+		and g.random.randf() >= PROBABILITY[s.species] + .018 * g.wild.bonus()
+	):
 		return
 	var missing = g.gear.duplicate()
 	for pending in g.pickups:
 		missing[pending.slot] = 1
 	var slot = missing.find(0)
 	var wish = g.journal.target(g.zone)
-	if leader and wish >= 0 and g.journal.remaining(g.zone, g.journal.ordeal) == 1:
+	if leader and not g.wild.special() and wish >= 0 and g.journal.remaining(g.zone, g.journal.ordeal) == 1:
 		slot = wish
 	elif slot < 0:
 		slot = g.random.randi_range(0, 3)
@@ -70,6 +77,7 @@ static func award(g, s):
 		level = mini(level, g.stage + 4)
 	if g.journal.ordeal:
 		level = g.level + 12
+	level += g.wild.bonus()
 	var base = level * 3 + rank * (4 + floori(level * .1)) + (9 if Atlas.dungeon(g.zone) else 0)
 	if leader or rare:
 		base += 8 + floori(level * .162)

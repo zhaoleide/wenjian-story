@@ -102,6 +102,18 @@ void fragment(){
 	} else if(zone==7){
 		glow+=vec3(.256,.146,.59)*cracks*smoothstep(.49,.8,cloud)*(.76+.235*sin(1.64*breeze+p.x*.21));
 	}
+	if(zone!=4 && p.y>29.) {
+        vec2 local=p-vec2(float(zone%5-2)*3.,51.);
+        float depth=length(local);
+        float inner=1.-smoothstep(6.8,11.7,depth);
+        c=mix(c,(.065+stones)*vec3(.35,.55,.69),inner);
+        glow*=1.-inner;
+        vec3 minerals=vec3(.025,.194,.246)*exp(-abs(depth-6.9));
+        float z=sin(atan(local.y,local.x)*8.0);
+        glow+=minerals*(.61+.19*z+.117*cos(2.31*breeze));
+        float rim=1.-smoothstep(.0,.07,abs(depth-4.112));
+        glow+=vec3(.127,.243,.298)*(rim+step(.97,z)*.387)*inner;
+    }
 	glow+=aura*.115*max(0.,1.-dot(origin-world,origin-world)/19.);
 	ALBEDO=c*(1.-fog);
 	EMISSION=mix(c*mix(vec3(.391,.435,.581),vec3(.087,.136,.271),dusk)+glow,mix(vec3(.395,.59,.716),vec3(.036,.086,.154),dusk),fog);

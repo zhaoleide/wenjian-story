@@ -10,6 +10,10 @@ BESTIARY = {row[0] for zone in ROWS for row in zone}
 
 ROOT = Path(__file__).resolve().parents[2]
 LANDMARKS = {
+    "Grotto": {"Vault","Druses","Lattice","Roof"},
+    "Wayflag": {"Wayflag"},
+    "OathLamp": {"OathLamp"},
+    "RiftBell": {"RiftBell"},
     "TideMirror": {"TideMirror"},
     "StormSeal": {"StormSeal"},
     "DeepPearl": {"DeepPearl"},

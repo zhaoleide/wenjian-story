@@ -13,6 +13,10 @@ from relief import finish
 from functools import partial
 
 LIBRARY = {
+    "Grotto": "wayside.grotto",
+    "Wayflag": "wayside.wayflag",
+    "OathLamp": "wayside.oath_lamp",
+    "RiftBell": "wayside.rift_bell",
     "TideMirror": "talismans.mirror",
     "StormSeal": "talismans.seal",
     "DeepPearl": "talismans.pearl",

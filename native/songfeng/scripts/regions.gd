@@ -12,6 +12,10 @@ const SURFACES = {
 	"moss": preload("res://art/Nature/mossy_cobblestone_diff_1k.jpg")
 }
 const HEIGHTS = {
+	"Grotto": Vector2(14., 14.7),
+	"Wayflag": Vector2(.919, 5.13),
+	"OathLamp": Vector2(.87, 2.52),
+	"RiftBell": Vector2(2.37, 4.613),
 	"Tower": Vector2(6., 20.),
 	"House": Vector2(5.32, 8.2),
 	"Hall": Vector2(5.3, 7.2),
@@ -37,6 +41,7 @@ var land
 const Frontier = preload("res://scripts/frontier.gd")
 var sway = []
 var frontier = Frontier.new()
+var posts = preload("res://scripts/wayposts.gd").new()
 var market = preload("res://scripts/market.gd").new()
 var zones = []
 var lawns = []
@@ -71,6 +76,7 @@ func setup(stage, layout):
 	field(2)
 	town()
 	summit()
+	posts.build(self)
 	frontier.arrange(self)
 	sway.append_array(stalks)
 	for mat in lawns:
@@ -120,7 +126,7 @@ func clearance(p: Vector2) -> float:
 		if i == 3:
 			continue
 		var delta = p - Atlas.xz(Atlas.ORIGINS[i])
-		if delta.length_squared() < 3600.:
+		if delta.length_squared() < 8100.:
 			top = maxf(top, ground(i, delta) + Atlas.ORIGINS[i].y + 1.1)
 	return top
 
@@ -128,7 +134,7 @@ func clearance(p: Vector2) -> float:
 func prop(
 	k: int, model: String, point: Vector2, offset = .0, turn = .0, weight = 1., vertical = 1., range0 = 116.
 ):
-	var minor = model in ["Thicket", "Garden", "Shoal", "Lamp", "Lantern"]
+	var minor = model in ["Thicket", "Garden", "Shoal", "Lamp", "Lantern", "OathLamp"]
 	var n = land.carving(model, false, minor or model in ["Peak", "Ridge"])
 	zones[k].add_child(n)
 	n.position = Vector3(point.x, offset + Atlas.level(k, point), point.y)
@@ -159,8 +165,8 @@ func terrain(k: int):
 	var normals = PackedVector3Array()
 	var tex = PackedVector2Array()
 	var indices = PackedInt32Array()
-	var step = .93
-	var res = 65 if k >= 5 else 56
+	var step = 1.18 if k in Atlas.FIELDS else .93
+	var res = 77 if k in Atlas.FIELDS else 56
 	var side = 2 * res + 1
 	for z in range(-res, res + 1):
 		for x in range(-res, res + 1):
@@ -200,8 +206,11 @@ func populate(k: int, model: String, full: int, cutoff: float, height: float):
 	var raw = land.carving(model, false, true)
 	var part = raw.find_children("*", "MeshInstance3D", true, false)[0]
 	var bins = {}
-	for j in full:
-		var p = Vector2(rng.randf_range(-44., 44.), rng.randf_range(-44., 44.))
+	var span = 75. if k in Atlas.FIELDS else 44.
+	for j in full * 2 if k in Atlas.FIELDS else full:
+		var p = Vector2(rng.randf_range(-span, span), rng.randf_range(-span, span))
+		if k in Atlas.FIELDS and p.distance_to(Atlas.Country.site(k, 3)) < 11.:
+			continue
 		var margin = Atlas.edge(k, p) - p.length()
 		if margin < -.41:
 			continue
@@ -281,7 +290,7 @@ func field(k: int):
 		else:
 			prop(k, "Peak" if i % 2 else "Ridge", base, -4.24, i * .536, size, 1.13, 161.)
 	if lake:
-		for p in [Vector2(-31., -6.), Vector2(31., 14.), Vector2(.5, -42.)]:
+		for p in [Vector2(-71., -6.), Vector2(69., 14.), Vector2(.5, -42.)]:
 			prop(k, "Bank", p, -1.479, 1., 1.527)
 			prop(k, "Wisteria", p, -.632, 2., 1.549)
 		for p in [Vector2(-26., 9.), Vector2(21., -20.), Vector2(9., 22.)]:
@@ -474,6 +483,7 @@ func quality(q: int):
 
 
 func update_camera(p: Vector3, hero: Vector3):
+	posts.roofs(self, p, hero)
 	for k in range(1, zones.size()):
 		var dist = zones[k].global_position.distance_to(p)
 		zones[k].visible = dist < [117., 179., 217.][detail]

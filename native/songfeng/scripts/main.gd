@@ -330,6 +330,7 @@ func clean_world():
 func home():
 	clean_world()
 	game.zone = 0
+	game.wild.reset()
 	game.mode = -1
 	game.pos = Vector2.ZERO
 	actors.position = Vector3.ZERO
@@ -493,6 +494,9 @@ func arrive(site: int, p: Vector2, instant = false):
 		game.force = Vector2.ZERO
 		game.immune = maxf(game.immune, .59)
 		game.find_marks()
+		game.wild.landing(game)
+		if game.auto_hunt and game.zone in Atlas.FIELDS:
+			game.wild.resume(game)
 		blades.history.clear()
 		echo.wipe()
 		sync(.0)
@@ -524,6 +528,9 @@ func tap(id: String):
 		return
 	if not KINDS.has(id):
 		song.play("tap", .207)
+	if mode == "explore" and hud.survey.receive(self, id):
+		hud.queue_redraw()
+		return
 	if mode == "map" and (id == "patrol" or hud.travel.editor.shown):
 		hud.travel.editor.tap(self, id)
 		hud.queue_redraw()
@@ -580,7 +587,10 @@ func tap(id: String):
 			if mode == "map" and Atlas.open(next_port, game):
 				lift(next_port)
 		"visit":
-			if mode == "play" and smith():
+			if mode == "play" and game.zone in Atlas.FIELDS:
+				open_panel("explore")
+				hud.survey.open(game)
+			elif mode == "play" and smith():
 				open_panel("gear", "shelf")
 			elif mode == "play" and game.result and not game.patrol.leaving():
 				game.retry()
@@ -610,6 +620,10 @@ func tap(id: String):
 			camera.pitch = .014
 		"auto":
 			if mode == "play" and game.zone != 4:
+				if game.wild.walking():
+					game.set_auto(false)
+					hud.notice("已停止寻路", 1.5)
+					return
 				game.set_auto(not game.auto_hunt)
 				hud.notice("自动修行已开启" if game.auto_hunt else "切换为手动", 1.4)
 		"night":
@@ -723,6 +737,23 @@ func _input(e):
 		if key == KEY_H and mode in ["play", "photo", "home", "flight", "soar"]:
 			hidden = not hidden
 			hud.queue_redraw()
+			return
+		if mode == "explore":
+			match key:
+				KEY_Y:
+					tap("back")
+				KEY_M:
+					resume_game()
+					chart()
+				KEY_DOWN, KEY_RIGHT:
+					tap("forward")
+				KEY_UP, KEY_LEFT:
+					tap("previous")
+				KEY_ENTER, KEY_KP_ENTER:
+					tap("go")
+				KEY_1, KEY_2:
+					if hud.survey.can_answer(game):
+						tap("answer" + str(key - KEY_1))
 			return
 		if key == KEY_M and mode in ["map", "play", "home", "soar", "gear"]:
 			tap("back" if mode == "map" else "map")
@@ -976,6 +1007,7 @@ func hero_pose(dt: float):
 
 
 func sync(dt: float):
+	land.regions.posts.sync(game)
 	companion.equip(self)
 	if game.zone != Atlas.TOWN:
 		ledger.seconds += dt
@@ -997,6 +1029,11 @@ func sync(dt: float):
 				dirty = true
 			"wound":
 				hit_hold = 1.
+			"bell", "wander", "light":
+				dirty = true
+				song.play("jade", .431)
+				if event.kind != "bell":
+					blades.circle(blades.point(event.at), 1.97, blades.FILIGREE, 1.1)
 			"cache":
 				land.regions.frontier.show_caches(game.journal.secrets)
 				song.play("jade", .411)
@@ -1054,7 +1091,7 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 	if land.dusk != goal:
 		lighting(move_toward(land.dusk, goal, dt * .826))
 	var step = camera.cinema.step(dt) if mode == "play" else dt
-	if mode not in ["pause", "map", "report"]:
+	if mode not in ["pause", "map", "report", "explore"]:
 		age += step
 		land.wind(age)
 		if land.regions.market.animate(age) and game.zone == Atlas.TOWN and mode == "play":

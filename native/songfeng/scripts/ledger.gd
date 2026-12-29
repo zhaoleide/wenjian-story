@@ -21,6 +21,7 @@ var recent = []
 var top_item = {}
 var runes = 0
 var shattered = 0
+var silk = 0
 
 
 func account(e: Dictionary, z: int):
@@ -57,7 +58,8 @@ func account(e: Dictionary, z: int):
 			runes += 1
 		"sunder":
 			shattered += 1
-		"resource", "first", "cache":
+		"resource", "first", "cache", "wander":
+			silk += e.get("silk", 0)
 			jade += e.get("jade", 0)
 			seals += e.seals
 			dust += e.dust
@@ -107,7 +109,7 @@ func draw(h):
 		h.words(str(grades[r]), x + 362, top, 18, h.WHITE, h.HEAVY, 1)
 	h.words("自动换装 %d     化玉 %d" % [equips, recycle], x + 51, y + 509, 17, h.DIM, h.TEXT, -1)
 	h.words("精英 %d     稀有 %d" % [elites, rare], x + 51, y + 545, 17, h.DIM, h.TEXT, -1)
-	h.words("印记 +%d     灵砂 +%d" % [seals, dust], x + 51, y + 581, 17, h.JADE, h.TEXT, -1)
+	h.words("印记 +%d    灵砂 +%d    锦缎 +%d" % [seals, dust, silk], x + 51, y + 581, 17, h.JADE, h.TEXT, -1)
 	h.stroke(x + 402, y + 248, x + 402, y + 588, Color(h.GOLD, .338))
 	var edge = x + 439.
 	h.words("最近拾取", edge, y + 256, 21, h.GOLD, h.BRUSH, -1)

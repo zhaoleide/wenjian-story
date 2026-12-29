@@ -34,7 +34,7 @@ func _init():
 
 
 func model_for(spirit) -> String:
-	return Atlas.models[spirit.district][spirit.species][0]
+	return Atlas.models[spirit.skin()][spirit.species][0]
 
 
 func setup(spirit, land, art):

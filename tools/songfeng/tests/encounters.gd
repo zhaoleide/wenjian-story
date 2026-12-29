@@ -78,10 +78,16 @@ func run():
 				and g.snapshot() == plain.snapshot()
 				and g.random.state == plain.random.state
 				and g.count == plain.count
+				and g.wave == plain.wave
+				and g.sessions == plain.sessions
+				and g.sessions > 0
 				and g.pos == plain.pos
 				and g.hp == plain.hp
 			)
-		check(matched and sim > 1400 and g.count > 0, "same kills, reward stream and position")
+
+		# count can legitimately be zero immediately after a boss. Compare
+		# cumulative kills on every field as well as each wave above.
+		check(matched and sim > 1400 and g.kills > 0, "same kills, reward stream and position")
 		check(safe and visible_fx and seen.size() >= 5, "hunts distinct, FX and safety")
 		check(
 			["Run", "Rest", "Cut", "Thrust", "Ward"].all(func(clip): return clip in routines),

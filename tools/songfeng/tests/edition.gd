@@ -2,10 +2,17 @@ extends "controls.gd"
 
 
 func run():
-	check(ProjectSettings.get_setting("application/config/version") == "0.7.0", "release version")
+	check(ProjectSettings.get_setting("application/config/version") == "0.8.0", "release version")
 	check(ProjectSettings.get_setting("rendering/rendering_device/driver.macos") == "metal", "Mac driver")
 	for path in [
 		"art/Travellers.glb",
+		"art/Stage/Grotto.glb",
+		"art/Stage/RiftBell.glb",
+		"art/Stage/Wayflag.glb",
+		"art/Stage/OathLamp.glb",
+		"scripts/survey.gd",
+		"scripts/footpaths.gd",
+		"scripts/exploration.gd",
 		"art/Finery.glb",
 		"scripts/forms.gd",
 		"scripts/travellers.gd",

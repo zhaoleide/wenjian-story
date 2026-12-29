@@ -247,7 +247,11 @@ func aim(dt: float, mode: String, model: Node3D, g):
 	# The overhead view is a stable map of the fight. Do not spin after each kill.
 	radius = desired if snap else lerpf(radius, desired, 1. - exp(-dt * 11.3))
 	var overlook = smoothstep(10.45, FAR_DISTANCE, radius) if combat else .0
-	if combat and g.auto_hunt and lockout <= 0. and g.selected and g.mode != 4 and overlook < .69:
+	if combat and g.wild.walking() and g.running and lockout <= .0 and overlook < .69:
+		var path_angle = atan2(-g.face.x, -g.face.y)
+		var delta = angle_difference(yaw, path_angle)
+		yaw += clampf(delta * dt * 2.731, -dt * 1.88, dt * 1.88) * (1. - smoothstep(.08, .69, overlook))
+	elif combat and g.auto_hunt and lockout <= 0. and g.selected and g.mode != 4 and overlook < .69:
 		var toward = g.pos - g.selected.pos
 		var ideal = atan2(toward.x, toward.y)
 		var offset = angle_difference(yaw, ideal)

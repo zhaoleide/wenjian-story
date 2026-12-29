@@ -54,6 +54,11 @@ class Spirit:
 	var slot: int
 	var species: int
 	var district = 0
+	var disguise = -1
+
+	func skin() -> int:
+		return disguise if disguise >= 0 else district
+
 	var hp: int
 	var maximum: int
 	var pos: Vector2
@@ -97,11 +102,11 @@ class Spirit:
 		if species == 2:
 			return [
 				1.91, 1.73, 1.54, 1.61, 1., 1.661, 1.53, 1.635, 1.7, 1.31, 1.741, 1.75, 1.661, 1.721, 1.553
-			][district]
+			][skin()]
 		return [.781 if district == 2 else .842, .914, 1., 1.118, 1.096][species]
 
 	func rig() -> String:
-		return Atlas.models[district][species][1]
+		return Atlas.models[skin()][species][1]
 
 	func chest_height() -> float:
 		match rig():
@@ -211,7 +216,7 @@ func _init(seed_value = 0):
 func tier() -> int:
 	if zone == 0:
 		return maxi(stage, level + 15) if journal.ordeal else stage
-	return field_tier
+	return field_tier + wild.bonus()
 
 
 func dungeon() -> bool:
@@ -219,14 +224,20 @@ func dungeon() -> bool:
 
 
 func title(kind: int) -> String:
+	if kind == QUEEN and wild.camp == Atlas.Country.KING:
+		return Atlas.Country.name_of(zone, wild.camp) + " · 游灵"
 	return Atlas.OPPONENTS[zone][kind]
 
 
 func population() -> int:
+	if wild.special():
+		return 4 if wild.camp == Atlas.Country.VAULT else 1
 	return 14 if zone in Atlas.FIELDS else 10 if zone == 0 else 4
 
 
 func threshold() -> int:
+	if wild.special():
+		return population()
 	if zone != 0:
 		return Atlas.QUOTA[zone]
 	return mini(10, 6 + floori(float(stage - 1) / 2.))
@@ -247,6 +258,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
 	thunder.reset()
 	runes.reset()
 	zone = site
+	wild.reset()
 	realm_mask |= 1 << zone
 	time_left = time_limit()
 	result = 0
@@ -297,12 +309,22 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
 		return true
 	if zone in Atlas.FIELDS:
 		find_marks()
+		if arrival != Vector2.INF:
+			wild.landing(self)
+			if wild.camp != 0:
+				if auto_hunt:
+					wild.resume(self)
+				return true
+	seed_wave()
+	return true
+
+
+func seed_wave():
 	for i in 4:
 		spawn(i)
 	if not dungeon():
 		for i in range(4, population()):
 			returns.append({"slot": i, "after": 1.1 + (i - 4) * .473})
-	return true
 
 
 func prepare_wave():
@@ -410,7 +432,7 @@ func steer(p: Vector2, goal: Vector2) -> Vector2:
 	var line = p.direction_to(goal)
 	if zone not in Atlas.FIELDS:
 		return line
-	for row in Atlas.groves(zone):
+	for row in Atlas.Country.OUTER if wild.camp > 0 else Atlas.groves(zone):
 		var d = Vector2(row.x, row.y) - p
 		var along = d.dot(line)
 		if along < .0 or along > minf(row.z + 2.87, p.distance_to(goal)):
@@ -448,30 +470,50 @@ func spawn(slot: int):
 		s.species = RARE
 	else:
 		s.species = WICK if (slot + wave) % 3 == 0 else FOX
-	var wild = zone in Atlas.FIELDS
-	var spots = Atlas.WILD_ORIGINS if wild else HOMES
+	var outdoors = zone in Atlas.FIELDS
+	var spots = Atlas.WILD_ORIGINS if outdoors else HOMES
 	var center = Vector2(0., -5.) if big else spots[slot % spots.size()]
 	if not big and not dungeon() and slot >= spots.size():
 		# A second fan closes in from the sides of the first group.
-		center = Vector2.UP.rotated((slot - spots.size()) * 1.317 + .724) * (10.73 if not wild else 12.392)
+		center = (
+			Vector2.UP.rotated((slot - spots.size()) * 1.317 + .724) * (10.73 if not outdoors else 12.392)
+		)
 	if dungeon():
 		center *= Atlas.LIMITS[zone] / 13.
 	if clock > 0.:
 		center = center.rotated(.47 * (wave - 1) + random.randf_range(-.171, .171))
-	if center.distance_to(pos) < 3.:
+	if center.distance_to(pos - (wild.anchor(self) if wild.camp > 0 else Vector2.ZERO)) < 3.:
 		center = -center
-	if zone >= 5 and wild and not big:
+	if zone >= 5 and outdoors and not big:
 		center *= 1.12 + .073 * sin(float(zone))
 		center = center.rotated(.341 * zone)
-	s.home = border(center)
+	var anchor = wild.anchor(self) if outdoors else Vector2.ZERO
+	if outdoors:
+		if wild.camp == Atlas.Country.VAULT:
+			center = Vector2.UP.rotated(slot * TAU / 4. + .645) * 4.65
+		elif wild.camp == Atlas.Country.KING:
+			s.disguise = Atlas.Country.ROAMERS[zone]
+			center = Vector2.UP * 4.722
+		elif wild.camp > 0:
+			center *= .686
+		if not wild.special():
+			center = center.limit_length(minf(wild.reach() - .95, 17.25 if wild.camp else 25.))
+	s.home = border(anchor + center)
 	if not big and not dungeon() and slot >= 4:
 		for i in 9:
 			if (
 				s.home.distance_to(pos) >= 3.
+				and (not outdoors or s.home.distance_to(anchor) <= (17.77 if wild.camp else wild.reach()))
 				and not foes.any(func(other): return other.hp > 0 and other.pos.distance_to(s.home) < 1.92)
 			):
 				break
-			s.home = border(center.rotated((i + 1) * .621))
+			s.home = border(anchor + center.rotated((i + 1) * .621))
+	if outdoors:
+		var bound0 = minf(wild.reach(), 17.91 if wild.camp else 32.)
+		for j in range(1, 11):
+			if s.home.distance_to(anchor) <= bound0:
+				break
+			s.home = border(anchor + center.rotated(j * 1.736) * .79)
 	s.pos = s.home
 	s.aim = pos
 	s.face = (pos - s.pos).normalized()
@@ -491,6 +533,8 @@ func spawn(slot: int):
 		weight *= 1.32
 	elif s.species in [ELITE, RARE]:
 		weight *= 1.29 if dungeon() else 1.55
+	if wild.special():
+		weight *= 1.87 if big else 1.491
 	s.maximum = roundi(base * weight)
 	s.hp = s.maximum
 	s.delay = .92 + random.randf_range(.07, .941)
@@ -499,6 +543,7 @@ func spawn(slot: int):
 	Pressure.seed_foe(self, s)
 	s.active = (
 		big
+		or wild.special()
 		or dungeon()
 		or (auto_hunt and s.species in [ELITE, RARE])
 		or (zone == 0 and engaged and clock >= 2.)
@@ -529,6 +574,7 @@ func focus(s: Spirit, chase: bool):
 	selected = s
 	pursuing = chase and s != null
 	if chase:
+		wild.cancel()
 		patrol.stop()
 		auto_hunt = false
 
@@ -541,7 +587,10 @@ func lock_next():
 
 
 func set_auto(value: bool):
+	wild.cancel()
 	auto_hunt = value and zone != 4
+	if auto_hunt and zone in Atlas.FIELDS:
+		wild.resume(self)
 	if not auto_hunt:
 		patrol.stop()
 	pursuing = false
@@ -591,6 +640,7 @@ func unlocked(action: int) -> bool:
 
 
 func press(action: int, heading = Vector2.ZERO):
+	wild.cancel()
 	if (
 		result
 		or (zone == 4 and action != 4)
@@ -891,9 +941,11 @@ func confirm(slot: int, n_hits: int, first = true):
 func fell(s: Spirit):
 	var big = s.species == QUEEN
 	kills += 1
-	quest_hit(zone, big)
+	if not (big and wild.special()):
+		quest_hit(zone, big)
 	sessions += 1
-	journal.encounters[zone * 5 + s.species] += 1
+	if not (big and wild.special()):
+		journal.encounters[zone * 5 + s.species] += 1
 	var gain = Spoils.experience(self, s.species)
 	for i in 2:
 		arts.meals[i] = maxi(0, arts.meals[i] - 1)
@@ -923,6 +975,11 @@ func fell(s: Spirit):
 		xp = 0
 	Spoils.award(self, s)
 	runes.reward(self, s)
+	if wild.special():
+		count += 1
+		if count >= threshold():
+			wild.finish(self)
+		return
 	if big:
 		if not dungeon():
 			reward_first(0)
@@ -1035,7 +1092,7 @@ func hazard(at: Vector2, radius: float, delay: float):
 func invocation(s: Spirit):
 	var front = s.face
 	var side = front.orthogonal()
-	match zone:
+	match s.skin():
 		1:
 			# A three-step line of roots, running beyond the original target.
 			for j in 3:
@@ -1385,6 +1442,12 @@ func approach(dt: float, move: Vector2, holding: bool) -> bool:
 
 
 func act(dt: float, move: Vector2, holding: bool):
+	if wild.walking():
+		if move.length_squared() > .021 or holding:
+			wild.cancel()
+		elif mode < 0:
+			wild.move(self, dt)
+			return
 	if move.length_squared() > .021:
 		if auto_hunt:
 			set_auto(false)
@@ -1467,6 +1530,8 @@ func tick(dt: float, move: Vector2, holding: bool):
 				settle()
 				return
 	clock += dt
+	if zone in Atlas.FIELDS:
+		wild.tick(self, dt)
 	if dungeon():
 		if result:
 			if move.length_squared() > .021:
@@ -1495,7 +1560,7 @@ func tick(dt: float, move: Vector2, holding: bool):
 	if revive > 0.:
 		revive = maxf(0., revive - dt)
 		if revive == 0.:
-			pos = Atlas.stop(zone)
+			pos = wild.anchor(self) if wild.camp > 0 else Atlas.stop(zone)
 			hp = max_health()
 			face = Vector2.UP
 			immune = 2.351
@@ -1512,9 +1577,14 @@ func tick(dt: float, move: Vector2, holding: bool):
 		thunder.tick(self)
 		runes.tick(self)
 		companion(dt)
-		pos = border(pos + force * dt)
+		if zone in Atlas.FIELDS:
+			pos = border(wild.constrain(self, pos + force * dt))
+		else:
+			pos = border(pos + force * dt)
 		if zone in Atlas.FIELDS or zone == 4:
 			find_marks()
+		if zone in Atlas.FIELDS:
+			wild.look(self)
 		force = force.lerp(Vector2.ZERO, minf(dt * 10.446, 1.))
 	if not hazards.is_empty():
 		resolve_hazards(dt)

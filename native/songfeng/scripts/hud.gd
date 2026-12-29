@@ -10,6 +10,7 @@ const CHARGE = Color("#8fdefe")
 const LOOT = preload("res://art/Portraits.webp")
 const LOGO = preload("res://art/logo.webp")
 const Atlas = preload("res://scripts/atlas.gd")
+var survey = preload("res://scripts/survey.gd").new()
 var travel = preload("res://scripts/travel_ui.gd").new()
 const TRIAL = preload("res://scripts/trial.gd")
 const WHITE = Color("#fff8e7")
@@ -355,6 +356,23 @@ func handle(e: Dictionary):
 					),
 					2.73
 				)
+		"arrival":
+			var title = Atlas.Country.name_of(g.zone, e.place)
+			notice(title + "    ·    " + ("肃清守卫" if e.place == 3 else "妖灵 %d 级" % g.tier()), 2.16)
+		"light":
+			var title = Atlas.Country.name_of(g.zone, 4)
+			var tip = "按 Y 作答" if e.step == 3 else "按 Y 追踪下一盏灯"
+			announce(title + "    %d / 3" % e.step, survey.line(g) + "    ·    " + tip, 3.86, true)
+		"wander":
+			var bonus = "锦缎 +%d    印记 +%d    灵玉 +%d" % [e.silk, e.seals, e.jade]
+			var name0 = Atlas.Country.name_of(g.zone, e.place)
+			if e.place == 4:
+				prize(bonus, GOLD)
+				announce(name0, survey.line(g), 4.363, true)
+			else:
+				announce(name0 + ("已平" if e.place in [3, 5] else "开启"), bonus, 2.81, true)
+		"bell":
+			notice("钟声响起    ·    " + Atlas.Country.name_of(g.zone, 5) + "现身    按 Y 追踪", 3.48)
 		"sunder", "interrupt":
 			var blow = e.kind == "sunder"
 			damage_text(
@@ -650,6 +668,8 @@ func _draw():
 			flight()
 		"pause":
 			pause()
+		"explore":
+			survey.draw(self)
 		"report":
 			app.ledger.draw(self)
 	if metrics:
@@ -794,6 +814,8 @@ func compass():
 		slot(Rect2(mark - Vector2(7., 5.), Vector2(14, 10)), VOID, JADE, 2.)
 		stroke(mark.x - 6., mark.y - 1., mark.x + 6., mark.y - 1., JADE)
 		diamond(mark.x, mark.y, 2.58, GOLD, 1.14)
+	if g.zone in Atlas.FIELDS:
+		survey.compass(self, c, yaw)
 	var ahead = g.face.rotated(yaw)
 	var side = ahead.orthogonal()
 	draw_colored_polygon(
@@ -817,6 +839,13 @@ func compass():
 			if not g.result
 			else "通关 " + str((g.journal.ordeals if g.journal.ordeal else g.journal.wins)[g.zone]) + " 次"
 		)
+	if g.zone in Atlas.FIELDS:
+		if g.wild.walking():
+			status = "寻路中"
+		elif g.wild.camp < 0:
+			status = "漫游"
+		elif g.wild.camp > 0:
+			status = Atlas.Country.name_of(g.zone, g.wild.camp)
 	words(status, x, 81, 18, ROSE if g.dungeon() and g.time_left < 15. else GOLD, BRUSH, 1)
 	var goal = "肃清妖灵   " + str(g.count) + " / " + str(g.threshold())
 	if g.boss:
@@ -830,6 +859,16 @@ func compass():
 		goal = "最快 %.1f 秒" % (record * .1) if record else "暂无纪录"
 	elif g.dungeon():
 		goal = "妖灵   " + str(g.count) + " / " + str(g.threshold())
+	if g.zone in Atlas.FIELDS:
+		if g.wild.walking():
+			goal = (
+				Atlas.Country.name_of(g.zone, g.wild.target)
+				+ "  %.0f 米" % g.pos.distance_to(g.wild.route[-1])
+			)
+		elif g.wild.cleared:
+			goal = "已平定    U 返回"
+		elif g.wild.camp < 0:
+			goal = "Y 查看本地地图"
 	words(goal, x, 112, 17, WHITE, TEXT, 1)
 	var name0 = "天劫    " if g.journal.ordeal else ""
 	words(name0 + "本次斩妖  " + str(g.sessions), x, 141, 15, DIM, TEXT, 1)
@@ -866,7 +905,7 @@ func target_bar():
 			if h.warning < active.warning:
 				active = h
 		slot(Rect2(cx + 24, 93, 194, 29), Color("#40171ee0"), ROSE, 6)
-		words(g.INVOCATIONS[g.zone] + "   %.1f 秒" % active.warning, cx + 121, 107, 17, WHITE, HEAVY)
+		words(g.INVOCATIONS[s.skin()] + "   %.1f 秒" % active.warning, cx + 121, 107, 17, WHITE, HEAVY)
 
 
 func arts():
@@ -985,6 +1024,10 @@ func icons():
 	shortcut("report", "战报", "C", width - 402, 194, 112)
 	shortcut("journal", "妖录", "O", width - 278, 194, 112)
 	shortcut("flight", "巡游", "P", width - 154, 194, 112)
+	if g.zone in Atlas.FIELDS:
+		shortcut("visit", "寻踪", "Y", width - 154, 241, 112)
+		if g.wild.ready(g.zone):
+			draw_circle(Vector2(width - 56, 225), 4.7, ROSE)
 	var title = "可突破" if g.ready() else "境界"
 	shortcut("realm", title, "K", 36, 182, 122)
 	if g.ready():
@@ -1047,13 +1090,13 @@ func mission():
 func hunt_button(y: float):
 	var toggle = Rect2(cx - 107, y - 26, 214, 52)
 	var lit = zone("auto", toggle)
-	var active = g.auto_hunt
+	var active = g.auto_hunt or g.wild.walking()
 	slot(toggle, Color("#135252ea") if active else Color("#061b24d9"), JADE if active else GOLD, 7.)
 	var sigil = cx - 78
 	draw_arc(Vector2(sigil, y), 10., time, TAU - .832 + time, 36, JADE if active else GOLD, 1.72, true)
 	diamond(sigil, y, 4.628, JADE if active else GOLD)
 	words(
-		"巡猎中" if g.patrol.active() else "自动修行中" if active else "自动修行",
+		"停止寻路" if g.wild.walking() else "巡猎中" if g.patrol.active() else "自动修行中" if active else "自动修行",
 		cx - 2,
 		y,
 		20,

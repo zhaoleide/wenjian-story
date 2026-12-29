@@ -1,6 +1,7 @@
 extends RefCounted
 ## One metre per unit. Each instance uses a local horizontal plane for combat.
 ## Flight, charts, surface sampling and discovery all share these coordinates.
+const Country = preload("res://scripts/country.gd")
 const COURT = 0
 const FOREST = 1
 const LAKE = 2
@@ -159,7 +160,7 @@ const WILD_ORIGINS = [
 	Vector2(18., 16.),
 	Vector2(1., 21.)
 ]
-const LIMITS = [12.16, 36., 35., 15., 34., 38., 39., 42., 41., 43., 16., 17., 17.5, 18., 19.]
+const LIMITS = [12.16, 68., 68., 15., 34., 68., 69., 72., 71., 72., 16., 17., 17.5, 18., 19.]
 const GROVES = [
 	Vector3(-23., -4., 2.81),
 	Vector3(17.71, -17.41, 2.663),
@@ -217,10 +218,19 @@ static func edge(zone: int, dir: Vector2) -> float:
 	var a = atan2(dir.x, dir.y)
 	if zone == TOWN:
 		return 33.4 + 1.67 * cos(4. * a)
-	return LIMITS[zone] + 3.86 * sin(a * 3. + zone) + 2.779 * cos(a * 5.) + 1.26 * sin(a * 9.)
+	var open = smoothstep(-.817, -.113, dir.normalized().y)
+	var r = lerpf(Country.INNER[zone], LIMITS[zone], open)
+	var edge0 = r + 3.86 * sin(a * 3. + zone) + 2.779 * cos(a * 5.) + 1.26 * sin(a * 9.)
+	return lerpf(edge0, maxf(66., edge0), smoothstep(.805, .915, dir.normalized().y))
 
 
 static func level(zone: int, local: Vector2) -> float:
+	if zone in FIELDS:
+		return Country.overland(zone, local, relief(zone, local))
+	return .0
+
+
+static func relief(zone: int, local: Vector2) -> float:
 	if zone >= 5 and zone <= 9:
 		var facing = local.rotated(zone * 1.61)
 		var arc = .59 * sin(facing.x * .137 + zone) * sin(.152 * facing.y)
@@ -245,6 +255,16 @@ static func bound(zone: int, p: Vector2) -> Vector2:
 			var d = v - center
 			if d.length_squared() < clump.z * clump.z:
 				v = center + (d.normalized() if d.length_squared() > .0001 else Vector2.UP) * clump.z
+		if v.length_squared() > 700.:
+			for clump in Country.OUTER:
+				var center = Vector2(clump.x, clump.y)
+				var offset = v - center
+				if offset.length_squared() < clump.z * clump.z:
+					v = (
+						center
+						+ (offset.normalized() if not offset.is_zero_approx() else Vector2.UP) * clump.z
+					)
+			v = Country.grotto(zone, v)
 	if zone == TOWN:
 		for wall in WALLS:
 			v = slide(v, wall)
@@ -281,7 +301,9 @@ static func suitable(zone: int, p: Vector2) -> bool:
 	if p.length() > edge(zone, p) - .19:
 		return false
 	if zone in FIELDS:
-		for clump in groves(zone):
+		if Country.grotto(zone, p).distance_to(p) > .01:
+			return false
+		for clump in groves(zone) + Country.OUTER:
 			if p.distance_to(Vector2(clump.x, clump.y)) < clump.z + 1.17:
 				return false
 	if zone == TOWN:

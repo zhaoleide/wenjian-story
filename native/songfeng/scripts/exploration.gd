@@ -1,0 +1,354 @@
+extends RefCounted
+## Optional side sites share the field's coordinate system. The route and the
+## fight are transient. Found caches, letters and the bell's timer survive travel.
+const Atlas = preload("res://scripts/atlas.gd")
+const C = Atlas.Country
+const Footpaths = preload("res://scripts/footpaths.gd")
+const FREE = -1
+const START = [0, 15, 24, 0, 0, 18, 30, 22, 34, 41]
+const MASK = (1 << C.VAULT) | (1 << C.TALE) | (1 << C.KING) | (1 << C.CACHE) | (1 << C.HIDDEN)
+const BLANK = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var finds = BLANK.duplicate()
+var waits = START.duplicate()
+var spots = BLANK.duplicate()
+var steps = BLANK.duplicate()
+var choices = BLANK.duplicate()
+var radius = 1
+var silk = 0
+var camp = C.CAMP
+var cleared = false
+var path = Footpaths.new()
+var route = PackedVector2Array()
+var target = FREE
+var stalled = .0
+
+
+func snapshot() -> Dictionary:
+	return {
+		"finds": finds.duplicate(),
+		"waits": waits.map(func(t): return ceili(t)),
+		"spots": spots.duplicate(),
+		"steps": steps.duplicate(),
+		"choices": choices.duplicate(),
+		"radius": radius,
+		"silk": silk
+	}
+
+
+func read(data: Dictionary, g) -> bool:
+	if not data.has("wild"):
+		return true
+	var d = data.wild
+	if not d is Dictionary:
+		return false
+	for pair in [["finds", MASK], ["waits", 180], ["spots", 2], ["steps", 3], ["choices", 2]]:
+		if not g.table(d, pair[0], 10, pair[1]):
+			return false
+		for k in [0, 3, 4]:
+			if d[pair[0]][k] != 0:
+				return false
+	for key in ["silk", "radius"]:
+		if not g.number(d.get(key)) or d[key] < 0 or d[key] > (2 if key == "radius" else 999999999):
+			return false
+	for z in Atlas.FIELDS:
+		if int(d.finds[z]) & ~MASK:
+			return false
+		var done = bool(int(d.finds[z]) & (1 << C.TALE))
+		if done != (d.choices[z] > 0) or (done and d.steps[z] != 3):
+			return false
+	finds = g.unpack(d.finds)
+	waits = g.unpack(d.waits)
+	spots = g.unpack(d.spots)
+	steps = g.unpack(d.steps)
+	choices = g.unpack(d.choices)
+	silk = int(d.silk)
+	radius = int(d.radius)
+	return true
+
+
+func set_radius(i: int) -> bool:
+	if i < 0 or i >= C.RANGES.size():
+		return false
+	radius = i
+	return true
+
+
+func reset():
+	camp = 0
+	cleared = false
+	cancel()
+
+
+func cancel():
+	target = FREE
+	route.clear()
+	stalled = .0
+
+
+func walking() -> bool:
+	return target != FREE
+
+
+func claimed(z: int, i: int) -> bool:
+	return z in Atlas.FIELDS and i >= C.VAULT and i <= C.HIDDEN and (finds[z] & (1 << i)) != 0
+
+
+func total(i: int) -> int:
+	var n = 0
+	for z in Atlas.FIELDS:
+		n += int(claimed(z, i))
+	return n
+
+
+func ready(z: int) -> bool:
+	return z in Atlas.FIELDS and waits[z] <= .0
+
+
+func tick(g, dt: float):
+	var z = g.zone
+	if waits[z] <= .0:
+		return
+	waits[z] = maxf(.0, waits[z] - dt)
+	if not waits[z]:
+		spots[z] = g.random.randi_range(0, 2)
+		g.events.append({"kind": "bell", "at": location(z, C.KING)})
+
+
+func location(z: int, i: int) -> Vector2:
+	if i == C.SECRET:
+		return Atlas.SECRETS[z]
+	if i == C.TALE:
+		var shift = [Vector2.ZERO, Vector2(12, -5), Vector2(15, 4), Vector2(15, 4)][steps[z]]
+		return C.site(z, i) + Vector2(shift.x * C.side(z), shift.y)
+	return C.site(z, i, spots[z])
+
+
+func available(g, i: int) -> bool:
+	if g.zone not in Atlas.FIELDS or i < 0 or i > C.SECRET or g.revive > 0.:
+		return false
+	if i == C.KING:
+		return ready(g.zone)
+	if i == C.SECRET:
+		return not g.journal.secrets & (1 << g.zone)
+	if i in [C.CACHE, C.HIDDEN, C.TALE]:
+		return not claimed(g.zone, i)
+	return true
+
+
+func guide(g, i: int) -> bool:
+	if not available(g, i):
+		return false
+	var line = path.plan(g.zone, g.pos, location(g.zone, i))
+	if line.is_empty():
+		return false
+	g.set_auto(false)
+	g.selected = null
+	g.closing_in = false
+	g.engaged = false
+	target = i
+	route = line
+	return true
+
+
+func move(g, dt: float):
+	var p = route[0]
+	var step = g.pos.move_toward(p, dt * 7.83)
+	var at = g.border(step)
+	if g.pos.distance_squared_to(at) < .00001 and at.distance_to(p) > .15:
+		stalled += dt
+	else:
+		stalled = .0
+	if stalled > .225:
+		route = path.plan(g.zone, at, location(g.zone, target))
+		stalled = .0
+		if route.is_empty():
+			cancel()
+		return
+	if not step.is_equal_approx(g.pos):
+		g.face = g.pos.direction_to(step)
+	g.pos = at
+	g.running = true
+	g.clip = "Run"
+	if at.distance_to(p) > .13:
+		return
+	route.remove_at(0)
+	if not route.is_empty():
+		return
+	var i = target
+	cancel()
+	g.running = false
+	g.clip = "Idle"
+	if i in [C.CAMP, C.WEST, C.EAST, C.VAULT, C.KING]:
+		g.auto_hunt = true
+		activate(g, i)
+
+
+func special() -> bool:
+	return camp in [C.VAULT, C.KING]
+
+
+func bonus() -> int:
+	return C.UPLIFT[camp] if camp > 0 else 0
+
+
+func reach() -> float:
+	if camp == C.VAULT:
+		return 6.84
+	if camp == C.KING:
+		return 10.
+	return C.RANGES[radius]
+
+
+func anchor(g) -> Vector2:
+	return location(g.zone, camp)
+
+
+func constrain(g, p: Vector2) -> Vector2:
+	if not g.auto_hunt or camp < 0 or walking():
+		return p
+	var c = anchor(g)
+	var distance0 = g.pos.distance_to(c)
+	if distance0 > reach() + .3:
+		return p
+	return c + (p - c).limit_length(reach())
+
+
+func landing(g):
+	cancel()
+	if g.zone not in Atlas.FIELDS:
+		return
+	var nearest = near(g)
+	if nearest != camp:
+		activate(g, nearest)
+	look(g)
+
+
+func near(g) -> int:
+	if g.pos.length() < 25.:
+		return 0
+	for i in [C.WEST, C.EAST, C.VAULT, C.KING]:
+		if i == C.KING and not ready(g.zone):
+			continue
+		if g.pos.distance_to(location(g.zone, i)) < (14. if i <= C.EAST else 6.5):
+			return i
+	return FREE
+
+
+func resume(g):
+	if camp != FREE and not cleared and g.pos.distance_to(anchor(g)) <= reach():
+		return
+	var closest = 0
+	for i in [1, 2]:
+		if g.pos.distance_to(location(g.zone, i)) < g.pos.distance_to(location(g.zone, closest)):
+			closest = i
+	if camp != FREE and not cleared:
+		closest = camp
+	if guide(g, closest):
+		g.auto_hunt = true
+
+
+func acquire(g, i: int):
+	var first = not claimed(g.zone, i)
+	finds[g.zone] |= 1 << i
+	var amount = 2
+	if i == C.KING:
+		waits[g.zone] = g.random.randi_range(96, 180)
+		amount = 6 if first else 3
+	elif i == C.VAULT:
+		amount = 4 if first else 1
+	elif i == C.TALE:
+		amount = 5
+	silk = mini(999999999, silk + amount)
+	g.grant("wander", amount, amount + 2, amount * 50)
+	g.events.back().silk = amount
+	g.events.back().place = i
+	g.events.back().first = first
+
+
+func answer(g, choice: int) -> bool:
+	var z = g.zone
+	if (
+		choice not in [0, 1]
+		or not available(g, C.TALE)
+		or steps[z] != 3
+		or g.pos.distance_to(location(z, C.TALE)) > 3.
+	):
+		return false
+	choices[z] = choice + 1
+	if choice == 0:
+		g.arts.herbs += 18
+	else:
+		g.arts.cores += 3
+	acquire(g, C.TALE)
+	return true
+
+
+func look(g):
+	var z = g.zone
+	if walking():
+		# Do not abandon a live fight for a point that is already nearby.
+		if (
+			camp != FREE
+			and g.pos.distance_to(anchor(g)) > (26. if camp == 0 else 19. if camp <= 2 else 11.)
+		):
+			activate(g, FREE)
+		if target == C.SECRET and not available(g, C.SECRET):
+			cancel()
+		return
+	if not g.auto_hunt:
+		var where = near(g)
+		if where != FREE and where != camp:
+			activate(g, where)
+		elif (
+			camp != FREE
+			and where == FREE
+			and g.pos.distance_to(anchor(g)) > (29. if camp == 0 else 20. if camp <= 2 else 10.)
+		):
+			activate(g, FREE)
+	for i in [C.CACHE, C.HIDDEN]:
+		if not claimed(z, i) and g.pos.distance_squared_to(location(z, i)) <= 5.76:
+			acquire(g, i)
+	if steps[z] < 3 and g.pos.distance_squared_to(location(z, C.TALE)) <= 5.76:
+		steps[z] += 1
+		g.events.append({"kind": "light", "step": steps[z], "at": g.pos})
+
+
+func activate(g, i: int):
+	if camp == i and not cleared:
+		return
+	g.thunder.reset()
+	g.settle()
+	for s in g.foes:
+		if s.hp > 0:
+			g.events.append({"kind": "retire", "id": s.id, "at": s.pos})
+	g.foes.clear()
+	g.boss = null
+	g.boss_ready = false
+	g.next_gate = .0
+	g.hazards.clear()
+	g.returns.clear()
+	g.pursuing = false
+	g.selected = null
+	g.count = 0
+	camp = i
+	cleared = false
+	if i == FREE:
+		return
+	g.prepare_wave()
+	g.events.append({"kind": "arrival", "place": i, "at": g.pos})
+	if i == C.KING:
+		g.spawn(-1)
+	else:
+		g.seed_wave()
+
+
+func finish(g):
+	acquire(g, camp)
+	g.boss = null
+	g.boss_ready = false
+	g.next_gate = .0
+	g.hazards.clear()
+	g.returns.clear()
+	g.set_auto(false)
+	g.engaged = false
+	cleared = true

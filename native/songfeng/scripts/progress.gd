@@ -22,6 +22,8 @@ const Cultivation = preload("res://scripts/cultivation.gd")
 var arts = Cultivation.new()
 const Runes = preload("res://scripts/runes.gd")
 var runes = Runes.new()
+const Exploration = preload("res://scripts/exploration.gd")
+var wild = Exploration.new()
 var hp: int
 var level = 1
 var xp = 0
@@ -389,6 +391,7 @@ func snapshot() -> Dictionary:
 		"patrol": patrol.snapshot(),
 		"arts": arts.snapshot(),
 		"runes": runes.snapshot(),
+		"wild": wild.snapshot(),
 		"families": styles,
 		"marks": traits,
 		"seals": seals.duplicate(),
@@ -503,6 +506,10 @@ func restore(data: Dictionary) -> bool:
 	var engravings = Runes.new()
 	if not engravings.read(data, self):
 		return false
+	var outskirts = Exploration.new()
+	if not outskirts.read(data, self):
+		return false
+	wild = outskirts
 	runes = engravings
 	patrol = circuit
 	arts = training
