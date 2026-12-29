@@ -161,7 +161,7 @@ func chart(h):
 		h.words("飞行中按 WASD 接手，Esc 返回起点", x + 207, top + 724, 15, h.DIM)
 
 
-func labels(h, air: bool):
+func labels(h, air: bool, occupied: Array = []):
 	var app = h.app
 	var camera = app.camera
 	var g = h.g
@@ -208,6 +208,7 @@ func labels(h, air: bool):
 		if skip and not active:
 			continue
 		points.append(p)
+		occupied.append(Rect2(p.x - 78., p.y - 19., 156., 43.))
 		var tone = h.GOLD if active else h.JADE
 		h.slot(Rect2(p.x - 76, p.y - 17, 152, 34), Color(h.VOID, .811), Color(tone, .516), 6.)
 		var name0 = Atlas.ROUTES[i] + "   " + str(roundi(dist)) + " 米"

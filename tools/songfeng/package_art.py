@@ -39,6 +39,7 @@ Blender 4.3.2
   output/songfeng/Shanhai.blend        全景静态地图，含 {count} 个摆件与八处地形
   output/songfeng/Songfeng.blend       松风台与周边山势
   output/songfeng/Finery.blend         云肩、点翠花钿、发束、披帛与 11 段剑招身法
+  output/songfeng/Travellers.blend    八位同道、八把兵器与四段市集动作
   output/songfeng/Regalia.blend        24 个独立的可穿戴部件
   output/songfeng/Set1 至 Set9.blend   九个地域套系，各含二十个可穿戴部件
   output/jianxian/yun-xingzhou.blend   角色、表情与 12 个动作
@@ -73,7 +74,7 @@ def inputs():
         raise ValueError("Missing game sources. Stage the native project and tools first.")
     files.update(
         OUT / (model + ".blend")
-        for model in models | {"Regalia", "Finery", "YunWardrobe", "Songfeng", "Shanhai"}
+        for model in models | {"Regalia", "Finery", "Travellers", "YunWardrobe", "Songfeng", "Shanhai"}
     )
     for index in range(1, 10):
         outfit = ART / "Robes" / f"Set{index}.glb"
@@ -89,7 +90,7 @@ def inputs():
         source(name)  # Validate geometry and texture hashes.
         if name.endswith((".gltf", ".bin")):
             files.add(OUT / "polyhaven" / name)
-    for name in ("Terrace.json", "Regalia.glb", "Finery.glb"):
+    for name in ("Terrace.json", "Regalia.glb", "Finery.glb", "Travellers.glb"):
         if (ROOT / OUT / name).read_bytes() != (ROOT / ART / name).read_bytes():
             raise ValueError(f"Source differs from Godot copy: {name}")
     for path in files:

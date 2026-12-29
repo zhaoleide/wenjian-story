@@ -4,7 +4,14 @@ var file = "user://terrace.json"
 var previous = "user://terrace-previous.json"
 var temporary = "user://terrace-writing.json"
 const DEFAULTS = {
-	"music": true, "sound": true, "shake": true, "quality": 1, "hints": true, "numbers": true, "night": false
+	"music": true,
+	"sound": true,
+	"shake": true,
+	"quality": 1,
+	"hints": true,
+	"numbers": true,
+	"night": false,
+	"visitors": true
 }
 var options = DEFAULTS.duplicate()
 var allow = true

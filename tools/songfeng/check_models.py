@@ -132,7 +132,7 @@ def inspect(path):
     found = {n["name"] for n in doc["nodes"] if "mesh" in n}
     assert not LANDMARKS.get(path.stem, set()) - found, (path.stem, found)
     regional = path.stem.startswith("Set")
-    clothing = path.stem in ("Regalia", "Finery") or regional
+    clothing = path.stem in ("Regalia", "Finery", "Travellers") or regional
     required = {"POSITION", "NORMAL", "COLOR_0", "TEXCOORD_0", "TEXCOORD_1"}
     if clothing:
         player = (ROOT / "native/songfeng/art/jianxian.glb").read_bytes()
@@ -177,6 +177,12 @@ def inspect(path):
                             part,
                             "joint flips",
                         )
+        elif path.stem == "Travellers":
+            assert found == {k + str(j) for j in range(8) for k in ("Guest", "Edge")}
+            assert {clip["name"] for clip in doc["animations"]} == {"Walk", "Bow", "Gather", "Rest"}
+            for clip in doc["animations"]:
+                joints = {doc["nodes"][t["target"]["node"]]["name"] for t in clip["channels"]}
+                assert joints == set(names)
         elif regional:
             assert found == {path.stem + name for name in garments}
             assert not doc.get("animations")
@@ -240,6 +246,7 @@ if __name__ == "__main__":
         assert not missing, missing
         sources.append(art / "Regalia.glb")
         sources.append(art / "Finery.glb")
+        sources.append(art / "Travellers.glb")
         sources.extend(art / "Robes" / f"Set{j}.glb" for j in range(1, 10))
     for file in sources:
         inspect(file)

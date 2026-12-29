@@ -1034,6 +1034,8 @@ func world_labels():
 		if focused:
 			diamond(p.x - w / 2. - 7, p.y - 2, 3.913, GOLD)
 			diamond(p.x + w / 2. + 7, p.y - 2, 3.913, GOLD)
+	travel.labels(self, false, occupied)
+	app.people.draw_labels(self, occupied)
 	if app.profile.options.numbers:
 		for n in glyphs:
 			if camera.is_position_behind(n.world):
@@ -1100,7 +1102,6 @@ func combat():
 				Color(ROSE, 0.)
 			)
 	world_labels()
-	travel.labels(self, false)
 	identity()
 	compass()
 	target_bar()
@@ -1209,18 +1210,19 @@ func pause():
 		["shake", "战斗运镜", p.shake],
 		["numbers", "伤害数字", p.numbers],
 		["hints", "入场操作提示", p.hints],
-		["night", "光照    L", "月夜" if p.night else "清晨"]
+		["night", "光照    L", "月夜" if p.night else "清晨"],
+		["visitors", "江湖同道 · 单机模拟", p.visitors]
 	]
 	var col = cx + 51.
 	words("偏  好", col, y - 10, 22, WHITE, BRUSH, -1)
 	for i in entries.size():
 		var entry = entries[i]
-		var center = y + 36. + i * 45.8
+		var center = y + 36. + i * 40.4
 		var state = entry[2]
 		var label = state if state is String else ("开" if state else "关")
 		words(entry[1], col, center, 17, WHITE, TEXT, -1)
-		button(entry[0], label, Rect2(cx + 268, center - 19, 130, 38), false, "", 18)
-		if i >= 2 and i < 7:
+		button(entry[0], label, Rect2(cx + 268, center - 17, 130, 34), false, "", 18)
+		if (i >= 2 and i < 7) or i == 8:
 			diamond(cx + 285, center, 4., JADE if state else Color(DIM, .355))
 	var x0 = cx - 400.
 	stroke(x0, cy + 181, cx + 400, cy + 181, Color(GOLD, .373))

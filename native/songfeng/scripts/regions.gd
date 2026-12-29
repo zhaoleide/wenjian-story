@@ -361,7 +361,15 @@ func town():
 			prop(k, "House", Vector2(17. * j, 11. * m), 0., -j * PI / 2.)
 			prop(k, "House", Vector2(9.6 * j, 21.5 * m), 0., PI if m == 1 else 0.)
 			prop(k, "Stall" if m * j < 0 else "Pottery", Vector2(8. * j, 10.5 * m), 0., -j * PI / 2.)
-			prop(k, "Wisteria" if m * j < 0 else "Maple", Vector2(4. * j, 16. * m), -.091, .36 * j, 1.047)
+			prop(
+				k,
+				"Wisteria" if m * j < 0 else "Maple",
+				Vector2(4. * j, 16. * m),
+				-.091,
+				.36 * j,
+				.829,
+				1.372
+			)
 			prop(k, "Garden", Vector2(4. * j, 16. * m), -.066, .481, 1.354)
 			for z in [6., 13., 19.]:
 				prop(k, "Lamp", Vector2(5.83 * j, z * m), -.163, 0., .896, 1., 65.)

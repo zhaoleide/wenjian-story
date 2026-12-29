@@ -33,6 +33,7 @@ var song = preload("res://scripts/ambience.gd").new()
 var game = Trial.new()
 var profile = Album.new()
 var actors = Node3D.new()
+var people = preload("res://scripts/travellers.gd").new()
 var companion = preload("res://scripts/familiar.gd").new()
 const Ledger = preload("res://scripts/ledger.gd")
 var ledger = Ledger.new()
@@ -109,6 +110,7 @@ func _ready():
 	add_child(ride)
 	ride.setup(land)
 	add_child(actors)
+	add_child(people)
 	add_child(hero)
 	rig = hero.find_children("*", "Skeleton3D", true, false)[0]
 	anim = hero.find_child("AnimationPlayer", true, false)
@@ -196,6 +198,7 @@ func apply_display():
 	land.quality(q)
 	land.water.set_shader_parameter("steps", [0, 14, 22][q] if camera_mode in ["flight", "soar"] else 0)
 	blades.simple = q == 0
+	people.configure(self)
 	if hud:
 		hud.queue_redraw()
 
@@ -268,6 +271,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false):
 	hud.begin()
 	sync(0.)
 	hero_pose(.001)
+	people.compose(camera, hero.position)
 	hud.queue_redraw()
 
 
@@ -281,6 +285,7 @@ func clean_world():
 	blades.wipe()
 	echo.wipe()
 	companion.clear()
+	people.clear()
 	for node in actors.get_children():
 		node.hide()
 		node.queue_free()
@@ -582,7 +587,7 @@ func tap(id: String):
 			profile.write(game)
 			if mode == "play":
 				hud.notice("松间月" if profile.options.night else "枫林晓", 1.36)
-		"quality", "music", "sound", "numbers", "shake", "hints":
+		"quality", "music", "sound", "numbers", "shake", "hints", "visitors":
 			if id == "quality":
 				profile.options.quality = (profile.options.quality + 1) % 3
 			else:
@@ -987,6 +992,7 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 		if mode == "play":
 			game.advance(step, move, holding)
 			sync(step)
+			people.step(step, self)
 			if game.patrol.ready():
 				game.patrol.advance()
 				depart()
@@ -999,6 +1005,7 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 			var left = hud.book.shine
 			camera.ceremony = smoothstep(.0, .5, hud.book.RITE_TIME - left) * smoothstep(.003, .502, left)
 			camera.aim(step, camera_mode, hero, game)
+		people.compose(camera, hero.position)
 		land.eye(camera.position, hero.position)
 	song.quiet = offscreen or mode == "pause"
 	song.tick(dt, mode == "play" and game.engaged, mode == "play" and game.running)
