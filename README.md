@@ -2,7 +2,7 @@
 
 上元节，云行舟赶回照水镇，去取和师姐一起订的两盏灯。灯铺掌柜记得两笔定钱，两枚手印，却说从没听过「沈照夜」这个名字。
 
-[在线游玩](https://zhaoleide.github.io/wenjian-story/) · [女剑仙](#女剑仙) · [自动挂机](#自动挂机) · [五界与副本](#五界归灯) · [操作](#操作) · [存档迁移](#存档和备份)
+[在线游玩](https://zhaoleide.github.io/wenjian-story/) · [女剑仙互动赏鉴](https://zhaoleide.github.io/wenjian-story/heroine/) · [角色与镜头](#女剑仙) · [自动挂机](#自动挂机) · [五界与副本](#五界归灯) · [操作](#操作) · [存档迁移](#存档和备份)
 
 这是一款单人离线 3D 仙侠动作角色扮演游戏。从 Git 克隆后，在工程目录依次运行 `npm ci` 和 `npm run build`。如果已下载带离线版的工程包，解压后就能玩。
 
@@ -10,9 +10,13 @@
 
 ## 女剑仙
 
+[打开云行舟的三维赏鉴页](https://zhaoleide.github.io/wenjian-story/heroine/)，拖动角色看正、侧、背面。点「疾行」或「横斩」后，可选 ¼ 倍速或拖动进度条看动作细节。赏鉴页独立加载，不读写游戏存档。点左上角的游戏名可进入游戏。
+
 山门默认选中 **女剑仙**。点「男剑客」可以切回原造型，游戏中按 **Esc → 存档并返回山门** 再选。两种外观都扮演云行舟。封面、头像、称呼和人物画卷会随选择变化。等级、装备与剧情沿用当前存档。
 
-- **近看**　读完开场纸笺，按 **B → 试衣镜 → 身上 → 近看**。拖动角色可以转身，点「全身」看服装和剑。切到「疾行」或「挥剑」可观察步态与剑招，点「图鉴」能预览不同套装。
+- **看正脸和全身**　新开局按两次 **E** 读完纸笺，按 **T** 或点右上角「正脸」。点「全身」看站姿和衣摆，拖动转到侧面或背面，点「正脸」回到面部。按 **T**、**Esc** 或移动即可返回。战斗、引路和挂机时先结束当前动作再近看。
+- **跟着角色走**　默认使用近距离第三人称镜头。按住鼠标左键立即拖动可转镜，滚轮缩放，WASD 沿画面方向移动。骑乘、御剑和战斗时镜头会拉远。按 **O** 可切换到俯视，浏览器会记住选择。挂机时也能拖动镜头。
+- **看动作和换装**　按 **B → 试衣镜 → 身上**，点「疾行」或「挥剑」可观察步态与剑招。点「图鉴」能预览不同套装。
 - **试骑**　按 **C** 打开坐骑谱，选中坐骑后点「试骑」。即使尚未解锁也能预览。
 - **保留选择**　外观偏好由当前浏览器单独记住，三卷存档共用。导出的存档仍可自由切换外观。禁用本地存储时，本页内仍可切换。
 
@@ -142,7 +146,10 @@
 
 | 目的 | 键鼠操作 |
 | --- | --- |
-| 移动、拉近或拉远镜头 | WASD、方向键或鼠标右键移动，滚轮调镜头 |
+| 移动 | WASD、方向键或鼠标右键。近景下按画面方向移动 |
+| 转镜和缩放 | 按下左键后立即拖动，或按住中键拖动。用滚轮缩放。也可用 `[` 和 `]` 转镜，`+` 和 `-` 缩放 |
+| 全身和正脸 | T 打开近照，拖动可绕角色旋转，点「全身」调整取景。T 或 Esc 返回 |
+| 跟随和俯视 | O 切换。两种镜头都可缩放，俯视固定朝北 |
 | 自动挂机 | U 或小地图下的「自动挂机」开关。移动或手动出招即可停止 |
 | 坐骑 | C 打开坐骑谱，X 上下骑，Z 换乘。触屏点小地图下的「坐骑」选择 |
 | 五界图 | Y 切换地界，查看地图、副本、神通与修行。触屏点「五界图」 |
@@ -157,7 +164,7 @@
 | 行记与山海图 | L 查看对白、追踪灯愿与风雷试炼，M 回访章节、切换重天 |
 | 系统 | H 操作指南，Esc 暂停或退出面板，F 切换全屏 |
 
-触屏可在左侧拖动移动，右侧长按普攻，点选法术、交互和对话选项。建议横屏游玩。手机尺寸与触控通过桌面浏览器模拟检查，尚未覆盖实体手机。
+触屏左侧拖动移动，右侧轻点普攻，按住不动可连斩。近景时在右侧拖动转镜，先把一根手指放在右侧，再双指捏合缩放。点「正脸」后，屏幕任意一侧都能转镜。点选法术、交互和对话选项。建议横屏游玩。手机尺寸与触控通过桌面浏览器模拟检查，尚未覆盖实体手机。
 
 ## 修行与分岔
 
@@ -262,7 +269,8 @@ npm run dev
 | [src/mirrorUI.ts](src/mirrorUI.ts)、[src/mountGallery.ts](src/mountGallery.ts) | 试衣镜、试穿对比、图鉴与三维展示 |
 | [src/mounts.ts](src/mounts.ts)、[src/mountModels.ts](src/mountModels.ts)、[src/mountFx.ts](src/mountFx.ts) | 坐骑解锁、速度、天赋、骨架、步态与特效 |
 | [src/stableUI.ts](src/stableUI.ts)、[src/mountGallery.ts](src/mountGallery.ts) | 坐骑谱、试骑、旋转与换乘 |
-| [src/scene.ts](src/scene.ts)、[src/world.ts](src/world.ts)、[src/effects.ts](src/effects.ts) | 三维场景、镜头、动画与特效 |
+| [src/camera.ts](src/camera.ts)、[src/cameraPointer.ts](src/cameraPointer.ts)、[src/atmosphere.ts](src/atmosphere.ts) | 跟随与近照、转镜手势、远山与景深 |
+| [src/scene.ts](src/scene.ts)、[src/world.ts](src/world.ts)、[src/effects.ts](src/effects.ts) | 三维场景、遮挡处理、动画与特效 |
 | [src/swordArts.ts](src/swordArts.ts)、[src/elementArts.ts](src/elementArts.ts)、[src/spiritArts.ts](src/spiritArts.ts) | 剑势、冰火、风雷和召唤技演出 |
 | [src/swing.ts](src/swing.ts)、[src/impact.ts](src/impact.ts)、[src/audio.ts](src/audio.ts) | 挥剑、受击动作、镜头与音效 |
 | [src/main.ts](src/main.ts)、[src/storyUI.ts](src/storyUI.ts)、[src/panels.ts](src/panels.ts) | 输入、剧情演出与菜单 |
@@ -288,7 +296,9 @@ npm run test:swarm-perf
 - `npm test` 运行战斗、成长、任务、存档和 Three.js 场景结构测试，自动纳入 `tools/*.test.mjs`。`balance` 使用固定种子对比走位、换装、施法和支线选择。
 - `npm run test:dungeons` 遍历 18 座副本的四档难度，逐段验证死亡重试、退出、读档和分支，报告写入 `output/dungeons.json`。
 - `npm run verify` 依次执行构建、单测、副本验证和离线浏览器测试。需要本机 Chrome 和 WebGL 2。测试涵盖旧档导入、风雷试炼、九域探索、群妖围攻、自动挂机、坐骑换乘、装备试穿、人间全灯愿通关和五界续篇。人间通关从空卷开始，可用上面的 `NO_SIDE=1` 命令另跑优先练雷法的纯主线路线。
+- `npm run build:viewer` 按角色骨架与动作自动计算取景范围，单独构建离线赏鉴页 `dist/heroine/index.html`。运行 `npm run test:viewer` 检查 12 组动作、慢放、逐帧、横竖屏操作和网站返回链接。推送到 main 时，GitHub Pages 会同时发布游戏与赏鉴页，并核对两个页面的内容。
 - `npm run test:heroine` 检查标题选角、离线载入、故事称呼、试衣镜近景、返回山门和刷新后读档。
+- `npm run test:camera` 检查近照与全身取景、拖动和缩放、键鼠走位、模拟触控、视角记忆和挂机时的手动转镜。截图写入 `output/camera/`。
 - `npm run test:auto-hunt` 在五种窗口尺寸下，从空卷验证按键和模拟触屏、挂机战斗、拾取、升级、暂停、手动接管与刷新读档。桌面场景还模拟后台计时、存储空间不足和同卷写入冲突。报告和截图写入 `output/auto-hunt/`。
 - `npm run test:realms` 打开构建出的离线 HTML，通过键鼠和模拟触屏操作。自然升级路线从模拟打完人间八章的 26 级角色开始，走完灵界三域和三座副本。魔、仙、神界的操作检查另用预设角色。报告和截图写入 `output/realms/`，检查网络请求、脚本异常和刷新后存档。
 - 可用 `SCENARIOS=swarm-storm,flight-1,flight-2,flight-3,flight-4 npm run test:realms` 单独检查群雷和跨域往返。游戏用固定步长推进，报告中的帧间隔取自浏览器实际渲染回调，另记录 WebGL 绘制次数与缓冲释放。比较性能时请使用同一设备、分辨率和渲染器。

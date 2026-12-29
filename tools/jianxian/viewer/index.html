@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07161d">
+<title>云行舟 · 女剑仙｜问剑山海 · 归灯</title>
+<link rel="icon" href="data:,">
+<style>__STYLE__</style>
+<body>
+<main>
+  <div class="lake"></div>
+  <header>
+    <a class="title"><img src="__LOGO__" alt="问剑山海"><b>归<br>灯</b></a>
+    <div class="tools">
+      <button id="reset" title="恢复初始视角（R）" aria-label="复位视角"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M2 4v7h7"/></svg><span>复位</span></button>
+      <button id="turn" title="自动旋转" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M10 17c-5-.5-8-2.5-8-5 0-3.1 4.5-5.4 10-5.4s10 2.3 10 5.4c0 2.4-2.6 4.1-6 4.8M7 13l4 4-4 3"/></svg><span>旋转</span></button>
+      <button id="zoom" aria-pressed="false" title="切换特写与全身（Z）"><svg viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="7.5"/><path d="m17 17 5 5M7.5 11H14M11 8v6"/></svg><span>近看</span></button>
+    </div>
+  </header>
+  <div class="name">
+    <h1>云行舟</h1>
+    <div class="seal">青崖弟子</div>
+  </div>
+  <section id="stage" aria-label="女剑仙三维模型，可拖动旋转">
+    <canvas id="model"></canvas>
+    <p id="status" role="status">正在载入女剑仙…</p>
+  </section>
+  <aside>
+    <h2>动作</h2>
+    <div id="actions" role="group" aria-label="动作选择"></div>
+    <p class="help">拖动旋转 · 滚轮缩放</p>
+  </aside>
+  <footer>
+    <div class="controls">
+      <button id="prev" title="上一式（←）" aria-label="上一式"><svg viewBox="0 0 24 24"><path d="M15.5 5 8.5 12l7 7"/></svg></button>
+      <button id="play" aria-label="暂停" title="播放或暂停（空格）"><svg viewBox="0 0 24 24"><path id="playicon" d="M7 4v16M17 4v16"/></svg></button>
+      <button id="next" title="下一式（→）" aria-label="下一式"><svg viewBox="0 0 24 24"><path d="M8.5 5 15.5 12l-7 7"/></svg></button>
+    </div>
+    <label class="timeline"><span id="label">驻足</span><input id="position" aria-label="逐帧查看" type="range" min="0" max="1000" step="1" value="0"></label>
+    <div class="rate" role="group" aria-label="播放速度">
+      <button data-rate="0.25" aria-label="四分之一速">¼×</button>
+      <button data-rate="0.5" aria-label="半速">½×</button>
+      <button data-rate="1" aria-label="原速" aria-pressed="true">1×</button>
+    </div>
+  </footer>
+</main>
+<script>__JS__</script>
+</body>
+</html>
