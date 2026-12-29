@@ -130,7 +130,7 @@ def inspect(path):
     found = {n["name"] for n in doc["nodes"] if "mesh" in n}
     assert not LANDMARKS.get(path.stem, set()) - found, (path.stem, found)
     regional = path.stem.startswith("Set")
-    clothing = path.stem == "Regalia" or regional
+    clothing = path.stem in ("Regalia", "Finery") or regional
     required = {"POSITION", "NORMAL", "COLOR_0", "TEXCOORD_0", "TEXCOORD_1"}
     if clothing:
         player = (ROOT / "native/songfeng/art/jianxian.glb").read_bytes()
@@ -139,7 +139,9 @@ def inspect(path):
             len(set(names)) == 57 and bind_names(doc) == names
         ), "Attachments must match the heroine rig"
         garments = {slot + str(j) for slot in ("Shawl", "Jade", "Blade", "Ring") for j in range(5)}
-        if regional:
+        if path.stem == "Finery":
+            assert found == {"Frostlocks", "Kingfisher", "CloudYoke", "SilkVeil"}
+        elif regional:
             assert found == {path.stem + name for name in garments}
             assert not doc.get("animations")
         else:
@@ -194,6 +196,7 @@ if __name__ == "__main__":
         missing = (required | set(LANDMARKS)) - {s.stem for s in sources}
         assert not missing, missing
         sources.append(art / "Regalia.glb")
+        sources.append(art / "Finery.glb")
         sources.extend(art / "Robes" / f"Set{j}.glb" for j in range(1, 10))
     for file in sources:
         inspect(file)

@@ -25,6 +25,10 @@ def check_armature():
     outfits = [m for m in actor.children if m.name[:-1] in ("Blade", "Ring", "Jade", "Shawl", "Realm")]
     assert len(outfits) == 24
     assert {m.name for m in outfits if m.visible_get()} == active
+    detail = {"Frostlocks", "Kingfisher", "CloudYoke", "SilkVeil"}
+    additions = [m for m in actor.children if m.name in detail]
+    assert {m.name for m in additions} == detail
+    outfits.extend(additions)
     for obj in outfits:
         assert obj.modifiers["Deform"].object == actor, obj.name
         for collection in obj.users_collection:

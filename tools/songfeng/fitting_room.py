@@ -57,6 +57,19 @@ def main():
         mesh.hide_viewport = False
         assert all(name in actor.data.bones for name in mesh.vertex_groups.keys())
     bpy.data.objects.remove(old, do_unlink=True)
+    with bpy.data.libraries.load(str(OUT / "Finery.blend"), link=False) as (refs, finery):
+        finery.objects = [
+            n for n in refs.objects if n in ("Kingfisher", "CloudYoke", "Frostlocks", "SilkVeil")
+        ]
+    head = row("点翠与发丝", scene.collection)
+    cloth = row("云肩与披帛 · 初境", scene.collection, True)
+    source = finery.objects[0].parent
+    for mesh in finery.objects:
+        group = head if mesh.name in ("Kingfisher", "Frostlocks") else cloth
+        group.objects.link(mesh)
+        mesh.parent = actor
+        mesh.modifiers["Deform"].object = actor
+    bpy.data.objects.remove(source, do_unlink=True)
     for area in bpy.context.screen.areas:
         if area.type == "VIEW_3D":
             area.spaces.active.region_3d.view_perspective = "CAMERA"

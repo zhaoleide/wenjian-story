@@ -18,7 +18,7 @@ void vertex() { local=VERTEX; }
 uniform float dusk=0.;
 
 void fragment(){
-    vec4 pixel = texture(atlas, UV);
+    vec4 pixel = textured ? texture(atlas, UV) : vec4(1.);
     if (flyaway && pixel.a < 0.235) discard;
     vec3 albedo = (textured ? pixel.rgb : COLOR.rgb) * tint;
     vec3 n = normalize(NORMAL);
@@ -37,19 +37,33 @@ void fragment(){
     } else if (family==2) {
         rgb=albedo*vec3(1.012,1.014,1.012);
     } else if (family==3) {
-        float glint=smoothstep(.60,.64,key)-smoothstep(.75,.847,key);
+        // Broad curved bands slide across the combed hair. UV fibres
+        // interrupt the reflected light so it separates into fine strokes.
+        float comb = n.y + .38*n.x + .31*n.z + .069*sin(local.y*12.+local.x*8.);
+        float glint=1.-smoothstep(.025,.20,abs(comb-.56));
+        float fibre = textured ? smoothstep(.003,.038,albedo.b) : .55;
+        float fall = smoothstep(.856,1.94,local.y);
         vec3 ink=albedo*mix(vec3(.71,.77,.89),vec3(1.16,1.14,1.21),lit);
         vec3 sky=vec3(.084,.156,.218)*max(0.,dot(n,vec3(-.87,.274,-.05)));
         vec3 gold=vec3(.297,.125,.067)*max(0.,dot(n,vec3(.84,.42,-.22)));
-        rgb=(ink+vec3(.028,.028,.044)*glint*smoothstep(.23,.72,n.y)+rim*(sky+gold))*mix(.34,1.,edge);
+        vec3 gloss=vec3(.042,.045,.069)*glint*(.21+fibre)*(.42+.58*fall);
+        gloss+=vec3(.014,.013,.023)*fibre*(1.-smoothstep(.0,.085,abs(comb+.19)));
+        rgb=(ink+gloss+rim*(sky+gold))*mix(.42,1.,edge);
     } else if (family==4) {
-        vec3 gilded=mix(vec3(.535,.448,.411),vec3(1.09,1.06,1.049),lit);
+        vec3 gilded=mix(vec3(.37,.297,.263),vec3(1.05,1.02,.986),smoothstep(-.27,.468,key));
+        float flash=pow(max(0.,dot(n,normalize(VIEW+vec3(.638,.647,-.35)))),42.);
         float shine=smoothstep(.706,.817,dot(n,vec3(-.33,.566,.74)));
         vec3 gloss=(.11+.26*shine)*vec3(1.,.842,.583)*(rim+.76*shine);
-        rgb=(albedo*gilded+gloss)*mix(.64,1.,edge);
+        rgb=(albedo*gilded+gloss*.72+vec3(.98,.83,.606)*flash)*mix(.64,1.,edge);
     } else {
-        vec3 silk=mix(vec3(.55,.614,.767),vec3(1.077,1.056,1.037),lit);
-        rgb=(albedo*silk+rim*vec3(.24,.34,.365)*(1.-.57*lit))*mix(.60,1.,edge);
+        // Diffuse folds plus a softer second lobe for the silk warp.
+        float sweep = smoothstep(-.44,.71,key);
+        vec3 silk=mix(vec3(.421,.499,.662),vec3(1.076,1.042,1.024),.658*sweep+.342*lit);
+        float lustre = pow(max(0.,dot(n,normalize(VIEW+vec3(-.714,.454,.051)))),13.);
+        float glancing = .5+.5*cos(local.y*15.+local.x*8.+3.1*n.x);
+        silk+=vec3(.187,.166,.141)*lustre*(.32+.68*glancing);
+        rgb=(albedo*silk+rim*vec3(.164,.271,.312)*(1.-.57*lit))*mix(.614,1.,edge);
+        if (family==7) rgb+=vec3(.082,.138,.138)*lustre*glancing;
     }
     if(family==6){
         float metal = smoothstep(.09,.25,key);
@@ -73,12 +87,14 @@ void fragment(){
         float fold=family==3?min(1.16,pow(luminance,.62)*3.74):luminance;
         vec3 dye=accent*(.054+fold*1.371)+vec3(.114,.096,.091)*fold;
         if(family==3)dye+=vec3(.135,.15,.238)*rim;
+        if(family==7) dye += vec3(.088,.145,.155)*fold;
         if(family==5){
             float brocade=pow(.5+.5*sin(UV.x*137.+cos(UV.y*177.)*1.4),15.);
             dye+=vec3(.097,.052,.029)*brocade*fold;
         }
         float weight = dye_ratio;
-        if(family==3) weight*=smoothstep(.09,.686,UV.y);
+        if(family==3 && textured) weight*=smoothstep(.09,.686,UV.y);
+        if(family==7) weight*=smoothstep(.007,.08,albedo.g-albedo.r);
         if(family==1) weight*=smoothstep(.02,.18,rgb.g-rgb.r);
         rgb=mix(rgb,dye,weight);
     }

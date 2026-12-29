@@ -123,6 +123,9 @@ func fit(rank: int, tiers: Array, schools = [0, 0, 0, 0]):
 				colour *= 1. + glow_stage * .131
 	var attire = tiers[2]
 	var jade = tiers[3]
+	# Large ceremonial collars and the sun mantle supply their own silhouette.
+	originals.CloudYoke.visible = rank == 0 and attire < 2
+	originals.SilkVeil.visible = rank < 3 and attire < 3
 	var sleeve = rgb(MANTLES[rank])
 	var dye = rgb(DYES[attire]) if attire >= 0 else sleeve
 	if styles[2] > 0 and attire >= 0:
@@ -145,7 +148,10 @@ func fit(rank: int, tiers: Array, schools = [0, 0, 0, 0]):
 			"SilkTie", "Belt":
 				mix0 = .873 if jade >= 0 or rank > 0 else .0
 				accent = rgb(DYES[jade]) if jade >= 0 else glow
-			"Locks", "Wisps":
+			"CloudYoke", "SilkVeil":
+				mix0 = .806 if rank > 0 or attire >= 0 else .0
+				accent = sleeve.lerp(dye, .32) if rank > 0 else dye
+			"Locks", "Wisps", "Frostlocks":
 				mix0 = [.0, .026, .083, .431, .814][rank]
 				accent = [
 					Vector3.ZERO,

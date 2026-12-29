@@ -34,6 +34,7 @@ SUITES = {
     "trophies": "TROPHIES 0 failures",
     "patrol": "PATROL 0 failures",
     "clearance": "CLEARANCE 0 intersections",
+    "finery": "FINERY 0 failures",
     "smoke": "SMOKE 0 problems",
     "shutdown": "CLOSE pending loot saved",
     "endurance": "ENDURANCE auto=true stale=0",

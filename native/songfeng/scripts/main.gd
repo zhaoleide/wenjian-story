@@ -95,13 +95,14 @@ func _ready():
 	ride.setup(land)
 	add_child(actors)
 	add_child(hero)
+	rig = hero.find_children("*", "Skeleton3D", true, false)[0]
+	Painting.adorn(rig)
 	Painting.paint(hero)
 	for mesh in hero.find_children("*", "MeshInstance3D", true, false):
 		hero_dyes.append(mesh.material_override)
 	face = hero.find_child("Face", true, false)
 	lashes = hero.find_child("Lashes", true, false)
 	anim = hero.find_child("AnimationPlayer", true, false)
-	rig = hero.find_children("*", "Skeleton3D", true, false)[0]
 	sword = rig.find_bone("Blade")
 	foot_l = rig.find_bone("FootL")
 	foot_r = rig.find_bone("FootR")
