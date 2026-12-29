@@ -86,7 +86,14 @@ python3 tools/songfeng/check_macos.py output/songfeng/问剑山海-松风台-Mac
 
 [战斗模拟](songfeng/scripts/trial.gd)、[本机存档](songfeng/scripts/save.gd)、[角色和场景](songfeng/scripts/main.gd)、[巡游航线](songfeng/scripts/flight.gd)分别维护。[测试](../tools/songfeng/tests)覆盖手动和自动技能、衣装与境界、全历练流程、首领预警、坏档恢复、菜单和鼠标操作、巡游与航线避障、退场时尚未拾取的掉落，以及半小时模拟。测试使用独立临时存档。
 
-[录制脚本](../tools/songfeng/capture/showcase.gd)使用独立演示角色，以固定步长逐帧输出。展示不同境界时会预设等级和装备，并安排首领站位。生成的视频适合检查画面与动作，实际帧率请在设备上查看。
+可选的三小时加速模拟会检查满级后是否仍有掉落，每分钟用一份新建角色数据读取存档并逐项比对。也可指定窗口尺寸，验证突破、换装和回放操作，并逐帧检查突破时剑尖是否始终可见。
+
+```bash
+godot --headless --path native/songfeng --script "$PWD/tools/songfeng/tests/endurance.gd" -- --probe --long
+godot --headless --path native/songfeng --script "$PWD/tools/songfeng/tests/advancement.gd" -- --probe --size=1512x982
+```
+
+[录制脚本](../tools/songfeng/capture/showcase.gd)使用独立演示角色，以固定步长逐帧输出。展示不同境界时会预设等级和装备，并安排首领站位。生成的视频适合检查画面与动作，实际帧率请在设备上查看。还可把四段突破演出放进[离线衣录](../tools/songfeng/README.md#离线衣录与工程包)，与五境换装图一起浏览。
 
 ```bash
 mkdir -p output/songfeng

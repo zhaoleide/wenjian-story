@@ -15,7 +15,7 @@ blender -b output/songfeng/YunWardrobe.blend --python-exit-code 1 --python tools
 
 - `fitting_room.py` 需要 `output/jianxian/yun-xingzhou.blend`。从 Git 开始时，先按[女剑仙制作说明](../../art/jianxian/README.md)安装依赖并运行 `npm run model:build`。创作工程 ZIP 已含这个文件和四张转换好的贴图，可直接运行上面的命令。
 - 打开 `output/songfeng/YunWardrobe.blend`，展开「境界」「装备」集合，同时切换显示器和相机图标。默认化神配仙品。隐藏全部境界集合可查看炼气。每组装备保留一套，也可单独显隐具体部件。切换初始长剑时先隐藏另一把剑。
-- 选中 `YunXingzhou` 骨架，在动作编辑器切换 12 个动作。检查脚本在每个动作的 5 个时间点计算所有部件的变形范围，能发现错绑和异常位移。衣料交叠还需目视检查。
+- 选中 `YunXingzhou` 骨架，在动作编辑器切换 16 个动作。[ceremony.py](ceremony.py) 为四次突破额外制作了 Lotus、Phoenix、Moon 和 Sun 四段动作，每段 156 帧，60 帧每秒。检查脚本在每个动作的 5 个时间点计算所有部件的变形范围，能发现错绑和异常位移。衣料交叠还需目视检查。
 - 游戏使用 `native/songfeng/art/Regalia.glb` 和 `jianxian.glb`。重建后从 `output/songfeng/Regalia.glb` 和 `assets/jianxian.glb` 复制相应文件。保留骨骼名、动作名、形态键与同名 `.import` 设置。实时发色、衣料、剑光、日夜与技能以 Godot 为准。
 
 ## 地图与生物
@@ -43,7 +43,7 @@ blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemb
 blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/songfeng/check_blend.py
 ```
 
-0.3.0 完整的 `Shanhai.blend` 包含 3,234 个静态摆件与三处地形，重复物件共享网格。材质预览或渲染视图可查看打包的贴图。角色、天气、水面特效、动态草叶与战斗由游戏实时绘制。无图形模式导出会省略花草实例。给 `assemble.py` 加 `-- --world --proof` 可额外渲染一张全景。
+0.3.1 完整的 `Shanhai.blend` 包含 3,234 个静态摆件与三处地形，重复物件共享网格。材质预览或渲染视图可查看打包的贴图。角色、天气、水面特效、动态草叶与战斗由游戏实时绘制。无图形模式导出会省略花草实例。给 `assemble.py` 加 `-- --world --proof` 可额外渲染一张全景。
 
 | 工具 | 用途 |
 | --- | --- |
@@ -52,7 +52,7 @@ blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/son
 | [settlement.py](settlement.py)、[artisan.py](artisan.py) | 民居、摊位、匠人、熔炉、问道碑与凌霄剑柱 |
 | [spirits.py](spirits.py)、[bestiary.py](bestiary.py)、[crane.py](crane.py)、[sword.py](sword.py) | 妖灵、首领、丹顶鹤与御剑 |
 | [forge.py](forge.py)、[layout.py](layout.py) | 几何工具、场景坐标 |
-| [check_models.py](check_models.py) | 默认检查 43 个场景和生物模型，再校验换装文件的 24 个部件、骨骼顺序与权重 |
+| [check_models.py](check_models.py) | 默认检查 43 个场景和生物模型，再校验换装文件的 24 个部件、骨骼顺序、权重和四段突破动作 |
 | [test.py](test.py)、[package_mac.py](package_mac.py) | 14 组行为测试及 Mac 试玩包导出 |
 
 空间以米计，glTF 使用 Y 轴向上、角色面向 +Z 的局部坐标。Blender 源文件中对应 `(x, -z, y)`。每件摆件的角度以度为单位，围绕竖轴旋转，`vertical` 指定额外的高度缩放。场景网格的 `COLOR_0` 保存顶点颜色，第一套 UV 对应贴图。导出后用 `round(UV2.x * 16)` 选择表面类型，用 `1 - UV2.y` 还原顶点遮蔽。[land.gd](../../native/songfeng/scripts/land.gd) 按部件名分配材质。
@@ -68,12 +68,23 @@ python3 tools/songfeng/catalogue/build.py output/songfeng/catalogue preview/松�
 node tools/songfeng/catalogue/test.mjs
 ```
 
+要加入四段可独立回放的突破演出，先安装提供 `ffprobe`、`ffmpeg`、H.264 和 AAC 编码器的 FFmpeg。用下列命令录制并打包。`--movie` 接受 [showcase.gd](capture/showcase.gd) 以每秒 24 帧直接录制、保留片头和游戏声音的 AVI。省略 `--robes-only` 会在四段演出之后继续录制换装、御剑和首领战，衣录仍只截取四次突破。播放默认静音，可在播放器内打开声音。
+
+```bash
+godot --path native/songfeng --resolution 1280x800 --fixed-fps 24 \
+  --write-movie "$PWD/output/songfeng/robes.avi" \
+  --script "$PWD/tools/songfeng/capture/showcase.gd" -- --probe --robes-only
+python3 tools/songfeng/catalogue/build.py output/songfeng/catalogue preview/松风台-五境衣录.html \
+  --movie output/songfeng/robes.avi
+node tools/songfeng/catalogue/test.mjs preview/松风台-五境衣录.html --movies
+```
+
 在 Git 仓库中生成上述文件、[打好 Mac 版](../../native/README.md#开发与打包)并将新增源文件加入 Git 后，可以生成附有引擎和第三方许可的创作工程。该命令只读取指定的源码目录、模型、贴图与场景数据。
 
 ```bash
 python3 tools/songfeng/check_models.py
 python3 tools/songfeng/test.py
-python3 tools/songfeng/package_art.py preview/问剑山海-松风台-0.3.0-工程.zip \
+python3 tools/songfeng/package_art.py preview/问剑山海-松风台-0.3.1-工程.zip \
   --mac output/songfeng/问剑山海-松风台-Mac.zip
 ```
 

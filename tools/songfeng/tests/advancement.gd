@@ -137,6 +137,19 @@ func run():
 	app.rehearsal = true
 	root.add_child(app)
 	app.set_process(false)
+	# DisplayServerHeadless ignores --resolution. Set the window directly so
+	# Control layout and unprojection both use the aspect ratio under test.
+	for option in OS.get_cmdline_user_args():
+		if option.begins_with("--size="):
+			var dims = option.trim_prefix("--size=").split("x")
+			if dims.size() != 2 or not dims[0].is_valid_int() or not dims[1].is_valid_int():
+				print("FAIL expected --size=WIDTHxHEIGHT")
+				quit(1)
+				return
+			var requested = Vector2i(int(dims[0]), int(dims[1]))
+			root.size = requested
+			check(root.size == requested, "test window size")
+			print("Window ", root.size, " canvas ", root.get_visible_rect().size)
 	var g = app.game
 	await refresh()
 	click("realm")

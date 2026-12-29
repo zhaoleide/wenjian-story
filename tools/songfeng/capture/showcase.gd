@@ -143,23 +143,42 @@ func portrait():
 	camera.pitch = .018
 	camera.radius = 1.911
 	camera.desired = 1.911
-	slate.write("问剑山海 · 松风台", "云行舟    /    0.3.0")
+	slate.write(
+		"问剑山海 · 松风台", "云行舟    /    " + str(ProjectSettings.get_setting("application/config/version"))
+	)
 	for i in 46:
 		camera.yaw = lerpf(.281, -.192, smoothstep(.0, 1., i / 46.))
 		camera.desired = 1.911 + .351 * pow(i / 46., 2.)
 		await shot(1)
-	camera.pitch = .054
-	camera.radius = 5.728
+	app.tap("back")
+	app.tap("realm")
+	app.camera_mode = "photo"
+	app.hidden = true
+	camera.pitch = .042
+	camera.radius = 6.119
 	camera.desired = camera.radius
+	camera.v_offset = .115
 	for r in 5:
 		robe(r)
+		app.tap("form" + str(r))
+		if r == 3:
+			app.tap("night")
+		if r:
+			app.tap("replay")
 		var label = g.SKILLS[r + 4] if r else "松风初试"
 		slate.write(g.REALMS[r] + "    " + g.ROBES[r], str(g.LEVELS[r]) + " 级     /     " + label)
-		for j in 32:
-			camera.yaw = .291 * sin((j + 32 * r) * .055 - .779)
-			camera.desired = 5.732 + .357 * r / 4.
+		var duration = 72 if r else 32
+		for j in duration:
+			var phase = float(j) / duration
+			var room = sin(PI * phase) if r else 0.
+			camera.yaw = -.086 + .275 * sin((frame - 57) * .026)
+			camera.desired = 6.119 + room * (1.416 if r == 4 else .475)
+			camera.v_offset = .115 + room * (.401 if r == 4 else .154)
 			await shot(1)
+	camera.v_offset = 0.
 	app.tap("back")
+	app.tap("night")
+	app.lighting(.0)
 	robe(0)
 	slate.write()
 
@@ -281,6 +300,15 @@ func battle():
 	app.tap("auto")
 	await shot(66)
 	app.home()
+	app.tap("realm")
+	await shot(22)
+	app.tap("form2")
+	await shot(28)
+	app.tap("dress")
+	await shot(33)
+	app.tap("form4")
+	app.tap("dress")
+	app.tap("back")
 	await shot(46)
 
 
@@ -297,8 +325,10 @@ func run():
 	root.add_child(slate)
 	slate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await portrait()
-	await story()
-	await battle()
+	print("Rites complete at ", frame)
+	if not OS.get_cmdline_user_args().has("--robes-only"):
+		await story()
+		await battle()
 	print("Finish ", frame, " at ", g.level, " result ", g.result)
 	await app.song.release_audio()
 	app.queue_free()

@@ -28,6 +28,47 @@ try {
   }
   assert.equal(await title(), '金乌临世')
   await shot('all')
+  const watch = page.locator('#watch')
+  const cinema = page.locator('#cinema')
+  const video = page.locator('#clip')
+  const chapters = page.locator('#chapters button')
+  const movies = await watch.isVisible()
+  if (process.argv.includes('--movies')) assert.ok(movies, 'missing embedded performances')
+  const playing = async () => {
+    await page.waitForFunction(() => {
+      const v = document.getElementById('clip')
+      return !v.paused && v.readyState >= 2 && v.currentTime > 0 && !v.error
+    })
+    const info = await video.evaluate(v => [v.duration, v.videoWidth, v.videoHeight, v.muted, v.loop])
+    assert.ok(info[0] > 2.8 && info[0] < 2.9)
+    assert.deepEqual(info.slice(1), [1024, 640, true, true])
+  }
+  if (movies) {
+    await watch.click()
+    await playing()
+    assert.equal(await page.locator('#subtitle').innerText(), '化神 · 金乌临世')
+    assert.equal(await chapters.count(), 4)
+    const sources = new Set()
+    for (const chapter of await chapters.all()) {
+      await chapter.click()
+      await playing()
+      const clip = await video.evaluate(v => v.currentSrc.slice(6400, 7300))
+      assert.ok(!sources.has(clip))
+      sources.add(clip)
+      assert.equal(await chapter.getAttribute('aria-pressed'), 'true')
+      assert.ok((await page.locator('#subtitle').innerText()).startsWith(await chapter.innerText()))
+    }
+    await video.evaluate(v => {
+      v.pause()
+      v.currentTime = 1.1
+    })
+    await page.waitForFunction(() => !document.getElementById('clip').seeking)
+    await cinema.screenshot({ path: folder + '/video.png' })
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.getElementById('clip').getAttribute('src'))
+    assert.ok(await video.evaluate(v => v.paused))
+    assert.equal(await title(), '金乌临世')
+  }
   await page.locator('#compare').hover()
   await page.mouse.down()
   assert.equal(await title(), '青玉行舟')
@@ -81,6 +122,14 @@ try {
   assert.equal(await title(), '金乌临世')
   await page.setViewportSize({ width: 320, height: 590 })
   await shot('compact')
+  if (movies) {
+    await watch.click()
+    await playing()
+    assert.equal(await cinema.evaluate(el => el.clientWidth >= el.scrollWidth), true)
+    await cinema.screenshot({ path: folder + '/clip-phone.png' })
+    await page.locator('#leave').click()
+    assert.ok(!(await cinema.isVisible()))
+  }
   await page.locator('#showall').click()
   await line('narrow')
   assert.ok(
@@ -92,7 +141,10 @@ try {
   await page.locator('#dismiss').click()
   assert.ok(!(await gallery.isVisible()))
   assert.deepEqual(errors, [])
-  console.log('CATALOGUE · 60 decoded poses, 4 sizes, lineup, keys, pointer comparison and zero external requests')
+  console.log(
+    'CATALOGUE · 60 decoded poses, 4 sizes, lineup, keys, pointer comparison and zero external requests ·',
+    movies ? '4 clips' : 'stills'
+  )
 } finally {
   await browser.close()
 }
