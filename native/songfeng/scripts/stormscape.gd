@@ -37,7 +37,7 @@ func build(r):
 	r.prop(K, "TempestGate", Vector2(112, 112), -.19, 0., 1., 1., 196.)
 	var top = r.prop(K, "SummitDial", Plain.SUMMIT, .04, 0., 1., 1., 217.)
 	# Leave the floor intact while fading the orbit or railings in front of the player.
-	top.find_child("Altar", true, false).set_instance_shader_parameter("walkable", true)
+	top.find_child("Altar", true, false).material_override = r.land.deck
 	dial = top.find_child("Meridian", true, false)
 	pearl = top.find_child("Lodestar", true, false)
 	r.land.rain.conductor(top, Vector3(0, 10, 0))
@@ -59,9 +59,14 @@ func build(r):
 		batch(r, model, p, pose, 48.)
 		r.ceiling(model, root + Atlas.ORIGINS[K], scale0, 1.)
 	plant(r)
+	flush(r, K)
+
+
+# Flush once per district. Keep batches spatial so distant foliage can be culled.
+func flush(r, zone):
 	for name0 in groups:
 		var raw = source[name0]
-		var short = name0 in ["GoldenReed", "BlueOrchid", "Grass", "AmberLily", "SpringIris"]
+		var short = name0 == "Grass" or name0 in r.botany.NATIVE
 		for part in raw.find_children("*", "MeshInstance3D", true, false):
 			for cell in groups[name0].values():
 				var batch0 = MultiMesh.new()
@@ -81,7 +86,7 @@ func build(r):
 				patch.visibility_range_end = 43. if short else 147.
 				patch.visibility_range_end_margin = 4.
 				patch.lod_bias = .32
-				r.zones[K].add_child(patch)
+				r.zones[zone].add_child(patch)
 				if short:
 					r.layers.append([patch, 43.])
 		raw.free()
@@ -99,14 +104,17 @@ func batch(r, model, p, pose, span):
 	groups[model][key0].append(pose)
 
 
-func grasses(r, cells):
+func grasses(r, cells, zone := K):
+	if cells.is_empty():
+		return
 	var meadow = r.botany.scatter
 	var brush = meadow.tufts(true)
 	var mat = ShaderMaterial.new()
 	mat.shader = meadow.BRUSH
-	mat.set_shader_parameter("zone", K)
-	mat.set_shader_parameter("prairie", true)
-	mat.set_shader_parameter("plain_origin", Atlas.xz(Atlas.ORIGINS[K]))
+	mat.set_shader_parameter("zone", zone)
+	mat.set_shader_parameter("prairie", zone == K)
+	mat.set_shader_parameter("autumn", zone == 2 or zone == 6 or zone == 9)
+	mat.set_shader_parameter("plain_origin", Atlas.xz(Atlas.ORIGINS[zone]))
 	r.stalks.append(mat)
 	var random = RandomNumberGenerator.new()
 	random.seed = 1747
@@ -126,7 +134,7 @@ func grasses(r, cells):
 		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		patch.visibility_range_end = 42.
 		patch.visibility_range_end_margin = 3.
-		r.zones[K].add_child(patch)
+		r.zones[zone].add_child(patch)
 		r.layers.append([patch, 42.])
 
 
@@ -187,7 +195,7 @@ func channel(r):
 	stream.add_child(ribbon)
 	for z in Plain.BRIDGES:
 		var bridge = r.prop(K, "RainSpan", Vector2(Plain.RIVER_X, z), .0, .0, 1., 1., 165.)
-		bridge.find_child("Causeway", true, false).set_instance_shader_parameter("walkable", true)
+		bridge.find_child("Causeway", true, false).material_override = r.land.deck
 		for side in [-1, 1]:
 			for t in [-1, 1]:
 				r.land.air.source(K, bridge.to_global(Vector3(t * 8., 3.56, side * 3.62)))

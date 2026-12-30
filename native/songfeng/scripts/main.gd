@@ -1410,8 +1410,9 @@ func hero_pose(dt: float):
 		light = Vector3(fx.high_colour.r, fx.high_colour.g, fx.high_colour.b) * fx.resonance
 	var lantern = land.air.nearby(hero.position + Vector3.UP * 1.38)
 	wardrobe.tick(time, light, lantern)
-	land.lacquer.set_shader_parameter("aura", light)
-	land.lacquer.set_shader_parameter("origin", blades.to_global(blades.arts.pivot))
+	for mat in [land.lacquer, land.deck]:
+		mat.set_shader_parameter("aura", light)
+		mat.set_shader_parameter("origin", blades.to_global(blades.arts.pivot))
 	for dye in hero_dyes:
 		dye.set_shader_parameter("aura", light)
 		dye.set_shader_parameter("lantern", lantern)

@@ -12,7 +12,7 @@ uniform sampler2D spring: source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D silk: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float dusk=0.0;
 uniform float camera_space=0.;
-instance uniform bool walkable=false;
+uniform bool walkable=false;
 uniform vec3 spirit_light=vec3(0.);
 uniform vec3 surge=vec3(0.);
 uniform vec3 contact_glow=vec3(0.);

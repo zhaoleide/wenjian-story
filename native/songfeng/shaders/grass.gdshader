@@ -27,6 +27,8 @@ void vertex(){
 	if(zone==5){ deep*=.72;mid=vec3(.053,.17,.107);gold=vec3(.419,.513,.116); }
 	if(zone==6){ mid=vec3(.24,.227,.211);gold=vec3(.95,.496,.48); }
 	if(zone==7){ deep=vec3(.006,.027,.061);mid=vec3(.031,.115,.176);gold=vec3(.267,.379,.641); }
+	if(zone==8){ deep=vec3(.106,.187,.291);mid=vec3(.281,.446,.479);gold=vec3(.818,.93,1.); }
+	if(zone==9){ deep=vec3(.071,.016,.037);mid=vec3(.272,.116,.071);gold=vec3(.672,.348,.091); }
 	if(prairie){
 		float warm=smoothstep(61.,142.,pos.z-plain_origin.y)+.74*(1.-smoothstep(-101.,-51.,pos.z-plain_origin.y));
 		float ash=smoothstep(48.,132.,pos.x-plain_origin.x);

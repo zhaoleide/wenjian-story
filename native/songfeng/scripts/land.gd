@@ -32,6 +32,7 @@ var key: DirectionalLight3D
 var habitat: Node3D
 var distant: Node3D
 var lacquer: ShaderMaterial
+var deck: ShaderMaterial
 var leaves: ShaderMaterial
 var props: Dictionary = {}
 var details = []
@@ -105,6 +106,10 @@ func _ready():
 	lacquer.set_shader_parameter("silk", preload("res://art/brocade.png"))
 	lacquer.set_shader_parameter("grain", preload("res://art/lands.png"))
 	lacquer.set_shader_parameter("court", preload("res://art/court.webp"))
+	# Walkable surfaces share one variant. An instance uniform here would
+	# reserve a global shader slot for every individual roof, plant and actor.
+	deck = lacquer.duplicate()
+	deck.set_shader_parameter("walkable", true)
 	leaves = shader(preload("res://shaders/maple.gdshader"))
 	leaves.set_shader_parameter("foliage", preload("res://art/maple.webp"))
 	for kind in SCANS:
@@ -177,7 +182,7 @@ func carving(model: String, horizon: bool, shadowless: bool) -> Node3D:
 
 func hour(amount: float):
 	dusk = amount
-	for m in [heavens, lacquer, leaves, water] + natural.values():
+	for m in [heavens, lacquer, deck, leaves, water] + natural.values():
 		m.set_shader_parameter("dusk", dusk)
 	tracks.material_override.set_shader_parameter("dusk", amount)
 	regions.hour(amount)
@@ -213,8 +218,10 @@ func wind(t: float):
 	air.wind(t)
 	rain.wind(t)
 	regions.plain.wind(t, dusk, rain.flash)
+	regions.outlands.wind(t, dusk)
 	leaves.set_shader_parameter("breeze", t)
 	lacquer.set_shader_parameter("breeze", t)
+	deck.set_shader_parameter("breeze", t)
 	for mat in regions.sway:
 		mat.set_shader_parameter("breeze", t)
 
@@ -239,7 +246,7 @@ func eye(camera_pos: Vector3, actor: Vector3):
 	var site = 0
 	for i in range(1, Atlas.ORIGINS.size()):
 		var d = actor.distance_squared_to(Atlas.ORIGINS[i])
-		if i == Atlas.Storm.ZONE:
+		if Atlas.expanded(i):
 			var local = Atlas.local_point(i, actor)
 			var margin = maxf(0., local.length() - Atlas.edge(i, local))
 			d = pow(Atlas.LIMITS[i] + margin, 2.)
@@ -260,6 +267,7 @@ func eye(camera_pos: Vector3, actor: Vector3):
 	env.glow_hdr_threshold = lerpf(1.08, .918, dusk) - .206 * storm
 	heavens.set_shader_parameter("abyss", site == 12)
 	heavens.set_shader_parameter("local_tint", tone)
+	deck.set_shader_parameter("local_tint", tone)
 	lacquer.set_shader_parameter("local_tint", tone)
 	water.set_shader_parameter("local_tint", tone)
 	for m in natural.values():
@@ -268,14 +276,15 @@ func eye(camera_pos: Vector3, actor: Vector3):
 	var base = Color("#d4deea").srgb_to_linear()
 	var wash = base.lerp(air.hue, .451 * air.density)
 	var mist = Vector3(wash.r, wash.g, wash.b)
-	for mat in [lacquer, leaves, heavens]:
+	for mat in [lacquer, deck, leaves, heavens]:
 		mat.set_shader_parameter("mist", mist)
 	var sun = Color("#ffe7ca").lerp(Color("#95c8ff"), dusk)
 	key.light_color = sun.lerp(sun * Color(tone.x, tone.y, tone.z), .61)
 	key.light_color = key.light_color.lerp(Color("#adcffb"), storm * .62)
 	key.light_energy = lerpf(.908, .422, dusk) * (1. - .249 * storm) + .723 * spark
-	lacquer.set_shader_parameter("storm", storm)
-	lacquer.set_shader_parameter("lightning", spark)
+	for mat in [lacquer, deck]:
+		mat.set_shader_parameter("storm", storm)
+		mat.set_shader_parameter("lightning", spark)
 	var eye_level = actor + Vector3.UP * 1.36
 	var dist = camera_pos.distance_to(eye_level)
 	var wide = smoothstep(10.4, 35., dist)

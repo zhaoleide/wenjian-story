@@ -195,6 +195,10 @@ static func destination(id: int) -> Vector3:
 	return world(DISTRICTS[id], STOPS[id])
 
 
+static func expanded(zone: int) -> bool:
+	return zone == TOWN or zone in FIELDS
+
+
 static func edge(zone: int, dir: Vector2) -> float:
 	if zone == Storm.ZONE:
 		return Storm.coast(dir)
@@ -204,7 +208,10 @@ static func edge(zone: int, dir: Vector2) -> float:
 static func level(zone: int, local: Vector2) -> float:
 	if zone in FIELDS:
 		var base = Country.overland(zone, local, relief(zone, local))
-		return Storm.highlands(local, base) if zone == Storm.ZONE else P.height(zone, local, base)
+		if zone == Storm.ZONE:
+			return Storm.highlands(local, base)
+		var h = P.height(zone, local, base)
+		return h if local.length_squared() < 2809. else District.at(zone).terrace(local, h)
 	return .0
 
 

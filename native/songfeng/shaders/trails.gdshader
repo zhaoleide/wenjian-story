@@ -45,19 +45,37 @@ void fragment(){
 	float branch=abs(p.y+sin(p.x*.169)*5.53+p.x*.47);
 	float width=min(path,branch)+2.47*mottle+1.298*small;
 	float lane=1.-smoothstep(2.21,5.96,width);
+	// The packed land survey stores metres to the closest lane or bridge.
+	float approach_road=1.-smoothstep(1.67,3.86,UV.y+.82*(small-.5)+.93*(mottle-.5));
+	lane=mix(lane,approach_road,smoothstep(24.,54.,length(p)));
 	vec3 slabs=road*vec3(1.11,1.45,1.64)*mix(.83,1.28,cloud);
 	vec3 dust=ground*vec3(1.837,1.771,1.499);
 	float paved=smoothstep(.169,.783,cloud)*smoothstep(.0,.463,small);
 	c=mix(c,mix(dust,slabs,.694*paved),lane*.931);
 	if(zone==4){
 		vec2 a=abs(p);
-		float b=min(a.x,a.y)+mottle*.212;
+		float b=UV.y+.118*(mottle-.5);
+		b=min(b,min(a.x,abs(a.y))+(smoothstep(28.,48.,length(a))*4.));
 		float curb=1.-smoothstep(.0,.048,abs(b-3.069));
 		float clean=1.-smoothstep(3.1,3.22,b);
 		vec3 block=stones*vec3(.767,1.031,1.124)*(.841+.351*cloud);
 		c=mix(c,mix(block,slabs*1.052,clean)+curb*vec3(.11,.089,.049),smoothstep(.01,2.17,border+cloud*3.-.861));
 		float shade=1.-smoothstep(.5,3.,min(abs(a.x-16.),abs(a.y-21.)));
-		c*=1.-shade*.28;
+		c*=1.-shade*.28*(1.-smoothstep(22.,36.,length(a)));
+		float garden=smoothstep(4.1,7.4,UV.y+cloud*.87+small*.6)*smoothstep(17.,23.,UV2.y);
+		float verge=smoothstep(10.,15.,UV2.x)*smoothstep(26.,44.,length(p));
+		vec3 lawn=mix(vec3(.073,.174,.118),vec3(.419,.377,.152),cloud)*(.14+3.46*grain);
+		c=mix(c,lawn,verge*garden*.916);
+		vec2 court=p-vec2(156.,-108.);
+		float radius=length(court);
+		float ring=1.-smoothstep(.02,.115,min(abs(radius-8.),abs(radius-13.)));
+		float bloom=cos(8.*atan(court.y,court.x));
+		float badge=1.-smoothstep(.08,.219,abs(radius-10.31-1.61*bloom));
+		c=mix(c,mix(slabs,stones,.347),1.-smoothstep(14.,15.,radius));
+		c=mix(c,vec3(.582,.308,.106),max(ring,badge)*(.774+.21*small));
+		float borderstone=1.-smoothstep(10.5,12.2,UV2.x);
+		c=mix(c,slabs*vec3(.739,.853,.922),borderstone);
+		c+=vec3(.223,.176,.064)*(1.-smoothstep(.05,.124,abs(UV2.x-10.61)));
 	}
 	float fissure=noise(p*.169+vec2(.92*mottle,.58*small));
 	float cracks=1.-smoothstep(.0,.036,abs(fissure-.512));
@@ -126,6 +144,14 @@ void fragment(){
 		c*=1.-seam*.641;
 		c+=vec3(.35,.064,.015)*seam*smoothstep(.5,.67,small);
 		c*=1.-.819*cracks;
+	}
+	if(zone!=7 && zone!=4){
+		float bank=1.-smoothstep(9.1,13.8,UV2.x+1.86*small+.81*cloud);
+		vec3 gravel=zone==8?vec3(.467,.618,.746):zone==9?vec3(.277,.107,.087):vec3(.101,.18,.172);
+		c=mix(c,gravel*(.427+grain*2.51),bank*.893);
+		float circle=1.-smoothstep(11.,15.63,UV2.y+1.8*mottle);
+		c=mix(c,slabs*mix(vec3(.863,.935,1.),vec3(.997,.571,.47),float(zone==9)),circle*.729);
+		c+=vec3(.19,.136,.065)*(1.-smoothstep(.04,.212,abs(UV2.y-10.73)));
 	}
 	c*=.822+.307*mottle;
     vec2 wind=vec2(breeze*.028,.0);

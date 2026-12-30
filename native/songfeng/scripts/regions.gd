@@ -12,6 +12,23 @@ const SURFACES = {
 	"moss": preload("res://art/Nature/mossy_cobblestone_diff_1k.jpg")
 }
 const HEIGHTS = {
+	"QuayRail": Vector2(8.9, 1.49),
+	"WaterRow": Vector2(10.45, 10.87),
+	"LightRope": Vector2(17.4, 7.01),
+	"JianStand": Vector2(2.47, 2.74),
+	"RiverGate": Vector2(10.9, 17.71),
+	"WardWall": Vector2(9., 6.4),
+	"LanternArch": Vector2(7.7, 10.68),
+	"RiverInn": Vector2(11.8, 13.3),
+	"PhoenixHall": Vector2(15.2, 19.1),
+	"ShellPavilion": Vector2(6.1, 9.64),
+	"TeaBooth": Vector2(4.42, 5.8),
+	"LionPlinth": Vector2(1.43, 3.94),
+	"OchreStack": Vector2(2., 5.1),
+	"SilkBarge": Vector2(10., 10.),
+	"FallsMill": Vector2(11.2, 9.32),
+	"MoonShrine": Vector2(10.36, 11.79),
+	"FrostAbbey": Vector2(19.48, 20.),
 	"Grotto": Vector2(14., 14.7),
 	"Wayflag": Vector2(.919, 5.13),
 	"OathLamp": Vector2(.87, 2.52),
@@ -49,6 +66,7 @@ const Frontier = preload("res://scripts/frontier.gd")
 var sway = []
 var frontier = Frontier.new()
 var plain = preload("res://scripts/stormscape.gd").new()
+var outlands = preload("res://scripts/province_view.gd").new()
 var posts = preload("res://scripts/wayposts.gd").new()
 var market = preload("res://scripts/market.gd").new()
 var zones = []
@@ -80,11 +98,10 @@ func setup(stage, layout):
 		add_child(root)
 		root.position = Atlas.ORIGINS[i]
 		zones.append(root)
-		if i in Atlas.FIELDS or i == Atlas.TOWN:
-			if i == Atlas.Storm.ZONE:
-				storm_coast()
-			else:
-				terrain(i)
+		if i == Atlas.Storm.ZONE:
+			storm_coast()
+		elif i in Atlas.P.AREAS:
+			outlands.terrain(self, i)
 	field(1)
 	field(2)
 	town()
@@ -94,6 +111,7 @@ func setup(stage, layout):
 	vistas.build(self)
 	botany.build(self)
 	plain.build(self)
+	outlands.build(self)
 	sway.append_array(stalks)
 	for mat in lawns:
 		if mat.shader == TERRAIN:
@@ -145,10 +163,7 @@ func clearance(p: Vector2) -> float:
 		if i == 3:
 			continue
 		var delta = p - Atlas.xz(Atlas.ORIGINS[i])
-		if i == Atlas.Storm.ZONE:
-			if absf(delta.x) < 260. and absf(delta.y) < 210.:
-				top = maxf(top, ground(i, delta) + Atlas.ORIGINS[i].y + 1.1)
-		elif delta.length_squared() < 8100.:
+		if absf(delta.x) < 260. and absf(delta.y) < 210.:
 			top = maxf(top, ground(i, delta) + Atlas.ORIGINS[i].y + 1.1)
 	return top
 
@@ -205,44 +220,6 @@ func storm_coast():
 		wet.material_override = mirror.material_override
 		wet.visibility_range_end = 100.
 		mirror.add_child(wet)
-
-
-func terrain(k: int):
-	var points = PackedVector3Array()
-	var normals = PackedVector3Array()
-	var tex = PackedVector2Array()
-	var indices = PackedInt32Array()
-	var step = 1.18 if k in Atlas.FIELDS else .93
-	var res = 77 if k in Atlas.FIELDS else 56
-	var side = 2 * res + 1
-	for z in range(-res, res + 1):
-		for x in range(-res, res + 1):
-			var p = Vector2(x, z) * step
-			points.append(Vector3(p.x, ground(k, p), p.y))
-			var a = ground(k, p - Vector2.RIGHT * .42) - ground(k, p + Vector2.RIGHT * .42)
-			var b = ground(k, p - Vector2.DOWN * .42) - ground(k, p + Vector2.DOWN * .42)
-			normals.append(Vector3(a, .84, b).normalized())
-			var border = Atlas.edge(k, p) - p.length()
-			tex.append(Vector2(border, 0.))
-			if x > -res and z > -res and border > -8.6:
-				var end = points.size() - 1
-				indices.append_array(
-					PackedInt32Array([end - side - 1, end - side, end, end - side - 1, end, end - 1])
-				)
-	var mesh = ArrayMesh.new()
-	var data = []
-	data.resize(Mesh.ARRAY_MAX)
-	data[Mesh.ARRAY_VERTEX] = points
-	data[Mesh.ARRAY_NORMAL] = normals
-	data[Mesh.ARRAY_TEX_UV] = tex
-	data[Mesh.ARRAY_INDEX] = indices
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
-	var m = ground_material(k)
-	var model = MeshInstance3D.new()
-	model.mesh = mesh
-	model.material_override = m
-	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	zones[k].add_child(model)
 
 
 func ground_material(k: int) -> ShaderMaterial:
@@ -481,7 +458,7 @@ func skylines():
 		var bearing = p.normalized()
 		for k in range(1, Atlas.ORIGINS.size()):
 			var center = Atlas.xz(Atlas.ORIGINS[k])
-			var radius = Atlas.Storm.HALF.length() if k == Atlas.Storm.ZONE else Atlas.LIMITS[k]
+			var radius = Atlas.Storm.HALF.length() if Atlas.expanded(k) else Atlas.LIMITS[k]
 			var reach = radius + 38. + 8.5 * scale0
 			var perpendicular = center.cross(bearing)
 			if absf(perpendicular) < reach:
@@ -540,6 +517,7 @@ func hour(night: float):
 func quality(q: int):
 	detail = q
 	botany.quality(q)
+	outlands.quality(q)
 	for mat in stalks:
 		mat.set_shader_parameter("clip_distance", [23., 37., 46.][q])
 	for row in layers:
@@ -554,7 +532,7 @@ func update_camera(p: Vector3, hero: Vector3):
 	botany.tint.set_shader_parameter("traveler", hero)
 	for k in range(1, zones.size()):
 		var dist = zones[k].global_position.distance_to(p)
-		if k == Atlas.Storm.ZONE:
+		if Atlas.expanded(k):
 			var local = Atlas.local_point(k, p)
 			dist = (local.abs() - Atlas.Storm.HALF).max(Vector2.ZERO).length()
 		zones[k].visible = dist < [117., 179., 217.][detail]

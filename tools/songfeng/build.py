@@ -14,10 +14,12 @@ from functools import partial
 
 from vistas import KIT as VIEWS
 from rainworks import KIT as PLAIN
+from watertown import KIT as TOWN
 from flora import KIT as WILD
 from divinities import KIT as WARDENS
 
 LIBRARY = {
+    **{k: "watertown." + f.__name__ for k, f in TOWN.items()},
     **{k: "rainworks." + f.__name__ for k, f in PLAIN.items()},
     **{k: "divinities." + f.__name__ for k, f in WARDENS.items()},
     **{k: "flora." + f.__name__ for k, f in WILD.items()},

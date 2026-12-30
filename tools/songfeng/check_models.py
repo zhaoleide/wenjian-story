@@ -10,6 +10,19 @@ BESTIARY = {row[0] for zone in ROWS for row in zone} | {row[1] for row in PLAIN}
 
 ROOT = Path(__file__).resolve().parents[2]
 LANDMARKS = {
+    "WaterRow": {"Waterside"},
+    "QuayRail": {"Wharf"},
+    "LightRope": {"TempleFair"},
+    "JianStand": {"SwordRack"},
+    "RiverGate": {"DrumGate"},
+    "WardWall": {"Battlements"},
+    "LanternArch": {"FestivalArch"},
+    "RiverInn": {"MerchantInn"},
+    "PhoenixHall": {"VermilionHall"},
+    "ShellPavilion": {"PearlPorch"},
+    "TeaBooth": {"TeaCounter"},
+    "LionPlinth": {"JadeLion"},
+    "OchreStack": {"Windstone"},
     "RainSpan": {"Causeway", "VermilionRails"},
     "DrownedHouse": {"Tenements"},
     "StormPost": {"Waystone", "SpiritKey"},

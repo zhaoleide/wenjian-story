@@ -124,8 +124,8 @@ static func build(d):
 	d.piece("House", Vector2(-178, 145), 1.18, PI, 5.62)
 	d.piece("TeaBooth", Vector2(-158, -8), 1.21, .0, 3.41)
 	for s in SIDES:
-		d.piece("StoneLion", Vector2(8 * s, -155), 1.33, PI, 1.5)
-		d.piece("StoneLion", Vector2(7 * s, 159), 1.17, PI, 1.4)
+		d.piece("LionPlinth", Vector2(8 * s, -155), 1.33, PI, 1.5)
+		d.piece("LionPlinth", Vector2(7 * s, 159), 1.17, PI, 1.4)
 		d.piece("Tower", Vector2(24 * s, -127), 1.38, .0, 5.8)
 		d.piece("Tower", Vector2(29 * s, 127), 1.32, PI, 5.8)
 		d.piece("Hall", Vector2(20 * s, 148), 1.14, PI, 5.54)
@@ -143,12 +143,73 @@ static func build(d):
 			d.piece("LanternArch", Vector2(96 * s + 34. * s, z), 1., PI * .5)
 			for m in SIDES:
 				d.box(Vector2(96 * s + 34. * s, z + m * 5.55), Vector2(.7, .68))
+	# Continuous quays with rows of adjoining shopfronts. The gaps between
+	# buildings are aligned with the three transverse roads and the bridges.
+	for s in SIDES:
+		for bank in SIDES:
+			var center = s * 96.
+			for sign0 in SIDES:
+				for j in 9:
+					var along = sign0 * (14.0 + 17.45 * j + (7.8 if j >= 6 else .0))
+					d.piece(
+						"QuayRail",
+						Vector2(center + bank * 9.13, along),
+						1.,
+						PI * .5 if bank > 0. else -PI * .5
+					)
+			var x0 = center + bank * (30.2 if s * bank < .0 else 30.4)
+			for y in [-139., -90., -69., -39., -18., 19., 40., 71., 92., 138.]:
+				var plot = Vector2(x0, y)
+				if not d.room(plot, 9.32):
+					continue
+				d.piece("WaterRow", plot, 1., -PI * .5 * bank)
+				d.box(plot, Vector2(5.11, 8.94))
+	# The festival lights hang from poles, leaving the centre of each lane open.
+	for x in [-159., 156.]:
+		for side in SIDES:
+			var center = Vector2(x, side * 4.86)
+			d.piece("LightRope", center)
+			for post in SIDES:
+				d.block(center + Vector2(post * 16.8, 0), .56)
+	for side in SIDES:
+		for u in SIDES:
+			var p = Vector2(156. + 14. * side, -108. + 9.4 * u)
+			d.piece("JianStand", p, 1.36, -side * PI * .5)
+			d.box(p, Vector2(1.23, 3.46))
+	# Courtyard gardens and pairs of workshops enclose the public squares.
+	for pair in [
+		[-42., 39.],
+		[-42., -40.],
+		[42., 39.],
+		[42., -39.],
+		[-159., -59.],
+		[159., 55.],
+		[-157., 112.],
+		[163., 124.]
+	]:
+		var p = Vector2(pair[0], pair[1])
+		for side in SIDES:
+			var q = p + Vector2(10.6 * side, 0.)
+			if not d.room(q, 4.13) or d.path_distance(q) < 4.25:
+				continue
+			d.piece("Stall" if q.x < 0 else "Pottery", q, 1.24, PI * .5 * -side, 2.78)
+			d.piece("Garden", q + Vector2(0, 4.21), 1.67)
+	for side in SIDES:
+		for j in range(-1, 2):
+			var y = j * 56.
+			if j == 0:
+				continue
+			for x in [7.8, 30., 48.]:
+				var p = Vector2(x * side, y + signf(y) * 9.)
+				if d.room(p, 5.4) and d.path_distance(p) >= 4.:
+					d.piece("Blossom" if x < 19. else "Maple", p, 1.46, side * x, 1.36, -.08)
+					d.piece("Garden", p, 2.16, side * y)
 	# The stage, stall courtyards and training yard have no randomly placed homes.
 	d.reserve(Vector2(156, -108), 21.)
 	d.reserve(Vector2(-157, 0), 15.)
 	d.reserve(Vector2(0, 0), 35.)
 	for s in SIDES:
-		for x in [21., 59., 137., 193.]:
+		for x in [21., 51., 141., 192., 202.]:
 			for y in [-143., -97., -73., -39., -19., 19., 39., 73., 97., 143.]:
 				var p = Vector2(s * x, y)
 				if x < 30 and absf(y) < 46:

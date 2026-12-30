@@ -51,6 +51,10 @@ func tile(parent, center: Vector2):
 				idx.append_array(
 					PackedInt32Array([j - stride - 1, j - stride, j, j - stride - 1, j, j - 1])
 				)
+	save_tile(parent, center, vertices, normals, uv, uv2, idx, stride)
+
+
+func save_tile(parent, center, vertices, normals, uv, uv2, idx, stride):
 	if idx.is_empty():
 		return
 	for j in vertices.size():

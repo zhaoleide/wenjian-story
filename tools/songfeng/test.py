@@ -30,6 +30,7 @@ SUITES = {
     "wilds": "WILDS 0 failures",
     "trails": "TRAILS 0 failures",
     "geography": "GEOGRAPHY 0 failures",
+    "landscapes": "LANDSCAPES 0 failures",
     "outskirts": "OUTSKIRTS 0 failures",
     "stormcoast": "STORMCOAST 0 failures",
     "stormroad": "STORMROAD 0 failures",

@@ -10,10 +10,10 @@ const FLORA = {
 	5: ["MistCedar", "Pine", "Pine", "MistCedar", "Maple"],
 	6: ["Blossom", "Blossom", "Wisteria", "Blossom", "Maple"],
 	8: ["FrostFir", "FrostFir", "GlassIce", "FrostFir", "Pine"],
-	9: ["CinderCrag", "CinderCrag", "Basalt", "CinderCrag", "Pine"]
+	9: ["CinderCrag", "CinderCrag", "OchreStack", "CinderCrag", "Pine"]
 }
 const SIGNS = {
-	1: ["FallsMill", "MoonShrine", "Pine", "Gate", "RiverInn", "Ridge", "Hall", "Tower", "StoneLion"],
+	1: ["FallsMill", "MoonShrine", "Pine", "Gate", "RiverInn", "Ridge", "Hall", "Tower", "LionPlinth"],
 	2:
 	[
 		"RiverInn",
@@ -77,6 +77,8 @@ var obstacles = {}
 var boxes = {}
 var reserve_cells = {}
 var props = []
+var landmarks = {}
+var terraces = {}
 var trees = []
 var rng = RandomNumberGenerator.new()
 
@@ -121,12 +123,12 @@ func path_distance(p: Vector2) -> float:
 
 
 func reserve(p: Vector2, r: float):
-	var span = Vector2.ONE * (r + 11.)
+	var span = Vector2.ONE * (r + 18.)
 	index(reserve_cells, p - span, p + span, Vector3(p.x, p.y, r))
 
 
 func block(p: Vector2, r: float):
-	var span = Vector2.ONE * (r + 11.5) if r > 3. else Vector2.ONE * (r + 4.5)
+	var span = Vector2.ONE * (r + 18.) if r > 3. else Vector2.ONE * (r + 4.5)
 	index(obstacles, p - span, p + span, Vector3(p.x, p.y, r))
 
 
@@ -174,9 +176,45 @@ func slide(p: Vector2) -> Vector2:
 
 
 func piece(model: String, p: Vector2, size := 1., yaw := .0, r := .0, drop := .0, tall := 1.):
+	# A level foundation keeps timber walls together even on steep slopes.
+	if (
+		z in P.WILD
+		and (
+			model
+			in [
+				"Tower",
+				"RiverInn",
+				"House",
+				"Hall",
+				"MoonDrum",
+				"MoonShrine",
+				"PhoenixHall",
+				"ShellPavilion",
+				"FrostAbbey",
+				"Crucible",
+				"Gate",
+				"LanternArch",
+				"FallsMill",
+				"WolfStockade",
+				"Quay"
+			]
+		)
+	):
+		var base = P.height(z, p, 1.71)
+		var pad = maxf(5., r)
+		var span = Vector2.ONE * (pad + 9.)
+		index(terraces, p - span, p + span, Vector4(p.x, p.y, pad, base))
+		drop = -.13 if model != "Quay" else -.24
 	props.append([model, p, size, yaw, drop, tall])
 	if r > 0.:
 		block(p, r)
+
+
+func terrace(p: Vector2, h: float) -> float:
+	for row in terraces.get(key(p), []):
+		var falloff = smoothstep(row.z, row.z + 9., p.distance_to(Vector2(row.x, row.y)))
+		h = lerpf(row.w, h, falloff)
+	return h
 
 
 func generate(zone: int):
@@ -262,9 +300,11 @@ func generate(zone: int):
 		var radius = footprint(model)
 		var site = points[i]
 		var scale0 = 1.34 if i >= 9 else .98
-		var heading = -PI * .5 + site.angle()
-		for j in 24:
-			var p = site + Vector2.from_angle(heading + PI * .5 + j * 2.39996) * (22.6 + radius * scale0)
+		# The 22 m exclusion disc is deliberately larger than the spawn
+		# radius. Spiral out past *both* the disc and the building's apron.
+		for j in 150:
+			var distance0 = 24.61 + radius * scale0 + (j / 25) * 3.92
+			var p = site + Vector2.from_angle(site.angle() + j * 2.39996) * distance0
 			if p.length() > P.coast(z, p) - radius * scale0 - 5. or p.length() < 77.:
 				continue
 			if path_distance(p) < minf(9., radius * scale0 + 2.1) or P.shore(z, p) < 16. + radius * scale0:
@@ -273,6 +313,7 @@ func generate(zone: int):
 				continue
 			var yaw = atan2(site.x - p.x, site.y - p.y)
 			piece(model, p, scale0, yaw, radius * scale0, -.46 if radius < 7. else -1.13)
+			landmarks[9 + i] = props.back()
 			break
 	# A handful of large features frame each basin. Leave a shoreline and a
 	# generous fight radius clear. The same random stream is used by the baker.
@@ -309,9 +350,9 @@ func generate(zone: int):
 		var scale0 = rng.randf_range(.88, 1.73)
 		if model == "Bamboo":
 			scale0 *= 1.2
-		if model in ["CinderCrag", "Basalt"]:
+		if model in ["CinderCrag", "OchreStack"]:
 			scale0 *= 1.34
-		var solid = scale0 * (1.16 if model in ["CinderCrag", "Basalt", "GlassIce"] else .73)
+		var solid = scale0 * (1.16 if model in ["CinderCrag", "OchreStack", "GlassIce"] else .73)
 		trees.append([model, p, scale0, rng.randf_range(-PI, PI), -.27, 1.])
 		block(p, solid)
 
@@ -320,8 +361,10 @@ func footprint(model: String) -> float:
 	match model:
 		"PhoenixHall", "FrostAbbey":
 			return 11.
-		"Gate", "RiverInn", "MoonShrine", "FallsMill", "Ridge", "Peak":
+		"RiverInn", "MoonShrine", "FallsMill":
+			return 9.1
+		"Gate", "Ridge", "Peak", "LanternArch":
 			return 7.3
-		"SkyJian", "Blossom", "Wisteria", "Pine", "StoneLion", "LanternArch":
+		"SkyJian", "Blossom", "Wisteria", "Pine", "LionPlinth":
 			return 2.9
 	return 5.

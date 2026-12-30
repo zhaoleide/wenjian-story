@@ -422,14 +422,18 @@ def lattice(m, p, width, height, count, lit=True):
 
 
 def plaque(m):
+    lettering(m, "臺 風 松", 5.08, 1.465, 1.125)
+
+
+def lettering(m, words, height, offset, size):
     # Chinese lettering is a mesh, readable from both approaches to the terrace.
     fontfile = Path("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc")
     text = bpy.data.curves.new("Songfeng Plaque", "FONT")
     text.font = bpy.data.fonts.load(str(fontfile))
-    text.body = "臺 風 松"
+    text.body = words
     text.align_x = "CENTER"
     text.align_y = "CENTER"
-    text.size = 1.125
+    text.size = size
     text.resolution_u = 3
     obj = bpy.data.objects.new("Letters", text)
     bpy.context.collection.objects.link(obj)
@@ -437,7 +441,7 @@ def plaque(m):
     mesh = obj.to_mesh()
     assert len(mesh.vertices) > 200, "Install Noto Serif CJK before exporting the sign"
     for s in BOTH:
-        with m.at((0, 5.08, s * 1.465), pi if s == -1 else 0):
+        with m.at((0, height, s * offset), pi if s == -1 else 0):
             ids = [
                 m.point((vert.co.x, vert.co.y + 0.035, vert.co.z + 0.033), EDGE, GOLD)
                 for vert in mesh.vertices

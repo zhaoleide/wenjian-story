@@ -23,7 +23,7 @@ func run():
 			check(v != null, "stone and timber deck")
 			if v:
 				check(
-					v.get_instance_shader_parameter("walkable") == true,
+					v.material_override.get_shader_parameter("walkable") == true,
 					"bridge deck stays visible behind hero"
 				)
 				var dims = v.global_transform * v.mesh.get_aabb()
@@ -42,7 +42,10 @@ func run():
 		elif type == "SummitDial":
 			ring = node.find_child("Meridian", true, false)
 			var base = node.find_child("Altar", true, false)
-			check(base and base.get_instance_shader_parameter("walkable") == true, "continuous altar floor")
+			check(
+				base and base.material_override.get_shader_parameter("walkable") == true,
+				"continuous altar floor"
+			)
 		elif type == "StormPost":
 			tokens.append(here)
 	check(spans == 3, "three physical bridges")

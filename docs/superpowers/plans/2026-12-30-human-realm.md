@@ -34,9 +34,9 @@
 
 ### 2. 地表和街区
 
-- [ ] 在 landscapes.gd 测试 `root.is_visible_in_tree()`、`regions.clearance(Atlas.xz(at)) >= at.y + .85`，覆盖各图四边和多档画质。确认旧地面范围不足。
-- [ ] 由 tools/songfeng/province_bake.gd 生成分块场景，regions.gd、land.gd、sunlight.gd、province_view.gd 负责地面、建筑、植被、河桥与距离裁剪。地图水位、路面和碰撞均由任务一的数据驱动。
-- [ ] 复测 landscapes、budget、clearance 和 sunlight，提交场景与生成工具。
+- [x] 在 landscapes.gd 测试 `root.is_visible_in_tree()`、`regions.clearance(Atlas.xz(at)) >= at.y + .85`，覆盖各图四边和多档画质。确认旧地面范围不足。
+- [x] 由 tools/songfeng/province_bake.gd 生成分块场景，regions.gd、land.gd、sunlight.gd、province_view.gd 负责地面、建筑、植被、河桥与距离裁剪。地图水位、路面和碰撞均由任务一的数据驱动。
+- [x] 复测 landscapes、budget、clearance 和 sunlight，提交场景与生成工具。
 
 ### 3. 野外猎场和新进度
 
