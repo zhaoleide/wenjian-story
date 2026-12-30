@@ -150,6 +150,7 @@ func _ready():
 	anim.advance(.607)
 	add_child(camera)
 	add_child(blades)
+	blades.school.land = land
 	blades.add_child(echo)
 	echo.setup(rig)
 	wardrobe.dress(rig, anim)
@@ -424,8 +425,7 @@ func storm_trial(site: int):
 		visitor.wild.finds[Atlas.FOREST] |= 1 << Atlas.Country.KING
 		visitor.wild.silk = Trial.Fashion.COSTS[3]
 		visitor.fashion.wear(visitor, 3, Trial.Fashion.FRESH)
-		for i in 4:
-			visitor.equip({"id": -1, "slot": i, "rank": 3, "rating": 174, "family": 7})
+		hud.schools.visitor(visitor, site)
 		install(visitor, guest, Ledger.new())
 	elif mode != "play" or campaign.is_empty() or game.zone == site:
 		return
@@ -437,9 +437,11 @@ func open_panel(panel: String, tab = "gear"):
 		return
 	return_mode = mode
 	mode = panel
-	if panel in ["gear", "report", "story"] and not game.pickups.is_empty():
+	if panel in ["gear", "report", "story", "schools"] and not game.pickups.is_empty():
 		game.settle()
 		sync(.0)
+	if panel == "schools":
+		hud.schools.open(game)
 	if panel == "story":
 		hud.folio.open(game)
 		camera_mode = panel
@@ -626,6 +628,10 @@ func tap(id: String):
 		archives.tap(self, id)
 		hud.queue_redraw()
 		return
+	if mode == "schools" and id not in ["stats", "window", "back"]:
+		hud.schools.tap(self, id)
+		hud.queue_redraw()
+		return
 	if mode == "story" and id not in ["stats", "window"]:
 		hud.folio.receive(self, id)
 		hud.queue_redraw()
@@ -665,8 +671,15 @@ func tap(id: String):
 			home()
 		"pause":
 			open_panel("pause")
+		"schools":
+			open_panel("schools")
 		"report":
 			open_panel("report")
+		"tally", "prizes", "summary":
+			if mode == "report":
+				ledger.detail = id == "tally"
+				ledger.history = id == "prizes"
+			hud.queue_redraw()
 		"recount":
 			if mode == "report":
 				ledger = Ledger.new()
@@ -842,6 +855,12 @@ func _input(e):
 			return
 		if mode == "play" and not campaign.is_empty() and key in [KEY_LEFT, KEY_RIGHT]:
 			tap("stormfield" if key == KEY_LEFT else "stormvault")
+			return
+		if mode == "schools" and key not in [KEY_F3, KEY_F11]:
+			hud.schools.key(self, key)
+			return
+		if key == KEY_F4 and mode in ["home", "play"]:
+			tap("schools")
 			return
 		if key == KEY_F2 and mode == "home":
 			tap("volumes")
@@ -1230,6 +1249,9 @@ func sync(dt: float):
 				land.regions.update_signs(game.relics)
 				song.play("jade", .321)
 				profile.write(game)
+			"build":
+				update_attire()
+				dirty = true
 			"verdict", "gear", "level", "break":
 				if event.kind == "verdict" and event.won and game.rite.active():
 					profile.write(game)
@@ -1287,7 +1309,7 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 	elif land.dusk != goal:
 		lighting(move_toward(land.dusk, goal, dt * .826))
 	var step = camera.cinema.step(dt) if mode == "play" else dt
-	if mode not in ["pause", "map", "report", "explore", "story"]:
+	if mode not in ["pause", "map", "report", "explore", "story", "schools"]:
 		age += step
 		land.wind(age)
 		if land.regions.market.animate(age) and game.zone == Atlas.TOWN and mode == "play":

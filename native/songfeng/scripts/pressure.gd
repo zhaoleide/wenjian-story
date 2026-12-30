@@ -46,6 +46,8 @@ static func resist(s) -> float:
 
 
 static func effect(g, s, kind: String):
+	if kind == "sunder" and g.awakening.style == 2:
+		g.awakening.dive(g, s)
 	g.events.append(
 		{"kind": kind, "id": s.id, "at": s.pos, "height": s.chest_height(), "boss": s.species == g.QUEEN}
 	)
@@ -63,7 +65,10 @@ static func apply(g, s, slot: int, beat: int, discharge: bool, dir: Vector2):
 	var third = slot == 0 and g.chain == 3
 	var big = s.species == g.QUEEN
 	if s.guard > 0. and s.immune_control <= 0.:
-		s.guard = maxf(.0, s.guard - power(slot, beat, third, discharge) * (1.22 if s.warning > .0 else 1.))
+		var wear = power(slot, beat, third, discharge) * (1.22 if s.warning > .0 else 1.)
+		if g.awakening.style == 2 and g.awakening.bonus(g):
+			wear *= 1.35
+		s.guard = maxf(.0, s.guard - wear)
 		if s.guard <= .0:
 			stop(s)
 			s.broken = OPEN if big else 1.561

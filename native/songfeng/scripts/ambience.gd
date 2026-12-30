@@ -31,7 +31,13 @@ const FOLEY = [
 	"tension",
 	"fulgur",
 	"peal",
-	"longyin"
+	"longyin",
+	"relay",
+	"roar",
+	"whistle",
+	"sleet",
+	"reveal",
+	"seal"
 ]
 var day: AudioStreamPlayer
 var battle: AudioStreamPlayer
@@ -134,7 +140,7 @@ func play(clip: String, volume = .36, speed = 1.):
 	if not sounds or phase < lockout.get(clip, -1.):
 		return
 	lockout[clip] = phase + .051
-	var important = clip in ["airbreak", "fulgur", "clap"]
+	var important = clip in ["airbreak", "fulgur", "clap", "roar", "reveal", "seal"]
 	for i in players.size():
 		# Leave room for a finishing hit during rapid chained casts.
 		if not important and i >= players.size() - 3:
@@ -248,8 +254,23 @@ func handle(e: Dictionary):
 		"fury":
 			play("roll", .389, .71)
 			play("heavy", .281, .83)
+		"manifest":
+			if e.school == 2:
+				play("roar", .44)
+		"manifest_hit":
+			match e.school:
+				1:
+					play("relay", .25, 1. + .087 * e.index)
+				2:
+					play("heavy", .45, .714)
+				3:
+					play("whistle", .174, 1. + .096 * e.index)
+				4:
+					play("sleet", .411, .937)
 		"drop":
-			if e.rank >= 3:
+			if e.get("imprint", 0) > 0 or e.rank == 4:
+				play("reveal" if e.rank == 4 else "seal", .36, 1. + .055 * e.get("imprint", 0))
+			elif e.rank >= 3:
 				play("prize", .357 if e.rank == 4 else .23, 1.04 if e.rank == 4 else 1.32)
 		"rune":
 			play("prize", .354, .93)

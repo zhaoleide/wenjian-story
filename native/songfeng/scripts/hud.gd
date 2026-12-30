@@ -10,6 +10,7 @@ const CHARGE = Color("#8fdefe")
 const LOOT = preload("res://art/Portraits.webp")
 const LOGO = preload("res://art/logo.webp")
 const Atlas = preload("res://scripts/atlas.gd")
+var schools = preload("res://scripts/schools.gd").new()
 var folio = preload("res://scripts/folio.gd").new()
 var survey = preload("res://scripts/survey.gd").new()
 var travel = preload("res://scripts/travel_ui.gd").new()
@@ -315,6 +316,10 @@ func first_clear(e):
 func handle(e: Dictionary):
 	match e.kind:
 		"hit":
+			var school = -2 - e.get("slot", 0)
+			if school >= 1 and school <= 4:
+				damage_text(e.at, e.height + .77, str(e.value), g.Awakening.TONES[school], 26, .548, 28.)
+				return
 			var explode = e.get("discharge", false)
 			if e.get("slot", -1) >= 0 and e.get("beat", 0) >= 0:
 				streak = streak + 1 if g.clock - last_contact <= LINK_TIME else 1
@@ -484,7 +489,18 @@ func handle(e: Dictionary):
 			if milestone and e.won:
 				notice(detail, 3.67)
 			announce("秘境通关" if e.won else "挑战超时", detail if e.won else "提升装备后再来试剑", 3.91, true)
+		"build":
+			prize(
+				"配装" + g.Awakening.TITLES[e.build] + "   ·   " + g.Awakening.NAMES[e.school],
+				g.Awakening.TONES[e.school]
+			)
 		"gear":
+			var imprint = e.get("imprint", 0)
+			if imprint:
+				prize(
+					"「" + g.Awakening.TRAITS[imprint] + "」   ·   " + g.Awakening.NAMES[imprint] + "   F4",
+					g.Awakening.TONES[imprint]
+				)
 			if e.stored:
 				equip_new = true
 			var txt = g.tag(e.slot, e.rank, e.family)
@@ -723,6 +739,8 @@ func _draw():
 			folio.draw(self)
 		"report":
 			app.ledger.draw(self)
+		"schools":
+			schools.draw(self)
 	if metrics:
 		var actual = DisplayServer.window_get_size()
 		var backend = RenderingServer.get_current_rendering_driver_name()
@@ -776,7 +794,7 @@ func home():
 		draw_circle(Vector2(center + 151, middle + 280), 5.1, ROSE)
 	var y = middle + 406.
 	slot(Rect2(center - 175, y - 54, 350, 109), Color("#071c2bbd"), Color(CHARGE, .42), 11)
-	words("1.1  雷霆试剑", center - 152, y - 26, 19, CHARGE, BRUSH, -1)
+	words("1.2  雷霆觉醒", center - 152, y - 26, 19, CHARGE, BRUSH, -1)
 	words("独立试玩   ·   不写存档", center + 150, y - 26, 15, WHITE, TEXT, 1)
 	for n in 2:
 		var x = center - 161 + n * 167
@@ -788,6 +806,7 @@ func home():
 		keycap(str(n + 1), x + 132, y + 19.5, hot)
 	shortcut("volumes", "存档" + app.archives.NAMES[app.archives.current], "F2", 430, height - 49, 137)
 	shortcut("flight", "巡游", "P", 302, height - 49, 113.)
+	shortcut("schools", "流派", "F4", width - 786, 51, 112)
 	shortcut("arts", "修行", "N", width - 417, 51, 112)
 	shortcut("fashion", "时装", "9", width - 663, 51, 112)
 	shortcut("journal", "妖录", "O", width - 540, 51, 112)
@@ -1126,6 +1145,10 @@ func icons():
 				words("%.1f 秒后再次挑战    U 停止" % g.again, cx, height - 212, 19, GOLD, HEAVY)
 			else:
 				button("visit", "重新挑战", Rect2(cx - 107, height - 232, 214, 49), true, "Y", 19)
+	var style = g.awakening.style
+	shortcut("schools", g.Awakening.NAMES[style] if style else "流派觉醒", "F4", 36, 318, 149.)
+	if style:
+		schools.crest(self, style, Vector2(212, 318), 48)
 	shortcut("gear", "装备", "B", 36, y, 112)
 	shortcut("photo", "赏鉴", "T", 158, y, 112)
 	shortcut("pause", "设置", "Esc", 280, y, 137)
@@ -1490,7 +1513,7 @@ func pause():
 		["4 至 8", "雷诀，先按 4 挂印再按 5 引爆"],
 		["空格", "踏风闪避，躲开红色预警"],
 		["U / K", "自动修行 / 境界突破"],
-		["B / I", "随身装备 / 套装图鉴"],
+		["B / I / F4", "装备 / 图鉴 / 流派配装"],
 		["N / O", "换招、灵宠、丹药 / 妖录"],
 		["C / T / H", "战报 / 角色赏鉴 / 隐藏界面"],
 		["M / F / P", "地图 / 御剑起落 / 巡游"]

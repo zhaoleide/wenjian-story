@@ -97,8 +97,10 @@ func preview():
 			tiers[part] = grade
 			styles[part] = family
 		h.app.wardrobe.fit(g.robe(), tiers, styles)
+		h.app.wardrobe.engrave(g, tiers, styles)
 	elif page == "realm":
 		h.app.wardrobe.fit(look, h.app.wardrobe.worn, g.families)
+		h.app.wardrobe.engrave(g, h.app.wardrobe.worn, g.families)
 
 
 func flash(label: String):
@@ -711,6 +713,9 @@ func shelf():
 	else:
 		h.words("尚未获得  ·  可试穿", right, top + 617, 16, h.DIM, h.TEXT, 1)
 	var note = Items.mark_text(g.marks[Items.key(part, grade, family)]) if score else "同款保留最高评分"
+	var imprint = h.schools.traits(g.awakening.insignia[Items.key(part, grade, family)])
+	if imprint:
+		note += "   " + imprint
 	h.words(note, left, top + 650, 16, h.JADE if score else h.DIM, h.TEXT, -1)
 	var tip = "松风套需同品共鸣" if not family else "同系可混搭不同品质"
 	if tracking:

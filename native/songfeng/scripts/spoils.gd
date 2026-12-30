@@ -97,6 +97,7 @@ static func award(g, s):
 		"family": family,
 		"mark": mark,
 		"trophy": leader,
+		"imprint": g.Awakening.drop(g.zone, leader, rare, rank, g.kills),
 		"rating": mini(g.MAX_SCORE - 50, base + g.random.randi_range(0, 6)),
 		"at": s.pos,
 		"after": .958,

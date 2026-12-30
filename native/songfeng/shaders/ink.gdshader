@@ -12,6 +12,8 @@ uniform vec4 lantern;
 uniform vec3 accent;
 uniform float luminosity;
 uniform float heat = 0.;
+uniform bool inscribed = false;
+uniform vec3 gem;
 uniform float dye_ratio;
 uniform float age;
 uniform bool steel;
@@ -81,6 +83,17 @@ void fragment(){
             float bands = pow(max(0.,cos(ripple*1.77+age*3.61)),22.);
             vec3 vein = accent*(edge_wave+.55*rim) + vec3(.98,.674,.24)*bands;
             rgb += vein*min(.65,heat*.084)*(steel ? 1.96 : .73);
+        }
+        if (inscribed) {
+            // Chiselled diamonds and a soft travelling reflection. The pattern
+            // follows the skinned surface and shares the animation pause clock.
+            float axial = local.y*3.6 + local.z*2.6;
+            vec2 v = abs(fract(vec2((local.x+.31*local.z)*9.1,axial)*1.4)-.5);
+            float etch = 1.-smoothstep(.016,.064+min(.23,fwidth(axial)),abs(v.x+v.y-.34));
+            float glow = pow(.5+.5*sin(axial*2.58+local.x*4.7-age*5.),4.);
+            float shine = pow(.5+.5*cos(axial*7.-age*6.7),14.);
+            vec3 veins = gem*(.214*rim+.103+etch*(.22+.637*glow))+vec3(1.49,1.08,.501)*shine*glow;
+            rgb = rgb*(steel?.76:.923)+veins*(steel?1.16:.731);
         }
         if(steel) rgb+=accent*(.083+.34*flint+.188*rim)+vec3(.27,.246,.129)*flint;
     }

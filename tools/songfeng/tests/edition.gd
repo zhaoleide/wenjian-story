@@ -2,9 +2,24 @@ extends "controls.gd"
 
 
 func run():
-	check(ProjectSettings.get_setting("application/config/version") == "1.1.0", "release version")
+	check(ProjectSettings.get_setting("application/config/version") == "1.2.0", "release version")
 	check(ProjectSettings.get_setting("rendering/rendering_device/driver.macos") == "metal", "Mac driver")
 	for path in [
+		"art/Seals.png",
+		"scripts/manifest.gd",
+		"scripts/finial.gd",
+		"shaders/glacier.gdshader",
+		"shaders/amber_dragon.gdshader",
+		"shaders/bloom_blade.gdshader",
+		"shaders/seal_prize.gdshader",
+		"sound/sleet.wav",
+		"sound/whistle.wav",
+		"sound/reveal.wav",
+		"sound/seal.wav",
+		"sound/relay.wav",
+		"sound/roar.wav",
+		"scripts/awakening.gd",
+		"scripts/schools.gd",
 		"art/Stage/CloudSpire.glb",
 		"art/Stage/DragonPier.glb",
 		"art/Stage/Longyin.glb",

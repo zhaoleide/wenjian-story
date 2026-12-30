@@ -410,4 +410,54 @@ def echo(side):
 
 stereo("longyin", throat, echo, 0.237, 0.342)
 
+# The four forms have different envelopes and register. Break sounds are
+# brief so long boss fights never leave a continuous high-frequency layer.
+t = clock(0.397)
+crackle = noise(t, 711, 10123)
+streak = 0.09 * arc(t, 0.071, 0.064)
+for lead in [0.004, 0.031, 0.061, 0.117, 0.153]:
+    streak += arc(t, lead, rng.uniform(0.001, 0.006)) * (1.1 - lead * 3.9)
+save("relay", crackle * streak + 0.54 * thud(t, 422, 111, 35) * np.exp(-t * 24), 0.43)
+t = clock(0.883)
+pulse = np.sin(np.cumsum((94 + 61 * arc(t, 0.092, 0.069) + noise(t, 13, 25) * 2.4) * np.pi * 2 / SR))
+rasp = noise(t, 92, 469) * (0.74 + 0.26 * pulse) + 0.27 * noise(t, 581, 1744)
+growl = (rasp + 0.98 * np.tanh(2.31 * pulse)) * arc(t, 0.189, 0.172)
+save(
+    "roar",
+    growl
+    + noise(t, 81, 254) * 0.772 * arc(t, 0.352, 0.246)
+    + 1.39 * thud(t, 130, 53, 19) * arc(t, 0.352, 0.139),
+    0.38,
+)
+t = clock(0.405)
+save(
+    "whistle",
+    noise(t, 614, 3744) * arc(t, 0.046, 0.038) * 0.45
+    + thud(t, 553, 773, 11) * arc(t, 0.051, 0.044) * 0.47
+    + strike(t, 1363, 0.087) * 0.24,
+    0.261,
+)
+t = clock(0.734)
+ice = noise(t, 304, 3473) * np.exp(-t * 18) + 1.23 * thud(t, 209, 84, 39) * np.exp(-t * 17)
+for _ in range(39):
+    u = rng.uniform(0.0, 0.304) ** 1.27
+    i = round(u * SR)
+    ice[i:] += (
+        strike(t[: len(t) - i], rng.uniform(986.0, 2824.0), 0.044)
+        * rng.uniform(0.052, 0.411)
+        * (1.22 - 3.0 * u)
+    )
+save("sleet", ice, 0.362)
+# Two unpitched metal resonances and a jet of air for an engraved drop.
+for name, base in [("reveal", 539.0), ("seal", 817.0)]:
+    t = clock(1.19)
+    stamp = strike(t, base, 0.399) + 0.61 * strike(t, base * 1.017, 0.271)
+    gleam = noise(t, 631, 4943) * arc(t, 0.21, 0.141) * 0.16
+    save(
+        name,
+        (stamp + gleam) * (0.31 + 0.69 * arc(t, 0.148, 0.241))
+        + 0.17 * noise(t, 153, 407) * np.exp(-t * 12),
+        0.43,
+    )
+
 print("Foley", len(list(DEST.glob("*.wav"))), "sounds")

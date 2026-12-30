@@ -22,10 +22,24 @@ var top_item = {}
 var runes = 0
 var shattered = 0
 var silk = 0
+var damage = 0
+var sources = Items.blanks(20)
+var jackpots = []
+var detail = false
+var history = false
+
+
+func dps() -> float:
+	return damage / seconds if seconds > .0 else .0
 
 
 func account(e: Dictionary, z: int):
 	match e.kind:
+		"hit":
+			var dealt = e.get("dealt", e.value)
+			damage += dealt
+			var idx = e.slot if e.slot >= 0 else 13 - e.slot
+			sources[idx] += dealt
 		"kill":
 			kills += 1
 			xp += e.gain
@@ -51,6 +65,10 @@ func account(e: Dictionary, z: int):
 				or (top_item.rating == item.rating and top_item.rank < item.rank)
 			):
 				top_item = item
+			if item.rank == 4 or item.get("imprint", 0):
+				jackpots.push_front(item)
+				if jackpots.size() > 12:
+					jackpots.pop_back()
 			recent.push_front(item)
 			if recent.size() > 5:
 				recent.pop_back()
@@ -83,7 +101,6 @@ func draw(h):
 	var secs = int(seconds)
 	var clock = "%02d:%02d:%02d" % [secs / 3600, secs / 60 % 60, secs % 60]
 	h.words("战斗时长  " + clock, x + 50, y + 66, 17, h.JADE, h.HEAVY, -1)
-	h.words("本次启动累计    ·    跨地图保留", x + 1006, y + 66, 16, h.DIM, h.TEXT, 1)
 	h.stroke(x + 50, y + 114, x + 1008, y + 114, Color(h.GOLD, .44))
 	var rate = "%.1f" % (kills * 60. / maxf(1., seconds))
 	var summaries = [
@@ -96,6 +113,23 @@ func draw(h):
 		h.words(summaries[i][0], mid, y + 144, 17, h.DIM, h.TEXT)
 		h.words(str(summaries[i][1]), mid, y + 182, 25, h.WHITE, h.HEAVY)
 	h.stroke(x + 50, y + 216, x + 1008, y + 216, Color(h.GOLD, .44))
+	for i in 3:
+		var active = i == (1 if detail else 2 if history else 0)
+		h.button(
+			["summary", "tally", "prizes"][i],
+			["收获", "伤害", "珍品"][i],
+			Rect2(x + 736 + 93 * i, y + 45, 85, 41),
+			active,
+			"",
+			16
+		)
+	if detail or history:
+		if detail:
+			draw_damage(h, x, y)
+		else:
+			draw_history(h, x, y)
+		bottom(h, x, y)
+		return
 	h.words("装备掉落    %d 件" % drops, x + 52, y + 256, 21, h.GOLD, h.BRUSH, -1)
 	for r in 5:
 		var top = y + 293 + r * 42
@@ -139,8 +173,62 @@ func draw(h):
 			-1
 		)
 		h.words(Items.mark_text(e.mark), x + 1007, y + 576, 16, h.WHITE, h.TEXT, 1)
+	bottom(h, x, y)
+
+
+func draw_damage(h, x, y):
+	var rows = []
+	var extra = ["灵宠", "雷纹", "万雷流", "雷龙流", "御剑流", "冰雷流"]
+	for i in sources.size():
+		if sources[i]:
+			rows.append([i, sources[i]])
+	rows.sort_custom(func(a, b): return a[1] > b[1])
+	var hours = maxf(1., seconds) / 3600.
+	var totals = [
+		["每秒有效伤害", "%.1f" % dps()],
+		["总伤害", damage],
+		["每小时灵玉", int(jade / hours)],
+		["每小时阅历", int(xp / hours)]
+	]
+	for j in 4:
+		var col = x + 154 + 248 * j
+		h.words(totals[j][0], col, y + 258, 17, h.DIM, h.TEXT)
+		h.words(str(totals[j][1]), col, y + 292, 24, h.JADE, h.HEAVY)
+	if rows.is_empty():
+		h.words("造成伤害后，在这里查看各招式的占比", x + 529, y + 444, 19, h.DIM, h.BRUSH)
+	for j in rows.size():
+		var id = rows[j][0]
+		var xx = x + 51 + (j / 10) * 492
+		var mid = y + 338 + j % 10 * 27
+		var label = h.g.SKILLS[id] if id < 14 else extra[id - 14]
+		var c = h.g.Awakening.TONES[id - 15] if id >= 16 else h.CHARGE if id >= 9 else h.GOLD
+		var fraction = rows[j][1] / float(damage)
+		h.words(label, xx, mid, 16, c, h.HEAVY, -1)
+		h.draw_rect(Rect2(xx + 97, mid - 4, 162, 8), Color(h.WHITE, .1))
+		h.gradient(Rect2(xx + 97, mid - 4, 162 * fraction, 8), Color(c, .43), c)
+		h.words("%.1f%%" % (100. * fraction), xx + 332, mid, 16, h.WHITE, h.TEXT, 1)
+		h.words(str(rows[j][1]), xx + 456, mid, 16, h.DIM, h.TEXT, 1)
+
+
+func draw_history(h, x, y):
+	h.words("最近十二件仙品与流派词条    ·    包括同款化玉", x + 52, y + 253, 19, h.GOLD, h.BRUSH, -1)
+	if jackpots.is_empty():
+		h.words("击败惊雷原的独角雷兽可得「连霆」装备", x + 529, y + 432, 18, h.DIM, h.TEXT)
+	for i in jackpots.size():
+		var e = jackpots[i]
+		var xx = x + 52 + i / 6 * 493
+		var yy = y + 304 + i % 6 * 52
+		h.item_seal(Vector2(xx + 18, yy), 17., e.slot, e.rank, 1., e.family)
+		h.words(h.g.tag(e.slot, e.rank, e.family), xx + 45, yy, 17, h.GRADES[e.rank], h.BRUSH, -1)
+		var name0 = h.g.Awakening.TRAITS[e.imprint] if e.get("imprint", 0) else "仙品"
+		h.words(name0, xx + 189, yy, 16, h.JADE, h.HEAVY)
+		h.words(Atlas.name_of(e.zone), xx + 310, yy, 16, h.DIM)
+		h.words("评分 " + str(e.rating), xx + 458, yy, 16, h.WHITE, h.TEXT, 1)
+
+
+func bottom(h, x, y):
 	h.stroke(x + 50, y + 612, x + 1008, y + 612, Color(h.GOLD, .362))
 	h.button("recount", "重新统计", Rect2(x + 49, y + 628, 142, 47), false, "", 17)
-	h.words("仅重置本页数字，保留战利品", x + 216, y + 651, 16, h.DIM, h.TEXT, -1)
+	h.words("重置本次战报，保留战利品", x + 216, y + 651, 16, h.DIM, h.TEXT, -1)
 	h.button("library", "装备图鉴", Rect2(x + 602, y + 628, 188, 47), false, "I", 17)
 	h.button("back", "返回", Rect2(x + 811, y + 628, 198, 47), true, "C", 18)

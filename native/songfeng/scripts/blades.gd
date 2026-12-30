@@ -14,6 +14,7 @@ const GRADES = preload("res://scripts/wardrobe.gd").GLEAM
 
 const Tempest = preload("res://scripts/tempest.gd")
 var tempest = Tempest.new()
+var school = preload("res://scripts/manifest.gd").new()
 var extras = preload("res://scripts/offerings.gd").new()
 var rng = RandomNumberGenerator.new()
 var trace = shader(TRACE)
@@ -88,6 +89,8 @@ func _ready():
 	add_child(arts)
 	extras.ready(self)
 	spark = ray_mesh()
+	add_child(school)
+	school.prepare(self)
 	crystal = PrismMesh.new()
 	crystal.size = Vector3(.193, .361, .195)
 	reticle = sigil(Vector3.ZERO, 1., 2., TURQUOISE)
@@ -318,6 +321,7 @@ func show_drop(e: Dictionary):
 	}
 	pillar(point(e.at), Color(color, .789), 3.96 if trophy else 2.32, .817 if trophy else .55, span * .927)
 	circle(point(e.at), 1.31 if trophy else .614, color, span * .879)
+	school.loot(self, node, e, span)
 	if e.rank >= 3:
 		extras.rare_drop(self, point(e.at), e, span)
 	if trophy or e.rank >= 3:
@@ -338,7 +342,10 @@ func handle(e: Dictionary):
 	match e.kind:
 		"proc", "rune", "sunder", "fury", "stun", "land":
 			extras.handle(self, p, e)
+		"manifest", "manifest_hit":
+			school.handle(self, e)
 		"down", "verdict", "round":
+			school.wipe()
 			clear_storm()
 		"spawn":
 			circle(p, 1.83 if e.species == 2 else .967, Color(TURQUOISE, .612), .665)
@@ -490,6 +497,7 @@ func cycle(dt: float, g, cam: Camera3D):
 	time += dt
 	arts.advance(dt, cam)
 	extras.step(self, g)
+	school.step(self, dt, g)
 	for i in petals.size():
 		var petal = petals[i]
 		petal.visible = g.shield > 0
@@ -574,6 +582,7 @@ func wipe():
 	corona.visible = false
 	arts.wipe()
 	extras.wipe()
+	school.wipe()
 	for petal in petals:
 		petal.visible = false
 	reticle.visible = false

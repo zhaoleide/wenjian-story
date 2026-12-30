@@ -6,11 +6,11 @@
 
 **[下载《松风台》Mac 最新试玩包](https://github.com/zhaoleide/wenjian-story/releases/latest/download/Wenjian-Songfeng-macOS.zip)** · [历次发布](https://github.com/zhaoleide/wenjian-story/releases) · [安装与操作](native/README.md)
 
-**《松风台》1.1.0 · 单人离线 · 雷霆试剑**
+**《松风台》1.2.0 · 单人离线 · 雷霆觉醒**
 
-从标题按 **1** 到惊雷原，按 **2** 下沉雷地宫。用 **4 → 5** 引爆雷印，试试 **7 → 8** 的雷狱和天罚，或按 **U** 观看自动连招。[雷霆试剑](native/README.md#雷霆试剑)可直接体验五招雷诀和雷龙反击，原角色的进度会保留。
+从标题按 **1** 去惊雷原，按 **F4 → 配装**，选 1 至 4 号方案即可切换万雷、雷龙、御剑和冰雷。试试指定「清怪」用万雷、「首领」用雷龙，开启自动换装，返回战场按 **U**。按 **C** 看伤害占比和仙品掉落。[雷霆觉醒](native/README.md#雷霆觉醒)有完整的词条来源和搭配方法。试玩进度独立，按 **Esc → 结束试玩** 即可回到原存档。
 
-[![沉雷地宫的雷龙](native/screens/longyin.webp)](native/README.md#雷霆试剑)
+[![四套流派配装](native/screens/loadouts.webp)](native/README.md#雷霆觉醒)
 
 按回车继续冒险。云行舟在十五处山水间追查师姐的下落。按 **/** 打开[人间卷](native/README.md#人间归灯)，收齐十四枚人间印，挑战夺灯人。三条归途可在同一存档收齐。标题按 **F2** 切换三份独立进度，旧档在第一卷。
 

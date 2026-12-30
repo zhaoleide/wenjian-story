@@ -139,6 +139,45 @@ func coil(t: float, point: Vector3, direction: Vector3):
 		paw[0].transform = joint.rotated_local(Vector3.RIGHT, swing).scaled_local(Vector3.ONE * paw[3])
 
 
+# The allied spirit runs along a wave with a steep leading tangent.
+# Use the same skeleton, skin weights and jaw pivot as the temple dragon.
+func lunge(t: float):
+	visible = true
+	var p = Vector3.ZERO
+	var path = []
+	for i in BONES + 1:
+		var u = float(i) / BONES
+		var wave = 5.93 * u + t * 2.1
+		var away = Vector3(
+			-.62 * sin(wave - .69) * smoothstep(.0, .334, u),
+			.416 + .52 * sin(wave - .759),
+			-1. + .55 * sin(wave)
+		)
+		if i < 2:
+			away.y = .467
+		path.append(p)
+		p += away.normalized() * PITCH
+	for j in BONES:
+		var axis = path[maxi(0, j - 1)] - path[j + 1]
+		var frame = (
+			Basis.looking_at(axis, Vector3.UP, true) * Basis(Vector3.BACK, .251 * sin(6.17 * t - j * .289))
+		)
+		spine.set_bone_pose(j, Transform3D(frame, path[j]))
+	head.transform = spine.get_bone_pose(0)
+	jaw.rotation.x = .16 + .36 * sin(clampf(t, .0, 1.) * 2.137)
+	for j in 2:
+		whiskers[j].rotation.z = .23 * sin(12. * t + .62 * j) * (-1. if j else 1.)
+	for paw in limbs:
+		var joint = spine.get_bone_pose(paw[1])
+		var swing = Basis(Vector3.RIGHT, .477 * cos(4. * t + paw[1]))
+		joint.origin += joint.basis * Vector3(paw[2] * .824, -.131, .0) * paw[3]
+		paw[0].transform = Transform3D(
+			(joint.basis * swing).scaled_local(Vector3.ONE * paw[3]), joint.origin
+		)
+	enamel.set_shader_parameter("dive", t)
+	enamel.set_shader_parameter("centre", global_position)
+
+
 func pose(g, dt: float):
 	if g.vault.stage not in [1, 2]:
 		if visible:

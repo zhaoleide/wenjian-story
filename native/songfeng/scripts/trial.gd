@@ -275,6 +275,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, ch
 	settle()
 	thunder.reset()
 	runes.reset()
+	awakening.reset()
 	zone = site
 	vault.reset(zone)
 	rite.reset(challenge, story.prize)
@@ -391,6 +392,7 @@ func retry():
 	if result == 0 or not dungeon():
 		return
 	runes.reset()
+	awakening.reset()
 	attempt += 1
 	wave += 1
 	time_left = time_limit()
@@ -626,6 +628,7 @@ func lock_next():
 
 func set_auto(value: bool):
 	wild.cancel()
+	awakening.current = -1
 	auto_hunt = value and zone != 4
 	if auto_hunt and zone in Atlas.FIELDS:
 		wild.resume(self)
@@ -834,6 +837,7 @@ func hit(
 		amount = mini(amount, spirit.hp - rite.floor_hp(spirit))
 		if amount <= 0:
 			return {}
+	var dealt = mini(spirit.hp, amount)
 	spirit.hurt = .161
 	spirit.hp = maxi(0, spirit.hp - amount)
 	if source not in [3, 8, Thunder.SKY]:
@@ -848,6 +852,7 @@ func hit(
 			"kind": "hit",
 			"at": spirit.pos,
 			"value": amount,
+			"dealt": dealt,
 			"critical": crit,
 			"lethal": spirit.hp <= 0,
 			"id": spirit.id,
@@ -868,6 +873,8 @@ func hit(
 		}
 	)
 	var contact: Dictionary = events.back()
+	if awakening.style and source >= 0:
+		awakening.contact(self, spirit, contact)
 	if zone == 12:
 		vault.contact(self, contact)
 	if spirit.hp <= 0:
@@ -1464,6 +1471,10 @@ func decide_automatic() -> int:
 	if boss and not boss.veiled and pos.distance_to(boss.pos) < 6.53:
 		selected = boss
 	var d = pos.distance_to(selected.pos) - selected.body()
+	if not awakening.order.is_empty():
+		if realm >= 1 and cooldowns[5] <= .0 and hp < max_health() * .41:
+			return 5
+		return awakening.pick(self, d)
 	if realm >= 1 and cooldowns[5] <= .0 and (hp < max_health() * .753 or d < 2.763 and boss):
 		return 5
 	var lightning = thunder.recommend(self, d)
@@ -1651,8 +1662,12 @@ func tick(dt: float, move: Vector2, holding: bool):
 			if heal_time <= 0.:
 				heal_time = .5
 				hp = mini(max_health(), hp + ceili(max_health() * .019))
+		if not awakening.pair.is_empty():
+			awakening.switch_for(self)
 		act(dt, move, holding)
 		thunder.tick(self)
+		if awakening.style:
+			awakening.tick(self, dt)
 		runes.tick(self)
 		companion(dt)
 		if zone in Atlas.FIELDS:

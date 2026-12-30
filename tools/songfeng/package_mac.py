@@ -4,6 +4,7 @@ import argparse
 from hashlib import sha256
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
@@ -22,6 +23,17 @@ def package(archive):
         raise ValueError("Choose a .zip output file.")
     if not shutil.which("rcodesign"):
         raise SystemExit("Install apple-codesign (rcodesign) to sign the Apple Silicon binary.")
+    # Fail before importing large models if release metadata is out of sync.
+    project = (GAME / "project.godot").read_text()
+    expected = re.search(r'^config/version="([0-9]+\.[0-9]+\.[0-9]+)"$', project, re.M)
+    assert expected, "Missing semantic version in project.godot"
+    version = expected.group(1)
+    preset = (GAME / "export_presets.cfg").read_text().splitlines()
+    for field in ("short_version", "version"):
+        assert (
+            f'application/{field}="{version}"' in preset
+        ), f"Update {field} in export_presets.cfg to {version}"
+    assert version in (TOOLS / "play-mac.txt").read_text().splitlines()[0]
     archive.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=archive.parent) as tmpdir:
         work = Path(tmpdir)
@@ -39,9 +51,7 @@ def package(archive):
         app = dest / (TITLE + ".app")
         bundle = app / "Contents"
         meta = plistlib.loads((bundle / "Info.plist").read_bytes())
-        version = meta["CFBundleShortVersionString"]
-        assert f'config/version="{version}"' in (GAME / "project.godot").read_text()
-        assert version in (TOOLS / "play-mac.txt").read_text().splitlines()[0]
+        assert version == meta["CFBundleShortVersionString"] == meta["CFBundleVersion"]
         assert meta["CFBundleExecutable"] == TITLE
         subprocess.run(["rcodesign", "sign", str(app)], check=True, cwd=work)
         check(app)

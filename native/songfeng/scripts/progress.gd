@@ -28,6 +28,8 @@ const Fashion = preload("res://scripts/fashion.gd")
 var fashion = Fashion.new()
 const Story = preload("res://scripts/story.gd")
 var story = Story.new()
+const Awakening = preload("res://scripts/awakening.gd")
+var awakening = Awakening.new()
 var hp: int
 var level = 1
 var xp = 0
@@ -332,7 +334,7 @@ func collect(
 	var held = Treasures.key(i, grades[i], styles[i])
 	shelf[key] = item.rating
 	# A pinned piece inherits its chosen inscription even when the base rating is raised.
-	if not pins[i] or key != held or not traits[key]:
+	if not traits[key] or ((not pins[i] or key != held) and not awakening.protects(key)):
 		traits[key] = item.get("mark", 0)
 	if not pins[i] or scores[i] <= 0:
 		held = best_key(i, shelf)
@@ -348,6 +350,7 @@ func equip(item: Dictionary):
 	var old_rank = rarity[i]
 	var old_style = families[i]
 	var prior = max_health()
+	Awakening.stamp(awakening.insignia, item)
 	var fresh = collect(item, gear, rarity, locker, families, marks)
 	var improved = old_rank != rarity[i] or old_style != families[i] or gear[i] != prev
 	if fresh:
@@ -362,6 +365,7 @@ func equip(item: Dictionary):
 		"rating": item.rating,
 		"family": item.get("family", 0),
 		"mark": item.get("mark", 0),
+		"imprint": item.get("imprint", 0),
 		"improved": improved,
 		"stored": fresh,
 		"delta": gear[i] - prev
@@ -398,6 +402,7 @@ func snapshot() -> Dictionary:
 		"wild": wild.snapshot(),
 		"fashion": fashion.snapshot(),
 		"story": story.snapshot(),
+		"awakening": awakening.snapshot(pickups),
 		"families": styles,
 		"marks": traits,
 		"seals": seals.duplicate(),
@@ -521,6 +526,10 @@ func restore(data: Dictionary) -> bool:
 	var outfits = Fashion.new()
 	if not outfits.read(data, self, outskirts, tale):
 		return false
+	var schools = Awakening.new()
+	if not schools.read(data, self, chapter, outfits):
+		return false
+	awakening = schools
 	story = tale
 	fashion = outfits
 	wild = outskirts

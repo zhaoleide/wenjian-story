@@ -68,6 +68,12 @@ blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemb
 
 `output/songfeng/Songfeng.blend` 含松风台及周边 305 个静态摆件。只重建单个模型可在 `build.py` 命令末尾加 `-- Tower`。将确认后的 GLB 从 `output/songfeng/models/` 复制到 `native/songfeng/art/Stage/`。修改中心布局时还需把 `output/songfeng/Terrace.json` 复制到 `native/songfeng/art/`。保留同名导入设置。
 
+### 雷霆觉醒
+
+- [awakening.gd](../../native/songfeng/scripts/awakening.gd) 保管图鉴词条、觉醒、四套方案和追击请求。[manifest.gd](../../native/songfeng/scripts/manifest.gd) 只负责追踪、飞剑、金龙和碎冰。切场销毁短时效果，四把追击剑和金龙节点可复用。
+- [sigils.py](sigils.py) 用 Inkscape 重建四枚原创流派印。战场和 F4 共用同一张图。音效见 [foley.py](foley.py)。
+- [awaken.gd](tests/awaken.gd)、[loadout.gd](tests/loadout.gd)、[schools.gd](tests/schools.gd)、[phenomena.gd](tests/phenomena.gd) 分别覆盖专属掉落与命中、持续挂机与损坏存档、真实按键与点击、特效回收与换装。
+
 ### 雷霆试剑
 
 [fulmination.py](fulmination.py) 制作雷殿、云塔、龙柱、桥和浑仪。[thunderlords.py](thunderlords.py) 为铜甲雷将和独角雷兽保留八鼓、雷锤、长角与下颌的独立支点，动作由 [spirits.gd](../../native/songfeng/scripts/spirits.gd) 控制。[longyin.py](longyin.py) 把龙身沿轴线建成连续网格，游戏在 [longyin.gd](../../native/songfeng/scripts/longyin.gd) 中为它绑定 26 节骨骼，逐节计算朝向和高度。
@@ -124,7 +130,7 @@ blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/son
 | [festival.py](festival.py) | 归灯终战、花灯与桥边小景 |
 | [forge.py](forge.py)、[layout.py](layout.py) | 几何工具、场景坐标 |
 | [check_models.py](check_models.py) | 默认检查 134 个场景和生物模型，再校验 200 款装备与四个突破部件、四个衣饰部件、八套时装和八位同道与各自的佩剑，包括骨骼顺序、权重与动作 |
-| [test.py](test.py)、[package_mac.py](package_mac.py) | 69 组行为测试及 Mac 试玩包导出 |
+| [test.py](test.py)、[package_mac.py](package_mac.py) | 73 组行为测试及 Mac 试玩包导出 |
 
 空间以米计，glTF 使用 Y 轴向上、角色面向 +Z 的局部坐标。Blender 源文件中对应 `(x, -z, y)`。每件摆件的角度以度为单位，围绕竖轴旋转，`vertical` 指定额外的高度缩放。场景网格的 `COLOR_0` 保存顶点颜色，第一套 UV 对应贴图。导出后用 `round(UV2.x * 16)` 选择表面类型，用 `1 - UV2.y` 还原顶点遮蔽。[land.gd](../../native/songfeng/scripts/land.gd) 按部件名分配材质。
 

@@ -17,6 +17,8 @@ const SILK = ["39bdb3", "5be4f6", "ff7727", "ebc1ff", "ffdf82"]
 const THREADS = [
 	"", "239075", "de6087", "3d5997", "d63e1b", "5cb5e1", "148b83", "8159bb", "3b506d", "2d807b"
 ]
+const Finial = preload("res://scripts/finial.gd")
+var finial
 var styles = [0, 0, 0, 0]
 var temper = [0, 0, 0, 0]
 var skeleton: Skeleton3D
@@ -62,6 +64,8 @@ func dress(rig: Skeleton3D, player: AnimationPlayer):
 	player.add_animation_library("Rites", rites.get_animation_library(""))
 	skeleton = rig
 	attach(tray)
+	finial = Finial.new()
+	finial.mount(rig)
 
 
 func attach(tray: Node3D):
@@ -105,8 +109,27 @@ func sync(g):
 		tiers.append(g.rarity[i] if g.gear[i] > 0 else -1)
 	temper = g.temper.duplicate()
 	fit(g.robe(), tiers, g.families)
+	engrave(g, tiers, g.families)
 	if g.fashion.current >= 0:
 		costume(g.fashion, g.fashion.current, g.fashion.dyes[g.fashion.current])
+
+
+func engrave(g, tiers, sets):
+	var a = g.awakening
+	var glow = Finial.STONES[a.style]
+	for i in 4:
+		if tiers[i] < 0:
+			continue
+		var bright = bool(a.insignia[a.Items.key(i, tiers[i], sets[i])] & a.AWAKE)
+		var mat = garment(i).material_override
+		mat.set_shader_parameter("inscribed", bright)
+		mat.set_shader_parameter("gem", vec(glow))
+		if i == 0 and bright:
+			colour = colour.lerp(glow, .746)
+		if i == 0 and (bright or a.style):
+			finial.choose(a.style, bright)
+	if a.style and tiers[0] < 0:
+		finial.choose(a.style, false)
 
 
 func garment(slot: int) -> MeshInstance3D:
@@ -122,6 +145,7 @@ func fit(rank: int, tiers: Array, schools = [0, 0, 0, 0]):
 	# Only instantiate a school when first equipped or viewed. The meshes
 	# remain on the shared skeleton so later swaps do not perform scene I/O.
 	clear_costume()
+	finial.hide()
 	styles = schools.duplicate()
 	for n in styles:
 		if n > 0 and not items.has("Set%dBlade0" % n):
@@ -141,6 +165,7 @@ func fit(rank: int, tiers: Array, schools = [0, 0, 0, 0]):
 		var material = current.material_override
 		plume.append(material)
 		if i < 4:
+			material.set_shader_parameter("inscribed", false)
 			var heat = temper[i]
 			var glow_stage = (
 				int(heat >= 5) + int(heat >= 10) + int(heat >= 20) + int(heat >= 35) + int(heat >= 50)
@@ -256,6 +281,7 @@ func costume(fashion, index: int, design: Array):
 
 func tick(t: float, light: Vector3, lantern = Vector4.ZERO):
 	clock = fmod(t, 4096.)
+	finial.move(clock)
 	for mat in plume:
 		mat.set_shader_parameter("age", clock)
 		mat.set_shader_parameter("aura", light)
