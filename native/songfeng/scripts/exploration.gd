@@ -333,6 +333,7 @@ func warp(g, i: int) -> bool:
 		g.cloud.flying = false
 		g.cloud.wind = false
 		g.cloud.lift = 0.
+		g.cloud.rise = .0
 	elif g.zone not in Atlas.FIELDS or i == camp or not available(g, i) or not book(g.zone).linked(i):
 		return false
 	g.set_auto(false)

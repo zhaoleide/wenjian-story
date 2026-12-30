@@ -13,6 +13,7 @@ uniform sampler2D silk: source_color, filter_linear_mipmap_anisotropic, repeat_d
 uniform float dusk=0.0;
 uniform float camera_space=0.;
 uniform bool walkable=false;
+uniform bool aether=false;
 uniform vec3 spirit_light=vec3(0.);
 uniform vec3 surge=vec3(0.);
 uniform vec3 contact_glow=vec3(0.);
@@ -66,6 +67,11 @@ void vertex(){
     float boundary=1.-smoothstep(1.6,17.,height);
     float low=(.687+.283*sin(pos.x*.25+pos.z*.139+breeze*.077))*boundary;
     haze=clamp(1.-exp(-max(0.,dist-6.)*(.0031+.0059*smoothstep(17.,81.,dist)+.0052*low*smoothstep(16.,61.,dist))),0.,.959);
+    if(aether){
+        skyline=smoothstep(184.,420.,length(view_dir));
+        haze=1.-exp(-max(.0,dist-10.)*.00437);
+        haze=max(haze,1.-smoothstep(72.,109.,pos.y));
+    }
     haze=mix(haze,1.,skyline);
     metal=brush==1.?1.:brush==6.?.78:brush==4.?.32:0.;
     skin=(brush==0. || brush==12.)?1.:0.;
@@ -291,6 +297,7 @@ void fragment(){
         amb+=lightning*vec3(.082,.216,.41)*(.126+.789*rim);
         bank=mix(bank,vec3(.059,.122,.23)*(.78+.577*lightning-.37*dusk),storm);
     }
+    if(aether) bank=mix(bank,horizon,.468);
     bank=mix(bank,horizon,skyline);
     ALBEDO=clamp(c*clamp(occ,.0,1.)*(1.-haze),vec3(0.),vec3(1.65));
     EMISSION=clamp(mix(amb+glow,bank,haze),vec3(.0),vec3(3.));

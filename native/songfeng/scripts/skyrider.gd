@@ -2,11 +2,13 @@ extends RefCounted
 ## Temporary movement state. Air combat keeps the same attack ranges and tells
 ## as combat on foot. Rendering lifts the entire encounter above the terrace.
 const I = preload("res://scripts/firmament.gd")
-const LIFT = 5.8
+const Skyline = preload("res://scripts/skyline.gd")
+const LIFT = Skyline.BATTLE
 const SPEED = 24.
 const GALE = 42.
 var flying = false
 var lift = 0.
+var rise = .0
 var wind = false
 var cruising = false
 var depart = 0.
@@ -122,10 +124,15 @@ func clear(g):
 
 func tick(g, dt: float):
 	wind = false
-	var target = LIFT if flying else 0.
-	if flying and g.zone in I.FIELDS and g.wild.camp == -1:
-		target += 6.6
-	lift = move_toward(lift, target, 12. * dt)
+	var prev = rise
+	rise = move_toward(rise, 1. if flying else 0., 2.04 * dt)
+	if rise == 0.:
+		lift = .0
+	elif flying:
+		var target = Skyline.survey(g.zone).lift(g.pos) if g.zone in I.FIELDS else LIFT
+		lift = smoothstep(.0, 1., rise) * target
+	else:
+		lift *= smoothstep(.0, 1., rise) / smoothstep(.0, 1., prev)
 	if g.revive > 0. or g.zone not in I.FIELDS:
 		return
 	if depart > 0. and cruising:

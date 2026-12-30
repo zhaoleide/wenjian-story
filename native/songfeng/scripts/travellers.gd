@@ -88,6 +88,7 @@ func configure(app):
 	if (
 		app.camera_mode == "home"
 		or not app.profile.options.visitors
+		or Atlas.celestial(district)
 		or district in Atlas.DUNGEONS
 		or app.game.duel.active()
 	):

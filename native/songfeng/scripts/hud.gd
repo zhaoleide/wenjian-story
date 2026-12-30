@@ -264,7 +264,7 @@ func damage_text(
 	glyphs.append(
 		{
 			"t": 0.,
-			"world": Atlas.world(g.zone, p, y),
+			"world": Atlas.world(g.zone, p, y + g.cloud.lift),
 			"label": label,
 			"tone": color,
 			"size": font_size,
@@ -339,6 +339,17 @@ func handle(e: Dictionary):
 			if e.restored > 0:
 				damage_text(e.origin, 1.54, "红莲 +" + str(e.restored), JADE, 21, .619, -37.)
 		"hit":
+			if e.get("slot", 0) == g.mandate.SOURCE:
+				damage_text(
+					e.at,
+					e.height + .954,
+					"追雷 " + str(e.value),
+					Color("#d5baff"),
+					23,
+					.642,
+					-31. + e.beat * 28.
+				)
+				return
 			if e.get("slot", 0) <= -8:
 				var skill = -8 - e.slot
 				damage_text(
@@ -418,7 +429,7 @@ func handle(e: Dictionary):
 					2.73
 				)
 		"arrival":
-			var title = Atlas.Country.name_of(g.zone, e.place)
+			var title = g.wild.label(g.zone, e.place)
 			notice(title + "    ·    " + ("肃清守卫" if e.place == 3 else "妖灵 %d 级" % g.tier()), 2.16)
 		"light":
 			var title = Atlas.Country.name_of(g.zone, 4)
@@ -1219,21 +1230,25 @@ func target_bar():
 		words(
 			(
 				(
-					g.duel.FORMS[s.mirror][int(s.phase_two)]
-					if s.mirror >= 0
+					g.INVOCATIONS[g.zone]
+					if Atlas.celestial(g.zone)
 					else (
-						g.incursion.TITLES[s.guardian]
-						if s.guardian >= 0
+						g.duel.FORMS[s.mirror][int(s.phase_two)]
+						if s.mirror >= 0
 						else (
-							g.rite.NAMES[g.rite.phase]
-							if s.keeper
+							g.incursion.TITLES[s.guardian]
+							if s.guardian >= 0
 							else (
-								Atlas.Storm.SPELLS[s.local_kind - 9]
-								if s.local_kind >= 9
+								g.rite.NAMES[g.rite.phase]
+								if s.keeper
 								else (
-									Atlas.P.SKILLS[g.zone][g.wild.camp - 18]
-									if s.area_boss
-									else g.INVOCATIONS[s.skin()]
+									Atlas.Storm.SPELLS[s.local_kind - 9]
+									if s.local_kind >= 9
+									else (
+										Atlas.P.SKILLS[g.zone][g.wild.camp - 18]
+										if s.area_boss
+										else g.INVOCATIONS[s.skin()]
+									)
 								)
 							)
 						)
@@ -1640,7 +1655,7 @@ func world_labels():
 	for s in order:
 		if s.age < .329:
 			continue
-		var center = Atlas.world(g.zone, s.pos, s.label_height() + s.lift())
+		var center = Atlas.world(g.zone, s.pos, s.label_height() + s.lift() + g.cloud.lift)
 		if camera.is_position_behind(center):
 			continue
 		var p = camera.unproject_position(center)

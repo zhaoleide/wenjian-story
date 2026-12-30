@@ -122,7 +122,7 @@ func _ready():
 	get_window().title = "问剑山海 · 松风台"
 	Engine.max_fps = 60
 	add_child(land)
-	land.regions.restore(game)
+	land.enter(game)
 	add_child(ride)
 	ride.setup(land)
 	add_child(actors)
@@ -301,8 +301,9 @@ func start(
 		return
 	clean_world()
 	game.start(automatic, site, arrival, touring, challenge, hunt, mirror)
-	land.regions.restore(game)
-	actors.position = Atlas.ORIGINS[site]
+	land.enter(game)
+	camera.far = 592. if Atlas.celestial(site) else 245.
+	actors.position = Atlas.origin(site)
 	blades.position = actors.position
 	blades.district = site
 	dirty = true
@@ -310,7 +311,7 @@ func start(
 	camera_mode = "play"
 	apply_display()
 	hidden = false
-	hero.position = Atlas.world(game.zone, game.pos, .002)
+	hero.position = Atlas.world(game.zone, game.pos, .002 + game.cloud.lift)
 	hero.rotation = Vector3(0., PI, 0.)
 	camera.view("play", PI)
 	if profile.options.distance > 0.:
@@ -377,6 +378,9 @@ func home():
 		update_attire()
 		lighting(1. if profile.options.night else 0.)
 	game.zone = 0
+	camera.far = 245.
+	game.cloud = game.Rider.new()
+	game.mandate.reset()
 	game.vault.reset(0)
 	game.rite.reset(-1, game.story.prize)
 	game.incursion.reset(-1)
@@ -388,7 +392,7 @@ func home():
 	game.result = 0
 	game.again = .0
 	game.wild.reset()
-	land.regions.restore(game)
+	land.enter(game)
 	game.mode = -1
 	game.pos = Vector2.ZERO
 	actors.position = Vector3.ZERO
@@ -1042,7 +1046,7 @@ func select(p: Vector2):
 			continue
 		# A launch displaces the visible chest, while the stable ground
 		# anchor remains selectable throughout the same reaction.
-		var centers = [Atlas.world(game.zone, s.pos, s.chest_height())]
+		var centers = [Atlas.world(game.zone, s.pos, s.chest_height() + game.cloud.lift)]
 		var model = living.get(s.id)
 		if model and (model.recoil.duration > .0 or s.air > 0. or s.prone > 0. or s.broken > 0.):
 			centers.append(model.recoil.to_global(Vector3.UP * s.chest_height()))
@@ -1385,6 +1389,10 @@ func show_animation(title: String, speed: float, now = false):
 
 
 func update_shadow():
+	for pad in [shadow, left_foot, right_foot]:
+		pad.visible = game.cloud.lift <= .1 and mode not in ["flight", "soar"]
+	if not shadow.visible:
+		return
 	var floor0 = Atlas.world(game.zone, game.pos).y
 	shadow.position = Vector3(hero.position.x, floor0 + .028, hero.position.z)
 	shadow.rotation.y = hero.rotation.y
@@ -1400,7 +1408,7 @@ func update_shadow():
 
 func hero_pose(dt: float):
 	if mode == "play":
-		var title = game.clip
+		var title = "Fly" if game.cloud.flying and game.mode < 0 else game.clip
 		if game.revive > 0.:
 			title = "Ward"
 		var speed = .94
@@ -1409,7 +1417,7 @@ func hero_pose(dt: float):
 		elif game.mode >= 0:
 			speed = anim.get_animation(title).length / game.span
 		show_animation(title, speed)
-		hero.position = Atlas.world(game.zone, game.pos, .002)
+		hero.position = Atlas.world(game.zone, game.pos, .002 + game.cloud.lift)
 		if game.mode in [3, 8, 13]:
 			hero.position.y += .316 * sin(game.elapsed / game.span * PI)
 		if game.mode in [4, 11]:
@@ -1422,6 +1430,8 @@ func hero_pose(dt: float):
 		)
 		hero.rotation.z = -.091 * hit_hold
 		hero.rotation.x = .043 * hit_hold
+		if land.aerie.visible:
+			land.aerie.wave(game, hero)
 		hit_hold = maxf(0., hit_hold - dt * 4.994)
 		hero.scale = Vector3.ONE
 	elif mode == "gear" and hud.book.page == "fashion":
@@ -1483,10 +1493,14 @@ func hero_pose(dt: float):
 
 
 func sync(dt: float):
-	land.tracks.advance(game.zone, game.pos, game.running and game.clip == "Run", age)
-	land.regions.posts.sync(game)
-	land.regions.plain.sync(game)
-	land.regions.outlands.sync(game)
+	if land.aerie.visible:
+		actors.position = Atlas.origin(game.zone) + Vector3.UP * game.cloud.lift
+		blades.position = actors.position
+	else:
+		land.tracks.advance(game.zone, game.pos, game.running and game.clip == "Run", age)
+		land.regions.posts.sync(game)
+		land.regions.plain.sync(game)
+		land.regions.outlands.sync(game)
 	if game.zone == 12:
 		land.rain.dragon.pose(game, dt)
 	companion.equip(self)
@@ -1502,7 +1516,7 @@ func sync(dt: float):
 			"cast":
 				last_animation = ""
 			"hit":
-				if event.slot >= 9 and event.get("principal", false):
+				if not land.aerie.visible and event.slot >= 9 and event.get("principal", false):
 					var power = (
 						1.31 if event.slot == 13 and event.beat == 2 else .81 if event.discharge else .59
 					)
@@ -1564,6 +1578,8 @@ func sync(dt: float):
 			puppet.setup(spirit, land, blades)
 			living[spirit.id] = puppet
 		living[spirit.id].advance(dt, spirit)
+		if land.aerie.visible:
+			living[spirit.id].shadow.visible = game.cloud.lift <= .1
 	for i in range(dead.size() - 1, -1, -1):
 		if dead[i].fade(dt):
 			dead[i].queue_free()
@@ -1618,7 +1634,12 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 	if mode not in ["pause", "map", "report", "explore", "story", "schools", "hunts"]:
 		age += step
 		land.wind(age)
-		if land.regions.market.animate(age) and game.zone == Atlas.TOWN and mode == "play":
+		if (
+			not land.aerie.visible
+			and land.regions.market.animate(age)
+			and game.zone == Atlas.TOWN
+			and mode == "play"
+		):
 			var closeness = 1. - smoothstep(3., 15., game.pos.distance_to(Atlas.STOPS[8]))
 			if closeness > 0.:
 				song.play("strike", .191 * closeness, 1.519)

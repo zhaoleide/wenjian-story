@@ -699,6 +699,10 @@ func spawn(slot: int):
 			center *= .686
 		if not wild.special():
 			center = center.limit_length(minf(wild.reach() - .95, 17.25 if wild.camp else 25.))
+	if Atlas.celestial(zone) and not big and clock == 0. and slot in [0, 1, 2, 3]:
+		# Leave the space between the arrival camera and the heroine clear.
+		var line = [Vector2(-4.96, 3.76), Vector2(4.83, 1.19), Vector2(1.66, -9.4), Vector2(-8.98, -3.77)]
+		center = line[slot] + Vector2.from_angle(zone * 17. + slot * 4.) * .68
 	s.home = border(anchor + center)
 	if not big and not dungeon() and slot >= 4:
 		for i in 9:

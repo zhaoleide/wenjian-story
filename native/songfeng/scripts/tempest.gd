@@ -1,6 +1,7 @@
 extends RefCounted
 ## World-space lightning. All ribbons, circles and particles rent nodes from
 ## the swordplay pool. Distances are in metres in the active district.
+const Mandate = preload("res://scripts/mandate.gd")
 const Thunder = preload("res://scripts/thunder.gd")
 const Filament = preload("res://scripts/filament.gd")
 const TINTS = [
@@ -32,6 +33,8 @@ func _init():
 
 
 static func tint(e: Dictionary) -> Color:
+	if e.slot == Mandate.SOURCE:
+		return Color(1.09, .636, 1.81)
 	var base = TINTS[e.slot - Thunder.BOLT]
 	match e.get("path", 0):
 		1:

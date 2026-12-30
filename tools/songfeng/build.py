@@ -17,8 +17,10 @@ from rainworks import KIT as PLAIN
 from watertown import KIT as TOWN
 from flora import KIT as WILD
 from divinities import KIT as WARDENS
+from upper_air import KIT as HEAVEN
 
 LIBRARY = {
+    **{k: "upper_air." + f.__name__ for k, f in HEAVEN.items()},
     **{k: "watertown." + f.__name__ for k, f in TOWN.items()},
     **{k: "rainworks." + f.__name__ for k, f in PLAIN.items()},
     **{k: "divinities." + f.__name__ for k, f in WARDENS.items()},

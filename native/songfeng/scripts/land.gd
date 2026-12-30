@@ -19,6 +19,7 @@ const WEATHER = [
 	Vector3(.681, .839, 1.21),
 	Vector3(1.194, 1.019, .81)
 ]
+var aerie = preload("res://scripts/aerie.gd").new()
 var tracks = preload("res://scripts/tracks.gd").new()
 var regions = preload("res://scripts/regions.gd").new()
 var rain = preload("res://scripts/monsoon.gd").new()
@@ -158,6 +159,13 @@ func _ready():
 	regions.setup(self, layout)
 	regions.zones[12].add_child(rain.dragon)
 	rain.dragon.assemble(self)
+	add_child(aerie)
+
+
+func enter(g):
+	aerie.enter(self, g.zone)
+	if not aerie.visible:
+		regions.restore(g)
 
 
 func carving(model: String, horizon: bool, shadowless: bool) -> Node3D:
@@ -196,6 +204,7 @@ func hour(amount: float):
 
 
 func quality(level: int):
+	aerie.quality(level)
 	regions.quality(level)
 	season.quality(level)
 	air.quality(level)
@@ -214,6 +223,9 @@ func quality(level: int):
 
 
 func wind(t: float):
+	if aerie.visible:
+		aerie.wind(t)
+		return
 	season.wind(t)
 	regions.vistas.wind(t)
 	air.wind(t)
@@ -239,6 +251,9 @@ func terrace(camera_pos: Vector3):
 
 
 func eye(camera_pos: Vector3, actor: Vector3):
+	if aerie.visible:
+		aerie.focus(camera_pos, actor)
+		return
 	terrace(camera_pos)
 	regions.update_camera(camera_pos, actor)
 	air.focus(actor)
