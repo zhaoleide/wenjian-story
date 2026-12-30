@@ -26,6 +26,11 @@ func run():
 		check(app.mode == "explore", "open map " + str(z))
 		var pins = h.zones.filter(func(b): return b.id.begins_with("local"))
 		check(pins.size() == 21, "all camps and hidden sites " + str(z))
+		var titles = {}
+		for id in A.Storm.CAMPS + A.Storm.CHALLENGES:
+			var title = A.Country.name_of(z, id)
+			check(not titles.has(title), "distinct destinations in %s · %s" % [A.name_of(z), title])
+			titles[title] = true
 		var boxes = s.chart.get("captions")
 		check(boxes != null and boxes.size() >= 15, "all permanent captions on the atlas")
 		if boxes:
