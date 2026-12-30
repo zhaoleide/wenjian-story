@@ -6,7 +6,7 @@ const START = 30
 const YARD = 6
 const SESSION = 30.
 const SERVICE = [
-	"街巷图",
+	"坊市图",
 	"境界修行",
 	"铸剑",
 	"整理行囊",
@@ -99,7 +99,7 @@ func label(i: int, night: bool) -> String:
 		return "结束试剑"
 	if i == 15 and night:
 		return "赏灯迎晓"
-	return SERVICE[i] if i >= 0 else "街巷图"
+	return SERVICE[maxi(i, 0)]
 
 
 func service(app):

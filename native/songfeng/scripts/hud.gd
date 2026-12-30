@@ -1367,7 +1367,7 @@ func icons():
 			shortcut("service", "结束试剑", "E", cx + 28, y, 158)
 		else:
 			var smith = app.smith()
-			shortcut("street", "坊市图", "Tab" if smith else "Y", cx - 155, y, 165)
+			shortcut("street", "坊市图", "Tab", cx - 155, y, 165)
 			if g.wild.walking():
 				button("auto", "停止寻路", Rect2(cx + 26, y - 24, 252, 48), false, "U", 19)
 			elif smith:

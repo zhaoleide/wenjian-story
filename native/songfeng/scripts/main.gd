@@ -469,10 +469,10 @@ func visit_district(site: int):
 		camera.aim(.0, "play", hero, game)
 		hero_pose(.016)
 		land.eye(camera.position, hero.position)
-		hud.notice("照水灯桥    ·    按 Y 打开坊市图，按左右键切换地图", 3.8)
+		hud.notice("照水灯桥    ·    Tab 打开坊市图，左右键切换地图", 3.8)
 	else:
 		start(true, site, game.wild.location(site, 9))
-		hud.notice("按 Y 切换猎场、挑战或寻宝    ·    U 停止自动修行", 2.7)
+		hud.notice("Y 打开地图    ·    Tab 换页    ·    U 停止自动修行", 2.7)
 
 
 func storm_trial(

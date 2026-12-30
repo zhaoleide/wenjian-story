@@ -13,12 +13,14 @@ func run():
 	var save = app.profile
 	await refresh()
 	key(KEY_7)
+	var welcome = app.hud.alert
 	await refresh()
 	var g = app.game
 	check(g != hero and not app.profile.allow and g.zone == 4, "new visitor enters the river city")
 	if app.mode == "play" and g.zone == 4:
 		var w = g.wild
 		var town = w.town
+		check(town.label(0, false) in welcome and "Tab" in welcome, "same chart and key on arrival")
 		check(not g.auto_hunt and g.foes.is_empty(), "neutral main district")
 		check(
 			app.people.guests.any(
@@ -140,8 +142,16 @@ func run():
 		saved.wild.lanterns = 65536
 		check(not copy.restore(saved), "reject unknown addresses")
 		key(KEY_RIGHT)
+		check("Y" in app.hud.alert and "Tab" in app.hud.alert, "teach both chart and tab keys")
 		await refresh()
 		check(g.zone == 1, "fast preview of all hunting fields")
+		key(KEY_Y)
+		await refresh()
+		key(KEY_TAB)
+		await refresh()
+		check(app.mode == "explore" and app.hud.survey.pick == 18, "first challenge with Y and Tab")
+		key(KEY_Y)
+		await refresh()
 		key(KEY_ESCAPE)
 		await refresh()
 		click("home")

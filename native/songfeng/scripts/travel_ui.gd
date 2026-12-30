@@ -104,7 +104,7 @@ func chart(h):
 			Color(col, 1. if hot or selected else .218),
 			5.
 		)
-		var level = "%02d" % Atlas.LEVEL[dest] if j not in PINS and j != 4 else "镇" if j == 4 else "引"
+		var level = "%02d" % Atlas.LEVEL[dest] if j not in PINS and j != 4 else "城" if j == 4 else "引"
 		h.words(level, lx + 21, y, 15, h.ROSE if Atlas.dungeon(dest) else col, h.HEAVY)
 		h.stroke(lx + 41, y - 9, lx + 41, y + 9, Color(col, .316))
 		h.words(Atlas.ROUTES[j], lx + 52, y, 18, h.WHITE if Atlas.open(j, g) else h.DIM, h.BRUSH, -1)
@@ -134,7 +134,7 @@ func chart(h):
 	var hint = "%d 米" % distance if unlocked else Atlas.gate(site, g)
 	h.words(hint, right, top + 499, 17, h.DIM if unlocked else h.ROSE, h.HEAVY, 1)
 	h.words(Atlas.GUIDES[target], x, top + 534, 17, h.WHITE, h.TEXT, -1)
-	var line = "抵达后按 Y 进入铸剑坊" if target == 8 else "镇内休战，可在铸剑坊消耗灵玉和印记定制装备"
+	var line = "抵达后按 Y 进入铸剑坊" if target == 8 else "城内休战，可在铸剑坊消耗灵玉和印记定制装备"
 	if site != 4:
 		line = (
 			"掉落  ·  %s套     四件  %s"
