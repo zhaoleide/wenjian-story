@@ -380,6 +380,9 @@ func handle(e: Dictionary):
 				Decree.emit(self, e, p)
 			else:
 				arts.rupture(p, e.zone, e.radius)
+		"sky_letter":
+			circle(p, 2.39, FILIGREE, .965)
+			arts.flecks(p, TURQUOISE, 2., 1.89, 2.619, 1., 1.16)
 		"sky_chase", "sky_invoke", "sky_bind", "sky_repel", "loft", "sky_seal":
 			Decree.emit(self, e, p)
 		"hit":

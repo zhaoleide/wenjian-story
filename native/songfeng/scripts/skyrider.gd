@@ -2,6 +2,8 @@ extends RefCounted
 ## Temporary movement state. Air combat keeps the same attack ranges and tells
 ## as combat on foot. Rendering lifts the entire encounter above the terrace.
 const I = preload("res://scripts/firmament.gd")
+const Notes = preload("res://scripts/cloud_letters.gd")
+var tracing = -1
 const Skyline = preload("res://scripts/skyline.gd")
 const LIFT = Skyline.BATTLE
 const SPEED = 24.
@@ -17,6 +19,7 @@ var reminded = false
 
 
 func cancel():
+	tracing = -1
 	cruising = false
 	depart = 0.
 	repeat = 0.
@@ -54,6 +57,29 @@ func guide(g, i: int, fly: bool) -> bool:
 		g.events.append({"kind": "loft", "flying": fly, "at": g.pos})
 	wind = false
 	return true
+
+
+func seek_letter(g, i: int) -> bool:
+	if i < 0 or i >= 9 or g.zone != Notes.district(i) or g.immortal.found(i):
+		return false
+	if not guide(g, Notes.SITES[i], true):
+		return false
+	tracing = i
+	g.wild.route = PackedVector2Array([Notes.at(i)])
+	return true
+
+
+func collect(g):
+	var data = g.immortal
+	for j in 3:
+		var i = 3 * (g.zone - 15) + j
+		if data.found(i) or g.pos.distance_squared_to(Notes.at(i)) > 2.41 * 2.41:
+			continue
+		data.visit(g.zone, Notes.SITES[i])
+		data.letters |= 1 << i
+		g.grant("sky_letter", 3, 2, 240)
+		g.events.back().letter = i
+		return
 
 
 func sweep(g) -> bool:
@@ -94,12 +120,17 @@ func nearby(g) -> int:
 func look(g):
 	var w = g.wild
 	if w.walking():
+		if tracing >= 0:
+			if w.camp != -1 and g.pos.distance_to(w.anchor(g)) > 31.:
+				w.activate(g, -1)
+			return
 		if w.camp != -1 and g.pos.distance_to(w.anchor(g)) > 31.:
 			w.activate(g, -1)
 		if g.pos.distance_to(I.site(g.zone, w.target)) < 27.:
 			w.activate(g, w.target)
 		return
 	if not g.auto_hunt:
+		collect(g)
 		var i = nearby(g)
 		if i != w.camp:
 			w.activate(g, i)

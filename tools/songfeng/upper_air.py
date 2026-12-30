@@ -18,6 +18,7 @@ from forge import (
     LIGHT,
     GOLD,
     SILK,
+    INK,
     PAINT,
     GLASS,
     TILE,
@@ -847,3 +848,99 @@ KIT.update(
         "FulguriteBank": fulgurite_bank,
     }
 )
+
+
+def folded_letter():
+    """A folded paper crane with burnished edges and two separate creases.
+    In flight its feet carry a calligrapher's slip between two jade rollers.
+    """
+    m = Carving("Courier")
+    a = V((0.0, 0.192, 0.031))
+    b = V((0.0, -0.21, -0.08))
+    neck = V((0.0, 0.721, 0.603))
+    tail = V((0.0, 0.544, -1.072))
+    for d in (-1, 1):
+        x = V((d * 0.206, 0.007, 0.31))
+        y = V((d * 0.166, -0.027, -0.423))
+        for tri in [(a, x, y), (b, y, x), (x, neck, b), (x, a, neck), (b, tail, y), (a, y, tail)]:
+            m.panel(tri, [0xFFFDEF, PEARL, 0xFEB461], INK, reverse=d < 0)
+        tip = V((d * 0.052, 0.641, 0.668))
+        m.panel([tip, neck, (0.0, 0.573, 0.934)], [RED, 0xFF605D, RED], PAINT)
+        m.panel([tip, neck, x], [PEARL, 0xFFFDEF, PEARL], INK)
+        m.tube([x, y, tail], 0.012, GOLD0, GOLD, 5)
+        m.tube([x, neck], 0.009, GOLD0, GOLD, 5)
+    for z in [-0.217, 0.161]:
+        m.tube([(0.0, -0.138, z), (0.0, -0.529, z * 0.61)], 0.012, GOLD0, GOLD, 5)
+    for h in [-0.51, -1.125]:
+        m.tube([(-0.308, h, 0.0), (0.308, h, 0.0)], 0.037, JADE, GLAZE, 9)
+        for d in (-1, 1):
+            m.tube([(d * 0.251, h, 0.0), (d * 0.318, h, 0.0)], 0.047, GOLD0, GOLD, 8)
+
+    def paper(u, v):
+        return ((2.0 * u - 1.0) * 0.231, -0.529 - 0.589 * v, 0.057 * sin(v * pi))
+
+    m.patch(4, 12, paper, 0xFFDB81, LIGHT)
+    for d in (-1, 1):
+        m.tube([paper(0.5 + 0.46 * d, t / 12.0) for t in range(13)], 0.014, RED, INK, 5)
+        for i in range(5):
+            u = 0.5 + d * 0.281
+            t = 0.154 + i * 0.155
+            m.tube([paper(u, t), paper(u + 0.052, t + 0.058)], 0.012, RED, PAINT, 4)
+    m.tube([paper(0.5, 0.21), paper(0.5, 0.68)], 0.022, BLUE, PAINT, 5)
+    m.tube([paper(0.32, 0.37), paper(0.68, 0.37)], 0.023, BLUE, PAINT, 5)
+    m.tube([paper(0.33, 0.81), paper(0.67, 0.81)], 0.024, RED, INK, 5)
+    meshes = [m]
+    for d, side in [(1, "L"), (-1, "R")]:
+        wing = Carving("Paper" + side, (d * 0.12, 0.0, 0.0))
+        tip = V((d * 1.286, 0.401, -0.225))
+        front = V((d * 0.136, 0.027, 0.332))
+        heel = V((d * 0.113, 0.026, -0.438))
+        fold = V((d * 0.412, 0.269, -0.094))
+        # Keep the two-toned tip on the same surface as each fold.
+        f = front.lerp(tip, 0.59)
+        c = fold.lerp(tip, 0.68)
+        h = heel.lerp(tip, 0.57)
+        wing.panel([f, front, fold, c], [0x88F7E3, PEARL, 0xFFFDF5, 0xFFFDF5], INK)
+        wing.panel([c, fold, heel, h], [PEARL, 0xFFBE55, 0xE47C40, PEARL], INK)
+        wing.panel([tip, f, c], [JADE, 0x46B8B2, 0x87F3CF], INK)
+        wing.panel([tip, c, h], [JADE, 0x7BDBD5, 0x22665F], INK)
+        wing.tube([f, c, h], 0.011, GOLD0, GOLD, 5)
+        wing.panel([front, heel, fold], [0xFFF4E3, PEARL, 0xFFF9F3], INK)
+        wing.tube([front, tip, heel], 0.014, GOLD0, GOLD, 5)
+        wing.tube([fold, tip], 0.013, 0xAFFFCF, LIGHT, 5)
+        meshes.append(wing)
+    return meshes
+
+
+def sky_lantern():
+    """A hexagonal paper lantern for the extra ending. One instanced surface."""
+    m = Carving("Votive")
+    m.lathe(
+        (0, 0, 0),
+        [(-0.5, 0.223), (-0.211, 0.355), (0.395, 0.326), (0.5, 0.241)],
+        [0xFF9640, 0xFFE985, 0xFFA239, RED],
+        LIGHT,
+        6,
+        smooth=False,
+    )
+    for i in range(6):
+        a = i * tau / 6
+        m.tube(
+            [
+                polar(a, 0.237, -0.5),
+                polar(a, 0.362, -0.211),
+                polar(a, 0.334, 0.395),
+                polar(a, 0.244, 0.5),
+            ],
+            0.012,
+            RED,
+            INK,
+            4,
+        )
+    m.ring((0, 0.497, 0), 0.251, 0.027, GOLD0, GOLD, 6, 4)
+    m.ring((0, -0.494, 0), 0.233, 0.032, GOLD0, GOLD, 6, 4)
+    m.tube([(0, -0.5, 0), (0, -0.914, 0)], [0.021, 0.043], RED, INK, 5)
+    return [m]
+
+
+KIT.update({"CloudCourier": folded_letter, "WishLamp": sky_lantern})

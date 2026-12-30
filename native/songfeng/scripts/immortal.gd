@@ -4,14 +4,21 @@ extends RefCounted
 const I = preload("res://scripts/firmament.gd")
 const COUNT = 3
 const ALL = (1 << 12) - 1
+const Notes = preload("res://scripts/cloud_letters.gd")
 var guest = false
+var letters = 0
 var lights = [0, 0, 0]
 var clears = [0, 0, 0]
 var lords = [0, 0, 0]
 
 
 func snapshot() -> Dictionary:
-	return {"lights": lights.duplicate(), "clears": clears.duplicate(), "lords": lords.duplicate()}
+	return {
+		"lights": lights.duplicate(),
+		"clears": clears.duplicate(),
+		"lords": lords.duplicate(),
+		"letters": letters
+	}
 
 
 func read(data: Dictionary, g) -> bool:
@@ -25,9 +32,16 @@ func read(data: Dictionary, g) -> bool:
 		or not g.table(d, "lords", 3, 999999999)
 	):
 		return false
+	var mask = d.get("letters", 0)
+	if not g.number(mask) or mask < 0 or mask > 511:
+		return false
+	letters = int(mask)
 	lights = g.unpack(d.lights)
 	clears = g.unpack(d.clears)
 	lords = g.unpack(d.lords)
+	for i in 9:
+		if found(i) and not lit(Notes.district(i), Notes.SITES[i]):
+			return false
 	for i in 3:
 		if clears[i] & ~lights[i]:
 			return false
@@ -36,6 +50,21 @@ func read(data: Dictionary, g) -> bool:
 		if i and lights[i] and not lords[i - 1]:
 			return false
 	return true
+
+
+func found(i: int) -> bool:
+	return i >= 0 and i < 9 and (letters & (1 << i)) != 0
+
+
+func pages() -> int:
+	var total = 0
+	for i in 9:
+		total += int(found(i))
+	return total
+
+
+func afterword(g) -> bool:
+	return letters == 511 and (g.journal.wins[20] > 0 or g.journal.ordeals[20] > 0)
 
 
 func seals() -> int:

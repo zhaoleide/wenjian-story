@@ -662,6 +662,8 @@ func open_panel(panel: String, tab = "gear"):
 			land.aerie.sword.hide()
 			land.aerie.tail.hide()
 			land.aerie.seal.hide()
+			land.aerie.pillar.hide()
+			land.aerie.post.hide()
 			land.aerie.symbol.hide()
 		art_pick = 0
 		show_animation("Idle", 1., true)
@@ -976,7 +978,7 @@ func tap(id: String):
 				archives.open(self)
 		"story":
 			if Atlas.celestial(game.zone):
-				sky_chart()
+				hud.voyage.letters(self)
 			else:
 				open_panel("story")
 		"enter":
@@ -1654,7 +1656,7 @@ func sync(dt: float):
 				dirty = true
 			"wound":
 				hit_hold = 1.
-			"arrival", "sky_camp", "sky_seal", "sky_repeat":
+			"arrival", "sky_camp", "sky_seal", "sky_repeat", "sky_letter":
 				if game.zone in I.FIELDS:
 					dirty = true
 			"sealwave", "relight", "edict":

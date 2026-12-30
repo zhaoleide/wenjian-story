@@ -240,6 +240,9 @@ func move(g, dt: float):
 	cancel()
 	g.running = false
 	g.clip = "Idle"
+	if g.zone in I.FIELDS and g.cloud.tracing >= 0:
+		g.cloud.cancel()
+		return
 	if i in Storm.CAMPS or i in Storm.CHALLENGES or i in [C.VAULT, C.KING]:
 		g.auto_hunt = true
 		activate(g, i)

@@ -217,7 +217,7 @@ func handle(e: Dictionary):
 			play("tension", .33, .737)
 		"sky_seal":
 			play("reveal", .371, .93)
-		"sky_camp", "sky_repeat":
+		"sky_camp", "sky_repeat", "sky_letter":
 			play("jade", .364, .93)
 		"mirror_ready":
 			play(["sleet", "blossom", "quills", "gather"][e.index], .234, .893)

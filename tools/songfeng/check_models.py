@@ -10,6 +10,21 @@ BESTIARY = {row[0] for zone in ROWS for row in zone} | {row[1] for row in PLAIN}
 
 ROOT = Path(__file__).resolve().parents[2]
 LANDMARKS = {
+    "AetherBase": {"Karst"},
+    "AetherNeedle": {"CloudKarst"},
+    "CloudCourier": {"Courier", "PaperL", "PaperR"},
+    "FrostBank": {"FrostBank"},
+    "FulguriteBank": {"FulguriteBank"},
+    "HighLamp": {"LanternStone"},
+    "JadeRail": {"MoonRail"},
+    "PeachBank": {"PeachBank"},
+    "PhoenixWay": {"SolarGate"},
+    "StarPavilion": {"StarPavilion"},
+    "StormEye": {"ThunderReliquary"},
+    "SunPalace": {"HallOfNineSuns"},
+    "SunWheel": {"CelestialClock"},
+    "WinterJian": {"SwordOfWinter"},
+    "WishLamp": {"Votive"},
     "WaterRow": {"Waterside"},
     "QuayRail": {"Wharf"},
     "LightRope": {"TempleFair"},

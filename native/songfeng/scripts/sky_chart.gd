@@ -35,6 +35,9 @@ var back = "home"
 var hard = false
 var note = ""
 var paths = []
+const Notes = preload("res://scripts/cloud_letters.gd")
+var postcard = preload("res://scripts/postcard.gd").new()
+var reading = false
 
 
 static func passed(g, z: int) -> bool:
@@ -55,6 +58,7 @@ static func suggest(g) -> int:
 
 
 func open(app, z: int, local: bool):
+	reading = false
 	var g = app.game
 	if app.mode not in ["heaven", "islands"]:
 		back = app.mode
@@ -78,6 +82,7 @@ func hidden_input(app):
 
 
 func close(app):
+	reading = false
 	app.mode = back
 	hidden_input(app)
 	app.hud.queue_redraw()
@@ -89,7 +94,21 @@ func select(g, i: int):
 	paths = I.route(site, g.pos, i)
 
 
+func letters(app):
+	if app.mode != "heaven":
+		open(app, app.game.zone, false)
+	reading = true
+	postcard.begin(app.game)
+	app.hud.queue_redraw()
+
+
 func key(app, k):
+	if reading:
+		postcard.key(app, k)
+		return
+	if k in [KEY_SLASH, KEY_F1]:
+		letters(app)
+		return
 	if k == KEY_F3 or k == KEY_F11:
 		return
 	var local = app.mode == "islands"
@@ -113,6 +132,9 @@ func key(app, k):
 				app.tap("sky" + str(15 + posmod(site - 15 + dir, 6)))
 		KEY_ENTER, KEY_KP_ENTER:
 			app.tap("go" if local else "ascendSky")
+		KEY_C:
+			if local and Notes.number(site, chosen) >= 0:
+				app.tap("trace")
 		KEY_F:
 			if local:
 				app.tap("overland")
@@ -136,6 +158,12 @@ func key(app, k):
 
 
 func tap(app, id: String):
+	if reading:
+		postcard.tap(self, app, id)
+		return
+	if id == "readPost":
+		letters(app)
+		return
 	var g = app.game
 	var local = app.mode == "islands"
 	note = ""
@@ -164,6 +192,15 @@ func tap(app, id: String):
 			return
 		if g.revive > .0:
 			note = "稍候片刻，待气血恢复"
+			return
+		if id == "trace":
+			var i = Notes.number(site, chosen)
+			if i >= 0:
+				if g.immortal.found(i):
+					letters(app)
+					postcard.index = i
+				else:
+					postcard.trace(self, app, i)
 			return
 		if id == "sweep":
 			close(app)
@@ -205,6 +242,9 @@ func draw(h):
 	h.draw_rect(Rect2(0, 0, h.width, h.height), Color("#020912bc"))
 	h.slot(Rect2(x - 32, y - 26, 1334, 780), Color("#081926f9"), Color(h.GOLD, .77), 17.)
 	h.slot(Rect2(x - 24, y - 18, 1318, 764), Color.TRANSPARENT, Color(h.GOLD, .194), 14.)
+	if reading:
+		postcard.draw(h, x, y)
+		return
 	h.shortcut("back", "返回", "Esc", x, y + 20, 130.)
 	var title = A.name_of(site) + "   ·   浮岛图" if local else "九 霄 仙 途"
 	h.studs(x + 419, y + 19, 217, 142)
@@ -241,6 +281,7 @@ func draw(h):
 
 
 func overview(h, x, y):
+	h.shortcut("readPost", "鹤书 %d/9" % h.g.immortal.pages(), "/", x, y + 696, 168)
 	for idx in 6:
 		var z = idx + 15
 		var j = idx % 3
@@ -287,7 +328,7 @@ func overview(h, x, y):
 	h.words("方向键或 1 至 6 选图    ·    Enter 进入    U 进入并自动修行", x + 412, y + 656, 18, h.DIM, h.TEXT)
 	h.words(
 		"试玩时可按左右键直接换图" if h.g.immortal.guest else "初入仙界需 48 级且达到化神境",
-		x + 412,
+		x + 494,
 		y + 697,
 		17,
 		h.CHARGE,
@@ -461,11 +502,17 @@ func local_map(h, x, y):
 			5
 		)
 		h.words(caption, p.x, p.y + 19, 17, h.GOLD if selected else h.WHITE, h.BRUSH)
+		var letter = Notes.number(site, id)
+		if letter >= 0 and not data.found(letter):
+			var q = p + Vector2(39, -23)
+			h.draw_circle(q, 14., h.VOID)
+			postcard.fold(h, q, .191)
 	# Point marks grow toward the camera only for the player's precise position.
 	h.draw_circle(source, 9., Color("#032c37"))
 	h.draw_arc(source, 10.5 + 1.571 * sin(h.time * 3.), .0, TAU, 32, h.JADE, 1.66, true)
 	h.diamond(source.x, source.y, 6.4, h.JADE, 1.11)
-	h.words("玉色光点为你的位置     金线为步行路线     蓝色箭头为顺风航线", x + 412, y + 696, 17, h.DIM, h.TEXT)
+	h.shortcut("readPost", "鹤书 %d/9" % data.pages(), "/", x + 1, y + 696, 168)
+	h.words("玉色光点为你的位置    金线为步行路线    蓝色箭头为顺风航线", x + 500, y + 696, 16, h.DIM, h.TEXT)
 
 
 func destination(h, x, y):
@@ -524,8 +571,13 @@ func destination(h, x, y):
 	if lord:
 		line = "首领半血，进入金色法阵" if allowed else "平定三岛后可挑战镇守者"
 	h.words(line, x, y + 390, 19, h.WHITE, h.TEXT, -1)
-	h.words("巡天会自动换岛和战斗，按 U 随时停止", x, y + 428, 17, h.DIM, h.TEXT, -1)
-	h.words("方向键选择    ·    到达后自动修行", x, y + 463, 17, h.DIM, h.TEXT, -1)
+	var index = Notes.number(site, chosen)
+	if index >= 0:
+		h.shortcut("trace", "读信" if data.found(index) else "寻笺", "C", x, y + 451, 122)
+		h.words("鹤书  ·  " + Notes.HEADINGS[index], x + 152, y + 451, 18, h.GOLD, h.BRUSH, -1)
+	else:
+		h.words("巡天会自动换岛和战斗，按 U 随时停止", x, y + 428, 17, h.DIM, h.TEXT, -1)
+		h.words("方向键选择    ·    到达后自动修行", x, y + 463, 17, h.DIM, h.TEXT, -1)
 	var hint = note if note else "当前在云中，可御剑前往" if not paths else ""
 	if hint:
 		h.words(hint, x + 196, y + 509, 17, h.ROSE if note else h.CHARGE, h.HEAVY)
@@ -544,10 +596,27 @@ func destination(h, x, y):
 		h.words("无法传送" if lord else "尚未点亮", x + 294, y + 665, 17, h.DIM, h.TEXT)
 
 
+func courier_icons(h, c, yaw, scale0):
+	var g = h.g
+	if g.cloud.tracing >= 0 or g.auto_hunt or g.boss or g.cloud.cruising:
+		return
+	for j in 3:
+		var i = 3 * (g.zone - 15) + j
+		if g.immortal.found(i):
+			continue
+		var v = Notes.at(i) - g.pos
+		if v.length_squared() > 134. * 134.:
+			continue
+		var p = c + (v.rotated(yaw) * scale0).limit_length(52.)
+		h.draw_circle(p, 11., h.VOID)
+		postcard.fold(h, p, .151)
+
+
 func compass(h, c, yaw) -> float:
 	var g = h.g
 	var w = g.wild
 	if not w.walking() and w.camp >= 0 and not g.cloud.flying:
+		courier_icons(h, c, yaw, 3.443)
 		return 3.443
 	if not w.walking() and w.camp >= 0 and (g.auto_hunt or g.boss):
 		return 3.443
@@ -580,6 +649,7 @@ func compass(h, c, yaw) -> float:
 		var color = h.ROSE if id == I.LORD else h.JADE if g.immortal.won(g.zone, id) else h.GOLD
 		h.draw_circle(p, 7., Color(color, .19))
 		h.draw_arc(p, 7., 0., TAU, 24, Color(color, .9), 1.46, true)
+	courier_icons(h, c, yaw, scale0)
 	return scale0
 
 
@@ -602,6 +672,9 @@ func tracker(h, x, c, yaw):
 			goal = (
 				I.title(g.zone, w.target) + "   %d 米" % ceili(g.pos.distance_to(I.site(g.zone, w.target)))
 			)
+			if g.cloud.tracing >= 0:
+				sub = "循鹤寻笺"
+				goal = Notes.HEADINGS[g.cloud.tracing] + "   %d 米" % ceili(g.pos.distance_to(w.route[0]))
 			bottom = "U 停止"
 			mark(h, c, yaw, w.route[0], .36)
 		elif w.camp < 0:
@@ -674,6 +747,12 @@ func news(h, e):
 	var z = g.zone
 	var data = g.immortal
 	match e.kind:
+		"sky_letter":
+			postcard.last = e.letter
+			h.prize("%s印记 +3    灵砂 +2    灵玉 +240" % g.Treasures.SCHOOLS[A.LOOT[z]], h.JADE)
+			var label = "鹤书   %d / 9   ·   " % data.pages() + Notes.HEADINGS[e.letter]
+			h.milestone = false
+			h.announce(label, "按 / 读信    ·    Y 选岛    P 继续巡天", 3.75, true)
 		"sky_lock":
 			h.notice("守门结界    ·    先平定三座不同的猎岛    Y 选岛")
 		"sky_miss":
@@ -716,7 +795,7 @@ func news(h, e):
 				caption = "初战告捷    ·    平定三座猎岛后挑战" + I.LORDS[z - 15]
 			elif z == 20:
 				title = "照水城   ·   重入天书"
-				caption = ANSWERS[5][1]
+				caption = "九封信都到了   ·   按 / 读尾声「灯火归人」" if data.afterword(g) else ANSWERS[5][1]
 				h.prize("时装「照水长歌」   ·   按 9 领取", h.GOLD)
 			h.milestone = false
 			h.announce(title, caption, 4.281, true)

@@ -31,6 +31,7 @@ var pavement: ShaderMaterial
 var road: ShaderMaterial
 var falls: ShaderMaterial
 var gusts: ShaderMaterial
+var post
 var counter: ShaderMaterial
 var beacon: ShaderMaterial
 var pillar: MeshInstance3D
@@ -138,6 +139,7 @@ func enter(host, z: int):
 	beds.clear()
 	rails.clear()
 	atmosphere = null
+	post = null
 	surfaces.clear()
 	bridges.clear()
 	fragments.clear()
@@ -185,6 +187,9 @@ func enter(host, z: int):
 	atmosphere = preload("res://scripts/sky_weather.gd").new()
 	stage.add_child(atmosphere)
 	atmosphere.setup(self, hall)
+	post = preload("res://scripts/sky_post.gd").new()
+	stage.add_child(post)
+	post.setup(self)
 	rig()
 	quality(land.detail)
 	wind(0.)
@@ -460,6 +465,8 @@ func quality(level: int):
 
 
 func wave(g, hero):
+	post.show()
+	post.advance(g, time)
 	var p = hero.position - position
 	var ride = g.cloud.lift > .1
 	sword.visible = ride

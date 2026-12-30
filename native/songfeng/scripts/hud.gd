@@ -325,7 +325,7 @@ func first_clear(e):
 
 func handle(e: Dictionary):
 	match e.kind:
-		"sky_lock", "sky_miss", "sky_repel", "sky_camp", "sky_seal", "sky_repeat":
+		"sky_letter", "sky_lock", "sky_miss", "sky_repel", "sky_camp", "sky_seal", "sky_repeat":
 			voyage.news(self, e)
 		"lampvisit":
 			if e.silk:
@@ -1462,7 +1462,7 @@ func icons():
 		shortcut("flight", "巡天" if g.zone in Atlas.Isles.FIELDS else "巡游", "P", width - 154, 194, 112)
 	shortcut(
 		"story",
-		"天书" if Atlas.celestial(g.zone) else "结局" if g.rite.active() and g.result == 1 else "归灯",
+		"鹤书" if Atlas.celestial(g.zone) else "结局" if g.rite.active() and g.result == 1 else "归灯",
 		"/",
 		width - 402,
 		241,
