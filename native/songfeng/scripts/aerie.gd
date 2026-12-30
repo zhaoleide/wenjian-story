@@ -32,6 +32,8 @@ var road: ShaderMaterial
 var falls: ShaderMaterial
 var gusts: ShaderMaterial
 var counter: ShaderMaterial
+var beacon: ShaderMaterial
+var pillar: MeshInstance3D
 var seal: MeshInstance3D
 var symbol: Node3D
 var wheel = []
@@ -93,10 +95,10 @@ func shader(kind) -> ShaderMaterial:
 
 func ribbon(k: int) -> ShaderMaterial:
 	var m = shader(preload("res://shaders/skyway.gdshader"))
-	m.set_shader_parameter("glow", GLEAM[theme] if k != 2 else Vector3(.96, .66, .141))
+	m.set_shader_parameter("glow", GLEAM[theme] if k < 2 else Vector3(.96, .66, .141))
 	m.set_shader_parameter("pattern", k)
 	m.set_shader_parameter("mist", NIMBUS)
-	m.render_priority = -28 if k != 2 else 1
+	m.render_priority = -28 if k < 2 else 1
 	return m
 
 
@@ -118,6 +120,7 @@ func materials():
 	falls = ribbon(1)
 	gusts = ribbon(0)
 	counter = ribbon(2)
+	beacon = ribbon(3)
 	if not base_mesh:
 		base_mesh = Kit.new().court()
 		cascade_mesh = Kit.new().waterfall()
@@ -431,6 +434,16 @@ func rig():
 	disk.size = Vector2(4.58, 4.58)
 	seal = place(disk, counter, Vector3.ZERO)
 	seal.hide()
+	var tower = CylinderMesh.new()
+	tower.top_radius = .391
+	tower.bottom_radius = .645
+	tower.height = 3.28
+	tower.radial_segments = 24
+	tower.rings = 1
+	tower.cap_top = false
+	tower.cap_bottom = false
+	pillar = place(tower, beacon, Vector3.ZERO)
+	pillar.hide()
 	symbol = prop("SunWheel", Vector3.ZERO, 1.868, .0, 98.)
 	symbol.hide()
 	symbol.rotation.x = PI * .5
@@ -471,9 +484,11 @@ func wave(g, hero):
 			trail.surface_end()
 	var active = g.mandate.active()
 	seal.visible = active
+	pillar.visible = active
 	symbol.visible = active
 	if active:
 		seal.position = base(g.mandate.point, .062 + g.cloud.lift)
+		pillar.position = seal.position + Vector3.UP * 1.64
 		symbol.position = seal.position + Vector3.UP * .19
 		symbol.rotation.z = time * .943
 		symbol.scale = Vector3.ONE * (1.954 + .084 * sin(time * 4.4))
@@ -500,7 +515,7 @@ func wind(t: float):
 		dial[0].rotation.z = t * dial[1]
 	for piece in fragments:
 		piece[0].position.y = piece[1] + .965 * sin(t * .41 + piece[2])
-	for mat in [sky_mat, pavement, road, falls, gusts, counter]:
+	for mat in [sky_mat, pavement, road, falls, gusts, counter, beacon]:
 		mat.set_shader_parameter("clock", t)
 	land.lacquer.set_shader_parameter("breeze", t)
 

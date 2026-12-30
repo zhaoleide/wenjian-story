@@ -1654,6 +1654,9 @@ func sync(dt: float):
 				dirty = true
 			"wound":
 				hit_hold = 1.
+			"arrival", "sky_camp", "sky_seal", "sky_repeat":
+				if game.zone in I.FIELDS:
+					dirty = true
 			"sealwave", "relight", "edict":
 				if event.kind != "edict":
 					var lifted = event.kind == "relight"

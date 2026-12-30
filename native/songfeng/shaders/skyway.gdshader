@@ -33,6 +33,15 @@ void fragment(){
         float soft=1.-smoothstep(.38,1.,u+g.r*.184);
         mask=tail*soft*(.256+g.r*.458+r.g*.529);
         k=tail*(.43*g.r+.517*r.g);
+    }else if(pattern==3){
+        // A narrow column of rising golden threads follows the active point.
+        float a=UV.x*TAU;
+        float strip=sin(a*8.+.692*t+v*.793);
+        float run=1.-smoothstep(.06,.21,abs(fract(v+clock*.76)-.5));
+        float lines=pow(max(.0,strip),18.);
+        float falloff=smoothstep(.07,.93,v);
+        mask=falloff*(.142+.38*lines+.337*run);
+        k=.89*lines+.354*run;
     }else{
         // Counter sigil. A thin bright outside band stays visible between foes.
         vec2 a=UV-.5;

@@ -49,7 +49,7 @@ func routes(a):
 	g.realm = 4
 	check(not g.start(true, 14), "last tribulation needs all previous seals")
 	check(not g.set_ordeal(true), "no postgame before clear")
-	check(not g.start(true, -1) and not g.start(true, 15), "invalid zone")
+	check(not g.start(true, -1) and not g.start(true, a.LEVEL.size()), "invalid zone")
 
 
 func journey(a):

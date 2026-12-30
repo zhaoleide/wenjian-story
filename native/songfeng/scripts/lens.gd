@@ -178,6 +178,12 @@ func relative(motion: Vector2):
 
 func cue(e: Dictionary, auto: bool):
 	match e.kind:
+		"sky_chase":
+			if enabled and e.beat == 2:
+				impact(.056 if auto else .101)
+		"sky_repel":
+			if enabled and not e.left:
+				impact(.052 if auto else .086)
 		"cast":
 			if not enabled:
 				if e.slot == 4:

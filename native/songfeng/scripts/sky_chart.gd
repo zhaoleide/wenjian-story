@@ -626,7 +626,7 @@ func mission(h):
 	if not field:
 		line = "首领半血后，进入金色法阵"
 		if g.result:
-			line = "M 查看天书    ·    Y 再战"
+			line = "M 查看仙界图    ·    Y 再战"
 	elif reward.won(g.zone, I.LORD):
 		line = "已获仙印    ·    M 选择下一程"
 	elif reward.ready(g.zone):
@@ -642,3 +642,146 @@ func mission(h):
 	h.gradient(box, Color("#17384fed") if hot else Color("#072236ed"), Color("#06192200"))
 	h.words(header, 49, 232, 18, h.CHARGE, h.HEAVY, -1)
 	h.words(line, 49, 262, 16, h.WHITE, h.TEXT, -1)
+
+
+func news(h, e):
+	var g = h.g
+	var z = g.zone
+	var data = g.immortal
+	match e.kind:
+		"sky_lock":
+			h.notice("守门结界    ·    先平定三座不同的猎岛    Y 选岛")
+		"sky_miss":
+			h.announce("错过阵眼", "首领回复 8% 气血   ·   继续进攻", 2.147, true)
+		"sky_repel":
+			if not e.left:
+				h.announce("破阵", "护甲已破   ·   趁势进攻", 1.543, true)
+		"sky_camp", "sky_seal", "sky_repeat":
+			var family = g.Treasures.SCHOOLS[A.LOOT[z]]
+			h.prize("%s印记 +%d   灵砂 +%d   灵玉 +%d" % [family, e.seals, e.dust, e.jade], h.GOLD)
+			var tip = I.title(z, e.place)
+			match e.kind:
+				"sky_camp":
+					var n = data.count(z)
+					var more = "猎岛 %d / 12   ·   Y 选岛   P 巡天" % n
+					if n == 3:
+						more = "通往" + I.title(z, I.LORD) + "的结界已解"
+					h.notice(tip + "已平定    ·    " + more, 2.54)
+				"sky_seal":
+					h.alert_age = .0
+					var title = I.NAMES[z - 15] + "   ·   仙印 " + str(data.seals()) + "/3"
+					var more = ANSWERS[z - 15][0] + "   M 查看"
+					if data.arts():
+						title = "三印齐聚   ·   天律追雷"
+						more = "雷诀命中会追加三道天雷   ·   M 查看仙界图"
+					h.milestone = false
+					h.announce(title, more, 4.75, true)
+					h.milestone = true
+				"sky_repeat":
+					h.notice(I.LORDS[z - 15] + "已退   ·   " + ("自动巡天" if g.cloud.cruising else "留在此地可再战"))
+		"first":
+			h.alert_age = .0
+			var title = A.name_of(z) + ("   ·   天劫初胜" if e.ordeal else "   ·   初胜")
+			var caption = ANSWERS[z - 15][0] + "   M 查看"
+			if z in I.FIELDS:
+				caption = "初战告捷    ·    平定三座猎岛后挑战" + I.LORDS[z - 15]
+			elif z == 20:
+				title = "照水城   ·   重入天书"
+				caption = ANSWERS[5][1]
+			h.milestone = false
+			h.announce(title, caption, 4.281, true)
+			h.milestone = true
+		"verdict":
+			var detail = "用时 %.1f 秒    ·    灵玉 +%d    ·    Y 再战" % [e.used * .1, e.jade]
+			if e.won and h.milestone:
+				h.notice(detail, 3.86)
+			else:
+				h.announce(
+					A.name_of(z) + ("   ·   胜" if e.won else "   ·   超时"),
+					detail if e.won else "Y 再战    ·    M 仙界图",
+					3.72,
+					true
+				)
+
+
+func charge(h):
+	var r = h.g.mandate
+	var x = h.width - 426.
+	var y = h.height - 377.
+	var ready = r.recharge <= .0
+	var ink = Color("#cbadff")
+	h.slot(Rect2(x, y - 17., 330., 35.), Color("#0c1628e3"), Color(ink, .55), 9.)
+	for i in 3:
+		var on = ready or i < r.beats or (not r.beats and r.recharge < (2 - i) * r.RECOVERY / 3.)
+		h.diamond(x + 20. + i * 16., y, 5.7, ink if on else Color("#57506d"))
+	h.words(r.ART, x + 69., y, 17, ink, h.HEAVY, -1)
+	var note = "雷诀命中追加三雷" if ready else "追击中" if r.beats else "冷却 %.1f 秒" % r.recharge
+	h.words(note, x + 309., y, 15, h.WHITE, h.TEXT, 1)
+
+
+func counter(h):
+	var g = h.g
+	var r = g.mandate
+	var x = h.cx
+	var span = r.steps(g.zone)
+	var t = r.until
+	var ink = h.GOLD if t > 3. else h.ROSE
+	var dx = g.pos.distance_to(r.point)
+	var amount = clampf(r.held / r.hold_time(g.zone), .0, 1.)
+	var verb = "停留阵中" if dx <= r.REACH else ("自动破阵" if g.auto_hunt else "进入金阵")
+	h.slot(Rect2(x - 194., 132., 388., 67.), Color("#10202bf1"), Color(ink, .77), 10.)
+	h.words(
+		r.HINTS[g.zone - 15] + "   %d/%d" % [1 + span - r.left, span],
+		x - 172.,
+		151.,
+		18,
+		h.GOLD,
+		h.HEAVY,
+		-1
+	)
+	h.words("%.1f 秒" % t, x + 171., 151., 18, ink, h.HEAVY, 1)
+	h.gauge(x - 168, 168, 336, 5., t / r.LIMIT, h.FAWN, ink, false)
+	h.words(
+		verb + ("   %.1f 米" % dx if dx > r.REACH else "   %.1f 秒" % maxf(.0, r.hold_time(g.zone) - r.held)),
+		x,
+		185.,
+		15,
+		h.JADE,
+		h.TEXT
+	)
+	var lens = h.app.camera
+	var goal = A.world(g.zone, r.point, g.cloud.lift + .91)
+	var marker = guide_marker(
+		h, (r.point - g.pos).rotated(lens.yaw), not lens.is_position_behind(goal), goal
+	)
+	var p = marker[0]
+	var direction = marker[1]
+	var n = direction.orthogonal()
+	p += direction * sin(h.time * 6.) * 3.
+	h.draw_circle(p - direction * 8., 18., Color("#162133ed"))
+	h.draw_arc(p - direction * 8., 18., .0, TAU, 32, h.GOLD, 1.7, true)
+	var wedge = PackedVector2Array(
+		[
+			p - n * 10. - direction * 16.,
+			p + direction * 4.,
+			p + n * 10. - direction * 16.,
+			p - direction * 11.
+		]
+	)
+	h.draw_colored_polygon(wedge, h.GOLD)
+	if amount > .001:
+		h.draw_arc(p - direction * 9., 21., -PI / 2., TAU * amount - PI / 2., 32, h.JADE, 3., true)
+
+
+func guide_marker(h, direction: Vector2, project: bool, goal = Vector3.ZERO) -> Array:
+	if project:
+		var point = h.app.camera.unproject_position(goal)
+		var frame = Rect2(250., 260., h.width - 586., h.height - 450.)
+		if (
+			frame.has_point(point)
+			or Rect2(64., 351., h.width - 128., h.height * .542 - 351.).has_point(point)
+		):
+			return [point - Vector2.DOWN * 24., Vector2.DOWN]
+	# Never project a goal behind the camera. Perspective flips its bearing.
+	var unit = direction.normalized() if direction.length_squared() > .001 else Vector2.DOWN
+	return [Vector2(h.cx, h.cy) + unit * minf(h.cy - 244., 208.), unit]

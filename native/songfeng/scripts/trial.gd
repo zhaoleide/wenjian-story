@@ -1374,6 +1374,7 @@ func grant(kind: String, shards: int, dust0: int, jade: int):
 		{
 			"kind": kind,
 			"zone": zone,
+			"place": wild.camp,
 			"ordeal": journal.ordeal,
 			"at": pos,
 			"jade": jade,

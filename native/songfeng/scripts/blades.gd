@@ -12,6 +12,7 @@ const FILIGREE = Color(1.02, .832, .381)
 const WHITE = Color(1., 1., .941)
 const GRADES = preload("res://scripts/wardrobe.gd").GLEAM
 
+const Decree = preload("res://scripts/decree.gd")
 const Tempest = preload("res://scripts/tempest.gd")
 var tempest = Tempest.new()
 var constellation = preload("res://scripts/constellation.gd").new()
@@ -375,7 +376,12 @@ func handle(e: Dictionary):
 		"first", "cache", "reaction", "remedy":
 			arts.Omens.blessing(arts, e, p)
 		"rupture":
-			arts.rupture(p, e.zone, e.radius)
+			if Atlas.celestial(e.zone):
+				Decree.emit(self, e, p)
+			else:
+				arts.rupture(p, e.zone, e.radius)
+		"sky_chase", "sky_invoke", "sky_bind", "sky_repel", "loft", "sky_seal":
+			Decree.emit(self, e, p)
 		"hit":
 			var where = p + Vector3.UP * e.height
 			arts.impacts.contact(arts, e, where)

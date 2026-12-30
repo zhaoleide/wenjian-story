@@ -205,6 +205,20 @@ func contact(e: Dictionary):
 
 func handle(e: Dictionary):
 	match e.kind:
+		"loft":
+			play("gust", .335, 1.08 if e.flying else .78)
+		"sky_chase":
+			play(["snap", "fulgur", "peal"][e.beat], .312 if e.beat == 2 else .185, 1.25 - .198 * e.beat)
+		"sky_bind":
+			play("seal", .427, .938)
+		"sky_repel":
+			play("jade" if e.left else "splinter", .4, 1.169 if e.left else .81)
+		"sky_miss":
+			play("tension", .33, .737)
+		"sky_seal":
+			play("reveal", .371, .93)
+		"sky_camp", "sky_repeat":
+			play("jade", .364, .93)
 		"mirror_ready":
 			play(["sleet", "blossom", "quills", "gather"][e.index], .234, .893)
 		"mirror_turn":
@@ -353,7 +367,13 @@ func handle(e: Dictionary):
 					"rime",
 					"quills",
 					"heavy",
-					"rime"
+					"rime",
+					"blossom",
+					"raincut",
+					"arc",
+					"whistle",
+					"clap",
+					"airbreak"
 				][e.zone],
 				.331,
 				.678

@@ -284,6 +284,9 @@ func prize(label: String, tone: Color = JADE):
 func first_clear(e):
 	var family = g.Treasures.SCHOOLS[Atlas.LOOT[e.zone]]
 	prize("首通  %s印记 +%d   灵砂 +%d   灵玉 +%d" % [family, e.seals, e.dust, e.jade], GOLD)
+	if Atlas.celestial(e.zone):
+		voyage.news(self, e)
+		return
 	var name0 = Atlas.name_of(e.zone)
 	var title = name0 + "首胜"
 	var note = "人间印   %d / 14    ·    按 O 查看妖录" % g.journal.total(false)
@@ -322,6 +325,8 @@ func first_clear(e):
 
 func handle(e: Dictionary):
 	match e.kind:
+		"sky_lock", "sky_miss", "sky_repel", "sky_camp", "sky_seal", "sky_repeat":
+			voyage.news(self, e)
 		"lampvisit":
 			if e.silk:
 				announce("照水巡灯   ·   %d / 16" % e.count, "锦缎 +%d    灵玉 +%d" % [e.silk, e.jade], 2.9, true)
@@ -547,7 +552,7 @@ func handle(e: Dictionary):
 		"break":
 			if g.zone == 0:
 				announce("破阵", "霜华已退   ·   第 " + str(e.stage) + " 层即将开启", 1.96, true)
-			elif not g.dungeon():
+			elif not g.dungeon() and not Atlas.celestial(g.zone):
 				announce("平定" + Atlas.name_of(g.zone), "首领已退   ·   妖灵即将重生", 1.94, true)
 		"discover":
 			announce(
@@ -557,7 +562,9 @@ func handle(e: Dictionary):
 				true
 			)
 		"reinforce":
-			if g.zone == 12:
+			if g.zone in Atlas.Isles.HALLS:
+				announce(g.mandate.ROOMS[g.zone - 18][1], "第二关   ·   准备迎战", 1.978, true)
+			elif g.zone == 12:
 				announce(g.vault.TITLES[1], "4 或 7 挂印    ·    5、6 或 8 引爆", 2.31, true)
 			else:
 				announce("援军将至", "第二波妖灵来袭", 1.6, true)
@@ -569,6 +576,9 @@ func handle(e: Dictionary):
 		"reversal":
 			announce("引雷反击", "雷将破甲    ·    抓紧出招", 1.573, true)
 		"verdict":
+			if Atlas.celestial(g.zone):
+				voyage.news(self, e)
+				return
 			var detail = "用时 %.1f 秒    ·    额外灵玉 +%d" % [e.used * .1, e.jade]
 			if g.duel.active():
 				if e.won:
@@ -1035,7 +1045,7 @@ func compass():
 	words("北", north.x, north.y, 13, GOLD, HEAVY)
 	var scale0 = 3.443
 	if g.zone in Atlas.Isles.FIELDS:
-		scale0 = voyage.compass(self,c,yaw)
+		scale0 = voyage.compass(self, c, yaw)
 	for s in g.foes:
 		var p = c + ((s.pos - g.pos).rotated(yaw) * scale0).limit_length(55.32)
 		if s.species == 2:
@@ -1216,7 +1226,9 @@ func target_bar():
 		diamond(cx - 223 + .52 * 446, 77, 4.74, GOLD, 1.39)
 	if s.mirror >= 0 and not s.phase_two:
 		diamond(cx - 223 + .51 * 446, 77, 4.74, g.Ascent.TONES[s.mirror], 1.39)
-	if s.veiled and s.mirror >= 0:
+	if g.mandate.sealed(s):
+		words("结界中    ·    进入金阵", cx + 105, 106, 16, GOLD, HEAVY)
+	elif s.veiled and s.mirror >= 0:
 		words("凝神变招    %.1f 秒" % g.duel.turn, cx + 107, 106, 16, JADE, HEAVY)
 	elif s.veiled and s.guardian >= 0:
 		words(
@@ -1345,6 +1357,8 @@ func arts():
 			tip += "    N 修行"
 		words(tip, x + 381, top + 28, 16, JADE, TEXT, 1)
 		words(g.Cultivation.DESCRIPTIONS[g.arts.paths[hover]][hover], x + 22, top + 66, 18, WHITE, TEXT, -1)
+	elif g.zone != Atlas.TOWN and (g.immortal.arts() or g.immortal.guest):
+		voyage.charge(self)
 	elif g.clock < 9.4 and app.profile.options.hints and not g.auto_hunt and not g.engaged:
 		var fade = 1. - smoothstep(7.4, 9.4, g.clock)
 		slot(
@@ -1859,6 +1873,8 @@ func combat():
 		gradient(Rect2(0, cy - 115, width, 234), Color(VOID, .654), Color(VOID, .234), true)
 		words("凝神回气", cx, cy - 18, 39, GOLD, BRUSH)
 		words("%.1f 秒后重返" % g.revive + Atlas.name_of(g.zone), cx, cy + 38, 20, WHITE, TEXT)
+	elif g.mandate.active():
+		voyage.counter(self)
 	elif banner_age > 0.:
 		var alpha = minf(smoothstep(.0, .223, banner_age), smoothstep(.0, .139, banner_span - banner_age))
 		var y = height * .192
@@ -1938,7 +1954,7 @@ func pause():
 			diamond(cx + 285, center, 4., JADE if state else Color(DIM, .355))
 	var x0 = cx - 400.
 	stroke(x0, cy + 181, cx + 400, cy + 181, Color(GOLD, .373))
-	var warning = "已暂停，等级、装备、修行和人间印自动保存在本机" if play else "进度自动保存在本机"
+	var warning = "已暂停，等级、装备与各界进度自动保存在本机" if play else "进度自动保存在本机"
 	if not app.campaign.is_empty():
 		warning = "独立试玩不保存进度和设置，回到标题即可恢复原角色"
 	words(warning, cx, cy + 216, 17, DIM, TEXT)
