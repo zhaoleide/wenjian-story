@@ -45,14 +45,20 @@ func run():
 		check(w.garment(i).visible and w.styles[i] == 7 and w.worn[i] == 4, "show the full original suit")
 	click("layer")
 	await refresh()
-	check(w.fitted == 11 and w.weapon().visible and w.styles == [7, 7, 7, 7], "preview woven into robe")
+	check(
+		w.fitted == w.BEYOND + 3 and w.weapon().visible and w.styles == [7, 7, 7, 7],
+		"preview woven into robe"
+	)
 	click("layer")
 	await refresh()
 	check(w.fitted == -1 and w.garment(1).visible, "restore original shapes")
 	key(KEY_ESCAPE)
 	# Don't step the outdoor timer after closing the fitting room.
 	await process_frame
-	check(w.fitted == 11 and w.styles == [3, 3, 3, 3] and w.worn == [3, 3, 3, 3], "return to worn gear")
+	check(
+		w.fitted == w.BEYOND + 3 and w.styles == [3, 3, 3, 3] and w.worn == [3, 3, 3, 3],
+		"return to worn gear"
+	)
 	for k in snap:
 		check(g.snapshot()[k] == snap[k], "preview doesn't change " + k)
 	print("ADORNMENTS ", failures.size(), " failures, ", buttons, " controls")

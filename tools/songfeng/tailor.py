@@ -34,6 +34,10 @@ THEMES = [
     (0x3094AD, 0x274173, 0xE5FAEB, 0xFFF5CB, 0xA7FFEB),
     (0xC52C36, 0x35142B, 0xFFE7C4, 0xFFBD64, 0xFF8546),
     (0x1C234E, 0x5C4C9F, 0xACDAED, 0xFFE2A8, 0x74E8FF),
+    (0xFFAD82, 0xB73D49, 0xFFEBD0, 0xFFCE72, 0x85FCE7),
+    (0xE0F2FF, 0x16364B, 0x5796AC, 0xD2E9FF, 0x72EEFF),
+    (0x392653, 0x5946B2, 0x181C44, 0xECB6FB, 0x56EEFF),
+    (0xFCF6EB, 0x116365, 0xB6262B, 0xF1BB64, 0x72D9C1),
 ]
 
 
@@ -443,9 +447,38 @@ def skirts(p, k):
     # Layers differ in cut as well as in length: petal godets, lacquer
     # pleats, short coat panels, a snow mantle and a scalloped evening train.
     for d, side in SIDES:
-        for layer in range([2, 3, 2, 2, 3, 3, 3, 3][k]):
+        for layer in range([2, 3, 2, 2, 3, 3, 3, 3, 3, 2, 2, 3][k]):
 
             def length(u):
+                if k == 8:  # scallops of a flower opening into a long rear train
+                    petal = sin(pi * (4 - layer * 0.5) * u) ** 2
+                    return (
+                        [1.022, 0.747, 0.385][layer]
+                        + (0.163 + layer * 0.092) * u
+                        + [0.063, 0.132, 0.156][layer] * petal
+                    )
+                if k == 9:  # overlapping crane feathers and a short cross-front
+                    return (
+                        [0.541, 0.36][layer]
+                        + (0.681 - layer * 0.092) * u**1.24
+                        + 0.049 * cos(8 * pi * u)
+                        + d * 0.057 * (1.0 - u)
+                    )
+                if k == 10:  # angular, asymmetric battle coat
+                    serration = abs((4.0 * u % 1.0) * 2.0 - 1.0)
+                    return (
+                        [0.545, 0.287][layer]
+                        + [0.544, 0.404][layer] * u
+                        + 0.149 * serration
+                        + d * 0.103 * sin(pi * u)
+                    )
+                if k == 11:  # a long ivory court robe, wide contrast lapels
+                    return (
+                        [1.232, 0.967, 0.452][layer]
+                        + [0.038, 0.21, 0.544][layer] * u
+                        + 0.038 * cos(6 * pi * u)
+                        + 0.019 * d * sin(tau * u)
+                    )
                 if k == 6:
                     return (
                         [0.604, 0.522, 0.333][layer]
@@ -500,16 +533,40 @@ def skirts(p, k):
 
             def cut(u, v):
                 t = length(u) * v / 1.30
-                split = [0.89, 0.31, 0.403, 1.104, 0.216, 0.435, 0.152, 0.21][
-                    k
-                ] * v**1.821 + layer * 0.176 * v
+                split = [
+                    0.89,
+                    0.31,
+                    0.403,
+                    1.104,
+                    0.216,
+                    0.435,
+                    0.152,
+                    0.21,
+                    0.338,
+                    0.864,
+                    1.037,
+                    0.249,
+                ][k] * v**1.821 + layer * 0.176 * v
                 a = split + u * (pi + 0.008 - split)
                 if k in (0, 2, 3, 5):
                     a += 0.074 * d * (1 - u) ** 2 * v
                 wave = sin(13 * a + v * 3.1) + 0.38 * sin(17 * a - v * 4.19) + 0.147 * cos(a * 31 + t)
                 allowance = 0.008 * layer + layer * (0.026 + 0.027 * layer) * v
                 folds = 1.0 + (0.018 + 0.052 * v) * wave
-                flare = [0.172, 0.238, 0.172, 0.121, 0.289, 0.244, 0.187, 0.34][k]
+                flare = [
+                    0.172,
+                    0.238,
+                    0.172,
+                    0.121,
+                    0.289,
+                    0.244,
+                    0.187,
+                    0.34,
+                    0.265,
+                    0.133,
+                    0.168,
+                    0.232,
+                ][k]
                 x = (0.134 + 0.079 * clamp(5.81 * t) + flare * t**1.751 + allowance) * folds
                 z = (
                     0.112 + 0.057 * clamp(6 * t) + (0.177 + flare * 0.31) * t**1.601 + allowance
@@ -533,6 +590,10 @@ def skirts(p, k):
                 [SILK, LINING, SECOND],
                 [BINDING, LINING, SILK],
                 [SECOND, SILK, SECOND],
+                [SECOND, SILK, LINING],
+                [SECOND, SILK],
+                [LINING, SILK],
+                [LINING, SILK, SECOND],
             ][k][layer]
             p.grid(60, 27, lambda u, v: (cut(u, v), cloth, bind(u, v), (u, v)), flip=d > 0)
             for i in [0, 1]:
@@ -558,12 +619,14 @@ def skirts(p, k):
                 flip=d > 0,
             )
             seam(p, bound, anchors, 0, 1.0, THREAD, 0.0022, 27)
-        if k in [1, 3, 4, 5, 7]:
+        if k in [1, 3, 4, 5, 7, 8, 9, 10, 11]:
 
             def apron(u, v):
-                width = [0, 0.154, 0, 0.126, 0.198, 0.169, 0, 0.231][k] * (0.9 + 0.46 * v)
+                width = [0, 0.154, 0, 0.126, 0.198, 0.169, 0, 0.231, 0.166, 0.132, 0.153, 0.226][k] * (
+                    0.9 + 0.46 * v
+                )
                 base = d * (0.042 + 0.141 * v**1.625)
-                end = [0, 1.136, 0, 0.569, 0.98, 0.86, 0, 1.153][k]
+                end = [0, 1.136, 0, 0.569, 0.98, 0.86, 0, 1.153, 0.784, 0.766, 0.69, 1.08][k]
                 return (
                     base + width * (u - 0.5),
                     1.378 - v * (end + 0.138 * d * (u - 0.5) - 0.076 * cos(tau * u)),
@@ -576,7 +639,7 @@ def skirts(p, k):
             p.grid(
                 14,
                 22,
-                lambda u, v: (apron(u, v), SILK if k != 3 else SECOND, pin(u, v), (u, v)),
+                lambda u, v: (apron(u, v), SECOND if k in (3, 8, 10) else SILK, pin(u, v), (u, v)),
                 flip=True,
             )
             for edge in [0, 1]:
@@ -920,7 +983,7 @@ def headpiece(p, k):
 
             # Two trailing silk ribbons share the existing articulated links.
             def ribbon(u, v):
-                a = (u - 0.5) * (0.024 + 0.034 * v) * (0.924 if k != 4 else 1.38)
+                a = (u - 0.5) * (0.024 + 0.034 * v) * (1.38 if k in (4, 11) else 0.924)
                 return (
                     d * (0.114 + 0.184 * v + 0.047 * sin(v * 9.11) + a),
                     2.296 - v * (1.365 + 0.169 * d) - a * 0.693,
@@ -940,7 +1003,12 @@ def headpiece(p, k):
             p.grid(
                 6,
                 33,
-                lambda u, v: (ribbon(u, v), SILK if k != 3 else SECOND, pin(u, v), (u, v)),
+                lambda u, v: (
+                    ribbon(u, v),
+                    LINING if k == 11 else SILK if k != 3 else SECOND,
+                    pin(u, v),
+                    (u, v),
+                ),
                 flip=d > 0,
             )
             seam(p, ribbon, pin, 0, 1.0, THREAD, 0.00171, 33)
@@ -1205,19 +1273,175 @@ def festival_set(comb, trim, k):
             )
 
 
+def bezel(p, start, end, width, fabric, bone="Head", bend=0.0):
+    """A tapered enamel leaf with a raised ridge and a wire on either edge."""
+    a, b, c = start
+    x, y, z = end
+    span = max(0.001, ((x - a) ** 2 + (y - b) ** 2) ** 0.5)
+
+    def wing(u, v):
+        t = 2 * u - 1
+        s = width * (0.019 + sin(v * pi) ** 0.83)
+        h = s * t + bend * sin(v * pi)
+        return (
+            mix(a, x, v) + h * (y - b) / span,
+            mix(b, y, v) - h * (x - a) / span,
+            mix(c, z, v) + s * 0.49 * (1.0 - abs(t)),
+        )
+
+    p.grid(4, 10, lambda u, v: (wing(u, v), fabric, bone))
+    for edge in (0.0, 1.0):
+        line(p, lambda t: wing(edge, t), THREAD, bone, 0.00225, 10, 4)
+    line(p, lambda t: wing(0.5, t), PEARL if fabric != PEARL else THREAD, bone, 0.00169, 10, 4)
+
+
+def immortal_set(comb, trim, k):
+    head = "Head"
+    # Four detachable combs. The centre jewel and the wire arc sit on the
+    # hairline. Flexible tails follow the existing two animated side locks.
+    if k == 8:
+
+        def sun(t):
+            return (0.083 * sin(t * tau), 2.349 + 0.083 * cos(t * tau), 0.117 - 0.035 * cos(t * tau))
+
+        line(comb, sun, THREAD, head, 0.0041, 47)
+        for i in range(12):
+            point = sun(i / 12.0)
+            spot(comb, point, 0.0068, PEARL, head)
+        flower(comb, (0.0, 2.316, 0.142), 0.057, head, 8, pi / 8, True)
+    if k == 10:
+        bezel(comb, (0.0, 2.296, 0.147), (0.0, 2.45, 0.085), 0.032, STONE)
+        constellation(comb, (0.0, 2.338, 0.163), 0.033, head, 0.0)
+    if k == 11:
+        flower(comb, (0.0, 2.32, 0.146), 0.051, head, 8, pi / 8)
+        chain_drop(comb, (0.0, 2.296, 0.156), (0.0, 2.26, 0.17), head, 3, 0.0042)
+    for d, side in SIDES:
+        if k == 8:
+            for i in range(3):
+                bezel(
+                    comb,
+                    (d * 0.088, 2.283, 0.092),
+                    (d * (0.239 - 0.029 * i), 2.24 + 0.056 * i, 0.035),
+                    0.017,
+                    [SECOND, LINING, SILK][i],
+                    bend=0.013 * d,
+                )
+            flower(comb, (d * 0.112, 2.281, 0.098), 0.036, head, 5, 0.0, True)
+            flower(trim, (d * 0.172, 1.361, 0.098), 0.044, "Hips", 6, 0.23)
+        elif k == 9:
+            # Asymmetric hairpin, staggered enamel feather vanes.
+            for i in range(5 if d < 0 else 2):
+                bezel(
+                    comb,
+                    (d * 0.103, 2.254, 0.095),
+                    (d * (0.254 - 0.027 * i), 2.298 + 0.036 * i - (0.025 if d > 0 else 0.0), -0.018),
+                    0.017 if i < 3 else 0.013,
+                    PEARL if i % 2 else SECOND,
+                    bend=-d * 0.016,
+                )
+            spot(comb, (d * 0.122, 2.272, 0.102), 0.017, STONE, head, 1.37)
+            for i in range(3):
+                bezel(
+                    trim,
+                    (d * 0.119, 1.818, 0.129),
+                    (d * (0.342 - 0.025 * i), 1.826 - 0.055 * i, 0.072),
+                    0.024,
+                    STONE if i == 0 else SILK,
+                    "Chest",
+                    0.027 * d,
+                )
+            if d < 0:
+                chain_drop(comb, (d * 0.226, 2.307, 0.004), (d * 0.231, 2.133, 0.0), head, 8, 0.0034)
+        elif k == 10:
+            for i in range(3):
+                x = d * (0.042 + 0.041 * i)
+                bezel(
+                    comb,
+                    (x, 2.282, 0.14 - 0.017 * i),
+                    (x + d * (0.084 + 0.017 * i), 2.42 - 0.047 * i, 0.053 - 0.031 * i),
+                    0.022,
+                    STONE if i == 1 else SECOND,
+                    bend=d * -0.009,
+                )
+            constellation(comb, (d * 0.124, 2.262, 0.09), 0.039, head, pi * 0.25)
+            for j in range(2):
+                bezel(
+                    trim,
+                    (d * 0.132, 1.389, 0.107),
+                    (d * (0.305 - j * 0.024), 1.471 - 0.101 * j, 0.077),
+                    0.032,
+                    STONE if j else LINING,
+                    "Hips",
+                    d * 0.028,
+                )
+        else:
+            for i in range(3):
+                bezel(
+                    comb,
+                    (d * 0.086, 2.295, 0.127),
+                    (d * (0.195 - 0.023 * i), 2.234 + 0.048 * i, 0.055),
+                    0.020,
+                    SECOND if i != 1 else LINING,
+                    bend=d * 0.014,
+                )
+
+            def circlet(t):
+                return (d * 0.132 * t, 2.303 + 0.068 * sin(t * pi) - 0.043 * t, 0.133 - 0.073 * t * t)
+
+            line(comb, circlet, THREAD, head, 0.0031, 26)
+            flower(comb, (d * 0.116, 2.279, 0.104), 0.029, head, 5, 0.071)
+            chain_drop(comb, (d * 0.174, 2.264, 0.067), (d * 0.183, 2.153, 0.06), head, 6, 0.0043)
+            bezel(
+                trim,
+                (d * 0.111, 1.824, 0.131),
+                (d * 0.245, 1.781, 0.115),
+                0.029,
+                SECOND,
+                "Chest",
+                d * 0.023,
+            )
+            flower(trim, (d * 0.135, 1.812, 0.152), 0.034, "Chest", 6)
+
+        # Long split streamers extend the silhouette behind the obi. The
+        # weights match the adjacent train, including the running pose.
+        def tail(u, v):
+            phase = 0.321 * k + d * 0.7
+            flow = sin(v * 5.36 + phase)
+            breadth = (0.046 + 0.035 * v) * (1.0 + 0.17 * flow)
+            s = (2 * u - 1.0) * breadth
+            x = 0.151 + 0.275 * v**0.78 + 0.094 * flow * v + s
+            y = 1.387 - v * (
+                [1.047, 0.897, 0.711, 1.153][k - 8] + 0.043 * flow + 0.047 * cos(2 * pi * u)
+            )
+            z = -0.111 - 0.394 * v - 0.216 * v**2 + 0.124 * v * flow + 0.72 * s
+            return d * x, y, z
+
+        def tie(u, v):
+            return hem_bind(side, 0.65, 0.853 * v)
+
+        tint = [SILK, LINING, SECOND, LINING][k - 8]
+        trim.grid(9, 26, lambda u, v: (tail(u, v), tint, tie(u, v), (u, v)), flip=d < 0)
+        for edge in (0.0, 1.0):
+            seam(trim, tail, tie, 0, edge, THREAD, 0.003, 26)
+        seam(trim, tail, tie, 1, 1.0, THREAD, 0.003, 9)
+
+
 def build(k):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rig = skeleton()
     label = "Look" + str(k)
     robe, trim, comb = [Cut(label + name) for name in ("Silk", "Trim", "Comb")]
-    tunic(robe, [1, 5][k - 6] if k >= 6 else k)
-    sleeves(robe, [2, 4][k - 6] if k >= 6 else k)
+    # These cuts all terminate at the same animated cuffs and collar seams.
+    tunic(robe, [1, 5, 1, 2, 3, 5][k - 6] if k >= 6 else k)
+    sleeves(robe, [2, 4, 1, 0, 3, 4][k - 6] if k >= 6 else k)
     skirts(robe, k)
-    boots(robe, [3, 5][k - 6] if k >= 6 else k)
-    shoulders(trim, [0, 5][k - 6] if k >= 6 else k)
+    boots(robe, [3, 5, 1, 2, 3, 5][k - 6] if k >= 6 else k)
+    shoulders(trim, [0, 5, 1, 0, 3, 0][k - 6] if k >= 6 else k)
     headpiece(comb, k)
-    if k >= 6:
+    if k in (6, 7):
         festival_set(comb, trim, k)
+    if k >= 8:
+        immortal_set(comb, trim, k)
     for part in [robe, trim, comb]:
         print(part.name, len(part.faces), len(part.coords))
         part.emit(rig)

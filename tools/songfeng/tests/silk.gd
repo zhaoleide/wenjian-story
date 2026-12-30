@@ -19,7 +19,7 @@ func checks(g):
 	var base = [0, 0, 0, 1]
 	check(f.current == -1 and f.owns(0) and not f.owns(1), "original look by default")
 	check(f.wear(g, 0, base) and g.wild.silk == 0, "starter free")
-	check(not f.wear(g, -1, base) and not f.wear(g, 8, base), "bounds")
+	check(not f.wear(g, -1, base) and not f.wear(g, f.NAMES.size(), base), "bounds")
 	for i in range(1, f.NAMES.size()):
 		check(not f.wear(g, i, base), "no unlock without progress")
 	g.wild.silk = 100
@@ -94,8 +94,8 @@ func checks(g):
 func festival():
 	var g = veteran()
 	var f = g.fashion
-	check(f.NAMES.size() == 8, "two festival gifts")
-	if f.NAMES.size() != 8:
+	check(f.NAMES.size() == 12, "two festival and four immortal gifts")
+	if f.NAMES.size() != 12:
 		return
 	var legacy = g.snapshot()
 	legacy.erase("story")

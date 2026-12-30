@@ -7,6 +7,7 @@ const I = A.Isles
 func legacy(g):
 	var data = g.snapshot()
 	data.erase("immortal")
+	data.fashion.dyes.resize(8)
 	for k in ["marks", "locker"]:
 		data[k] = data[k].slice(0, 200)
 	data.seals = data.seals.slice(0, 10)

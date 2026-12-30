@@ -40,7 +40,11 @@ func run():
 		await refresh()
 		check(g.realm == r and g.robe() == r and g.fashion.current == -1, "promoted")
 		check(
-			app.wardrobe.fitted == r + 3 and book.ritual != null and book.ritual.active.size() > 5,
+			(
+				app.wardrobe.fitted == app.wardrobe.BEYOND + r - 5
+				and book.ritual != null
+				and book.ritual.active.size() > 5
+			),
 			"new mesh and rite"
 		)
 		check(app.anim.current_animation == book.RITES[r], "new motion")
@@ -82,7 +86,7 @@ func run():
 		await refresh()
 		click("dress")
 		await refresh()
-		check(app.wardrobe.fitted == r + 3 and g.robe() == r, "restore high robe")
+		check(app.wardrobe.fitted == app.wardrobe.BEYOND + r - 5 and g.robe() == r, "restore high robe")
 		if i < 3:
 			if i == 1:
 				key(KEY_U)

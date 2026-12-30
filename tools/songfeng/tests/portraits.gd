@@ -39,10 +39,10 @@ func checks():
 	check(is_equal_approx(t, app.anim.current_animation_position), "scrub back")
 	key(KEY_Q)
 	check(not w.weapon().visible, "hide blade")
-	for i in 8:
+	for i in g.fashion.NAMES.size():
 		key(KEY_X)
 		app.simulate(.1)
-		check(w.fitted == i and not w.weapon().visible, "cycle dresses")
+		check(w.fitted == (i + 8) % g.fashion.NAMES.size() and not w.weapon().visible, "cycle dresses")
 	check(not w.looks[7][2].visible and a.drafts[7][0] == 4, "uncommitted redesign survives comparison")
 	check(is_equal_approx(t, app.anim.current_animation_position), "unmoved while changing dresses")
 	key(KEY_H)

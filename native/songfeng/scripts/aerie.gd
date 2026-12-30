@@ -151,7 +151,8 @@ func enter(host, z: int):
 	visible = zone >= 0
 	land.regions.visible = not visible
 	land.air.visible = not visible
-	land.tracks.visible = not visible
+	if visible:
+		land.tracks.reset()
 	land.lacquer.set_shader_parameter("aether", visible)
 	land.horizon = Vector3.INF
 	if not visible:

@@ -16,7 +16,7 @@ func run():
 	for i in 4:
 		var tier = 5 + i
 		w.fit(tier, [4, 2, 4, 4], [2, 4, 1, 0])
-		check(w.fitted == 8 + i and w.cloak == tier, "independent cut " + str(tier))
+		check(w.fitted == w.BEYOND + i and w.cloak == tier, "independent cut " + str(tier))
 		if w.fitted < 0:
 			continue
 		check(

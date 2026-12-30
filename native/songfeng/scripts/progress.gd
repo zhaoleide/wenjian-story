@@ -571,8 +571,11 @@ func restore(data: Dictionary) -> bool:
 	var tale = Story.new()
 	if not tale.read(data, self, chapter, outskirts):
 		return false
+	var heaven = Immortal.new()
+	if not heaven.read(data, self):
+		return false
 	var outfits = Fashion.new()
-	if not outfits.read(data, self, outskirts, tale):
+	if not outfits.read(data, self, outskirts, tale, heaven, chapter):
 		return false
 	var schools = Awakening.new()
 	if not schools.read(data, self, chapter, outfits):
@@ -582,9 +585,6 @@ func restore(data: Dictionary) -> bool:
 		return false
 	var path = Ascent.new()
 	if not path.read(data, self, chapter, contracts, tale):
-		return false
-	var heaven = Immortal.new()
-	if not heaven.read(data, self):
 		return false
 	immortal = heaven
 	ascent = path

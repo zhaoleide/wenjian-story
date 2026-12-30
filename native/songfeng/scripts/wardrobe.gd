@@ -65,7 +65,9 @@ var looks = {}
 var tailoring = {}
 var saved = {}
 
-const BEYOND = 8
+# The wardrobe index and the material's effect id are separate: the
+# four ascension shaders keep their original ids even as more looks arrive.
+const BEYOND = 12
 const SILKS = [
 	["8bdbd0", "125369", "d8fff7", "ffda89", "45ffe0"],
 	["b61e37", "33142c", "f7874c", "ffbe63", "fc5451"],
@@ -92,7 +94,7 @@ func load_silks():
 		part.hide()
 		var mat = ShaderMaterial.new()
 		mat.shader = MATERIAL
-		mat.set_shader_parameter("look", index)
+		mat.set_shader_parameter("look", 8 + i)
 		mat.set_shader_parameter("stitches", load("res://art/Silk/Beyond%d.png" % (i + 5)))
 		for j in 5:
 			mat.set_shader_parameter(
@@ -333,7 +335,7 @@ func load_look(index: int):
 	var tray = load("res://art/Silk/" + base + ".glb").instantiate()
 	var mat = ShaderMaterial.new()
 	mat.shader = MATERIAL
-	mat.set_shader_parameter("look", index)
+	mat.set_shader_parameter("look", index if index < 8 else index + 4)
 	mat.set_shader_parameter("stitches", load("res://art/Silk/Pattern%d.png" % index))
 	tailoring[index] = mat
 	var parts = []

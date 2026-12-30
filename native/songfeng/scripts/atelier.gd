@@ -68,9 +68,7 @@ func receive(b, id: String) -> bool:
 			b.preview()
 			return true
 		if not f.wear(g, index, d):
-			b.flash(
-				"需" + F.NEED[index] if not f.achieved(g.wild, g.realm, index, g.story) else "锦缎不足，前往野外寻踪"
-			)
+			b.flash("需" + F.NEED[index] if not f.unlocked(g, index) else "锦缎不足，前往野外寻踪")
 			return true
 		app.profile.write(g)
 		app.song.play("jade", .296)
@@ -78,7 +76,9 @@ func receive(b, id: String) -> bool:
 		b.flash("已穿上「%s」    染色已保存" % F.NAMES[index])
 		return true
 	elif id == "gather":
-		if app.return_mode == "play" and g.zone in Atlas.FIELDS:
+		if index >= 8:
+			app.sky_chart(index + 7 if index < 11 else 20)
+		elif app.return_mode == "play" and g.zone in Atlas.FIELDS:
 			app.resume_game()
 			app.tap("visit")
 		else:
@@ -96,8 +96,8 @@ func tile(b, i: int):
 	var f = b.g.fashion
 	var h = b.h
 	var x = b.left + (i % 4) * 157.
-	var y = b.top + 220 + (i / 4) * 86.
-	var r = Rect2(x, y, 149, 78)
+	var y = b.top + 217 + (i / 4) * 58.
+	var r = Rect2(x, y, 149, 53)
 	var pick = i == index and not plain
 	var hot = h.zone("look" + str(i), r)
 	var color = Color(F.BASE[i][0])
@@ -105,18 +105,22 @@ func tile(b, i: int):
 	h.slot(r, fill.lightened(.093) if hot else fill, h.GOLD if pick else Color(h.DIM, .432), 6.)
 	if pick:
 		h.slot(r.grow(-3), Color.TRANSPARENT, Color(h.GOLD, .643), 4.)
-	h.draw_texture_rect_region(TILES, Rect2(x + 1, y + 9, 60, 60), Rect2(i * 192, 0, 192, 192))
-	h.words(F.NAMES[i], x + 65, y + 25, 18, h.GOLD if pick else h.WHITE, h.BRUSH, -1)
+	h.draw_texture_rect_region(TILES, Rect2(x + 1, y + 2, 49, 49), Rect2(i * 192, 0, 192, 192))
+	h.words(F.NAMES[i], x + 54, y + 16, 17, h.GOLD if pick else h.WHITE, h.BRUSH, -1)
 	var status = (
 		"已穿戴"
 		if f.current == i
 		else (
 			"已收藏"
 			if f.owns(i)
-			else "锦缎 × %d" % F.COSTS[i] if F.COSTS[i] else "可领取" if f.available(b.g, i) else "归灯赠礼"
+			else (
+				"锦缎 × %d" % F.COSTS[i]
+				if F.COSTS[i]
+				else "可领取" if f.available(b.g, i) else "仙界赠礼" if i >= 8 else "归灯赠礼"
+			)
 		)
 	)
-	h.words(status, x + 65, y + 54, 15, h.JADE if f.available(b.g, i) else h.DIM, h.TEXT, -1)
+	h.words(status, x + 54, y + 38, 14, h.JADE if f.available(b.g, i) else h.DIM, h.TEXT, -1)
 	if pick:
 		h.diamond(x + 139, y + 10, 3.5, h.GOLD)
 
@@ -157,7 +161,7 @@ func draw(b):
 		b.right,
 		y + 407,
 		16,
-		h.JADE if owned or f.achieved(g.wild, g.realm, index, g.story) else h.ROSE,
+		h.JADE if owned or f.unlocked(g, index) else h.ROSE,
 		h.TEXT,
 		1
 	)
@@ -177,9 +181,22 @@ func draw(b):
 	h.words("绣线", x + 1, y + 556, 18, h.DIM, h.TEXT, -1)
 	for j in 4:
 		h.button("metal" + str(j), F.METAL[j], Rect2(x + 59 + 143 * j, y + 534, 132, 44), j == d[2], "", 18)
-	h.words("在野外按 Y 寻踪，完成奇遇、开启宝匣或挑战首领可得锦缎。", x, y + 612, 17, h.DIM, h.TEXT, -1)
-	h.words("解锁后永久保留。试穿不消耗锦缎，离开时放弃未穿戴的配色。", x, y + 642, 17, h.DIM, h.TEXT, -1)
-	h.button("gather", "去寻踪", Rect2(x, y + 681, 133, 57), false, "", 19)
+	var tip = "在野外按 Y 寻踪，完成奇遇、开启宝匣或挑战首领可得锦缎。"
+	var more = "解锁后永久保留。试穿不消耗锦缎，离开时放弃未穿戴的配色。"
+	if index >= 8:
+		if index < 11:
+			tip = (
+				"%s    ·    猎岛 %d / 12    ·    按 P 自动巡天"
+				% [Atlas.name_of(index + 7), g.immortal.count(index + 7)]
+			)
+		else:
+			tip = "集齐三枚仙印，闯过剑阁与雷狱，再去封仙台寻回凡名。"
+		more = "仙界赠礼不消耗锦缎。领取后可在各界穿戴，随时染色。"
+		if g.immortal.guest:
+			more = "独立试玩可直接试穿和染色，离开后不会保存。"
+	h.words(tip, x, y + 612, 17, h.DIM, h.TEXT, -1)
+	h.words(more, x, y + 642, 17, h.DIM, h.TEXT, -1)
+	h.button("gather", "仙界图" if index >= 8 else "去寻踪", Rect2(x, y + 681, 133, 57), false, "", 19)
 	h.button("undress", "恢复装备外观", Rect2(x + 145, y + 681, 162, 57), false, "", 18)
 	var action = (
 		"试穿"

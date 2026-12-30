@@ -397,7 +397,7 @@ if __name__ == "__main__":
         sources.append(art / "Regalia.glb")
         sources.append(art / "Beyond.glb")
         sources.append(art / "Finery.glb")
-        sources.extend(art / "Silk" / f"Look{j}.glb" for j in range(8))
+        sources.extend(art / "Silk" / f"Look{j}.glb" for j in range(12))
         sources.append(art / "Travellers.glb")
         sources.extend(art / "Robes" / f"Set{j}.glb" for j in range(1, 13))
     for file in sources:

@@ -24,7 +24,7 @@ func run():
 	if app.mode == "gear" and panel.page == "fashion":
 		var f = g.fashion
 		check(w.fitted == 0 and f.current < 0, "starter preview")
-		for i in 8:
+		for i in f.NAMES.size():
 			click("look" + str(i))
 			await refresh()
 			check(w.fitted == i and w.weapon() == sword and w.weapon().visible, "retains held sword")
@@ -131,7 +131,7 @@ func run():
 		key(KEY_9)
 		await refresh()
 		check(w.fitted == -1 and w.originals.Porcelain.visible and app.mode == "play", "resume")
-		check(w.looks.size() == 8, "reuses garments")
+		check(w.looks.size() == f.NAMES.size(), "reuses garments")
 		key(KEY_9)
 		await refresh()
 		click("look3")

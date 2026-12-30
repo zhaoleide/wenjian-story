@@ -11,9 +11,25 @@ func run():
 	key(KEY_8)
 	var g = app.game
 	check(
-		g.families == [12, 12, 12, 12] and g.fashion.current == 5,
+		g.families == [12, 12, 12, 12] and g.fashion.current == 11,
 		"preview wears court dress and thunder set"
 	)
+	check(app.wardrobe.BEYOND == g.fashion.NAMES.size(), "outfit and ascension materials disjoint")
+	key(KEY_9)
+	await refresh()
+	for i in range(8, 12):
+		click("look" + str(i))
+		await refresh()
+		click("tailor")
+		check(g.fashion.current == i and app.wardrobe.fitted == i, "can claim and wear in preview")
+	click("gather")
+	await refresh()
+	check(app.mode == "heaven" and app.hud.voyage.site == 20, "locate the final robe")
+	key(KEY_1)
+	key(KEY_9)
+	await refresh()
+	check(app.mode == "gear" and app.hud.book.atelier.index == 8, "map opens correct garment")
+	key(KEY_ESCAPE)
 	key(KEY_O)
 	await refresh()
 	var page = app.hud.book.journal

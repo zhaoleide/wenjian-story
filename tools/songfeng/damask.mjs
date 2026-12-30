@@ -125,10 +125,29 @@ const galaxy =
   ]
     .map(([x, y], i) => at(north, x, y, i * 13, 0.32 + (i % 3) * 0.13))
     .join('')
-const all = [bamboo, plum, snow, seal, rose, moon, festival, north]
+// The sky gates repeat these emblems on all three layers of the robe.
+const dawn =
+  around(16, draw('M0 -63 Q-20 -89 0 -146 Q23 -89 0 -63Z', gold, 2.6, dye) + dot(0, -101, 4, light)) +
+  around(12, draw('M0 -26 Q-24 -45 0 -79 Q25 -47 0 -26Z', light, 3), 11.25) +
+  dot(0, 0, 27, gold) +
+  dot(0, 0, 21, dye)
+const plume =
+  draw('M0 42 C-75 -32 -33 -92 26 -158 C77 -67 15 -8 0 42Z', gold, 3, dye) +
+  draw('M-18 72 Q5 -12 20 -137', light, 5) +
+  repeat(6, i => at(draw('M-29 -17 Q-15 -13 0 0 Q20 -17 30 -20', gold, 2.9), 3 * i, 15 - i * 22, 8, 1 - i * 0.057))
+const whiteCrane =
+  twin(at(plume, -25, 4, -52, 0.92) + at(plume, -28, 16, -95, 0.73)) + at(plume, 6, -10, 7, 0.74) + dot(0, 12, 9)
+const spike = draw('M-12 -9 L21 -76 L-1 -82 L39 -156 L-24 -69 L-5 -62 L-41 -4Z', gold, 3.4, light)
+const flash = around(5, spike) + at(seal, 0, 0, 0, 0.42)
+const waterLotus =
+  around(8, draw('M0 -28 C-42 -52 -35 -94 0 -146 C35 -94 42 -52 0 -28Z', gold, 3.2, light)) +
+  around(8, draw('M0 -14 Q-29 -46 0 -93 Q29 -46 0 -14Z', gold, 3.5, dye), 22.5) +
+  around(12, dot(0, -34, 5)) +
+  at(rose, 0, 0, 0, 0.24)
+const all = [bamboo, plum, snow, seal, rose, moon, festival, north, dawn, whiteCrane, flash, waterLotus]
 for (let k = 0; k < all.length; k++) {
   let stamp = all[k],
-    tiny = [leaf, plum, snow, seal, rose, stars, plum, north][k]
+    tiny = [leaf, plum, snow, seal, rose, stars, plum, north, dawn, plume, spike, waterLotus][k]
   let garden = ''
   if (k === 0 || k === 1 || k === 4) {
     let branch = draw(
@@ -185,6 +204,18 @@ for (let k = 0; k < all.length; k++) {
         2.8
       )
     )
+  } else if (k === 9) {
+    garden = twin(
+      repeat(5, i => at(plume, -410 + 64 * i, -146 + 27 * i, -28 - 8 * i, 1.213 - 0.117 * i)) +
+        at(cloud, -279, -173, -17, 1.27) +
+        at(snow, -164, -289, 19, 0.423)
+    )
+  } else if (k === 10) {
+    garden = twin(
+      repeat(5, i => at(spike, -473 + i * 73, -17 - i * 25, 23, 1.43 - 0.13 * i)) +
+        at(flash, -321, -173, 20, 0.686) +
+        at(flash, -159, -279, -8, 0.333)
+    )
   } else if (k === 3) {
     garden = twin(
       repeat(3, j =>
@@ -213,7 +244,7 @@ for (let k = 0; k < all.length; k++) {
         at(stamp, -353, -168, 0, 0.54) +
         at(stars, -164, -261)
     )
-    if (k === 5) garden += repeat(6, i => at(wave, -427 + i * 169, 35, 0, 1.2))
+    if (k === 5 || k === 11) garden += repeat(6, i => at(wave, -427 + i * 169, 35, 0, 1.2))
   }
   let main = ''
   main += repeat(5, j =>

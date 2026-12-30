@@ -1,5 +1,5 @@
 extends SceneTree
-## Render the eight wardrobe tiles from the actual rig and default dye palettes.
+## Render the wardrobe tiles from the actual rig and default dye palettes.
 const Painting = preload("res://scripts/painting.gd")
 const Fashion = preload("res://scripts/fashion.gd")
 const SIDE = 192
@@ -40,7 +40,7 @@ func run():
 		wardrobe.fit(0, [-1, -1, -1, -1])
 		wardrobe.costume(fashion, i, Fashion.FRESH)
 		wardrobe.tick(.782, Vector3.ZERO)
-		model.rotation.y = [.197, -.169, .155, .255, -.176, .149, -.209, .057][i]
+		model.rotation.y = [.197, -.169, .155, .255, -.176, .149, -.209, .057, .129, -.243, .184, -.055][i]
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var tile = canvas.get_texture().get_image()

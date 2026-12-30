@@ -575,7 +575,7 @@ func visit_sky():
 	visitor.relics = 7
 	visitor.immortal.guest = true
 	visitor.wild.silk = 60
-	visitor.fashion.wear(visitor, 5, Trial.Fashion.FRESH)
+	visitor.fashion.wear(visitor, 11, Trial.Fashion.FRESH)
 	visitor.arts.training.fill(4)
 	visitor.funds = 2000
 	for family in [10, 11, 12]:

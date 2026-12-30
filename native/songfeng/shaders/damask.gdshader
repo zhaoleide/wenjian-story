@@ -87,7 +87,28 @@ void fragment() {
     }
     // The four court robes use the same bound attributes as the boutique,
     // with an additional glint on seams linked to equipped armour.
-    if(look>=8){
+    if(look>=12){
+        // Separate the satin highlights from the animated jewel inlay.
+        float flow=age*1.86+UV.y*10.+local.y*2.1;
+        float hem=motif.g*embroider;
+        if(look==12){
+            float sun=pow(.5+.5*sin(flow-UV.x*12.),4.);
+            rgb+=thread*(.128+.34*sun)*(hem+rim*.283);
+        }
+        if(look==13){
+            float frost=pow(.5+.5*sin(flow*.614+local.z*11.),8.);
+            rgb+=jewel*(.127+.671*frost)*(rim*.42+hem);
+        }
+        if(look==14){
+            float bolt=pow(.5+.5*sin(age*5.+UV.y*18.+cos(21.*UV.x)),7.);
+            rgb+=jewel*((id==6?1.28:.0)*pulse+(.114+1.639*bolt)*hem);
+        }
+        if(look==15){
+            float ripple=pow(.5+.5*cos(flow+sin(UV.x*18.)),5.);
+            rgb+=jewel*(.15+.48*ripple)*(id==6?1.27:hem*.665);
+        }
+    }
+    if(look>=8 && look<12){
         float t=age*1.6+local.y*10.+cos(16.*UV.x+local.z);
         float sweep=pow(.5+.5*cos(t),9.);
         float lit_stitch=motif.r*embroider;

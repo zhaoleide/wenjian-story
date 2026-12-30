@@ -116,6 +116,9 @@ func key(app, k):
 		KEY_F:
 			if local:
 				app.tap("overland")
+		KEY_9:
+			if not local and (site in I.FIELDS or site == 20):
+				app.tap("skyFashion")
 		KEY_U:
 			if not local:
 				app.tap("skyAuto")
@@ -142,6 +145,13 @@ func tap(app, id: String):
 		open(app, g.zone, false)
 	elif id == "visit":
 		open(app, g.zone, true)
+	elif id == "skyFashion" and not local and (site in I.FIELDS or site == 20):
+		var index = site - 7 if site != 20 else 11
+		close(app)
+		if app.mode == "map":
+			app.tap("back")
+		app.tap("fashion")
+		app.tap("look" + str(index))
 	elif id == "returnGate" and A.celestial(g.zone):
 		if g.immortal.guest:
 			app.home()
@@ -326,7 +336,17 @@ func district(h, x, y):
 	)
 	h.words("四件套", x, y + 410, 17, h.DIM, h.TEXT, -1)
 	h.words(t.SCHOOLS[family] + "    " + t.BONUS[family], x + 393, y + 410, 17, h.JADE, h.HEAVY, 1)
-	h.stroke(x, y + 449, x + 393, y + 449, Color(h.GOLD, .42))
+	if field or site == 20:
+		var look = site - 7 if field else 11
+		var need = "十二岛" if field else "首通"
+		if g.fashion.owns(look):
+			need = "已收藏"
+		elif g.fashion.available(g, look):
+			need = "可领取"
+		h.shortcut("skyFashion", "时装", "9", x, y + 450, 111)
+		h.words(g.Fashion.NAMES[look] + "    ·    " + need, x + 393, y + 450, 17, h.GOLD, h.HEAVY, 1)
+	else:
+		h.stroke(x, y + 449, x + 393, y + 449, Color(h.GOLD, .42))
 	var line1 = (
 		"平定任意三座猎岛后，前往" + I.TITLES[index][-1]
 		if field
@@ -628,7 +648,12 @@ func mission(h):
 		if g.result:
 			line = "M 查看仙界图    ·    Y 再战"
 	elif reward.won(g.zone, I.LORD):
+		var idx = g.zone - 7
 		line = "已获仙印    ·    M 选择下一程"
+		if reward.count(g.zone) < 12:
+			line = "平定十二岛可领「" + g.Fashion.NAMES[idx] + "」"
+		elif not g.fashion.owns(idx):
+			line = "按 9 领取「" + g.Fashion.NAMES[idx] + "」"
 	elif reward.ready(g.zone):
 		line = "前往" + I.TITLES[g.zone - 15][-1] + "挑战" + I.LORDS[g.zone - 15]
 	else:
@@ -664,6 +689,10 @@ func news(h, e):
 				"sky_camp":
 					var n = data.count(z)
 					var more = "猎岛 %d / 12   ·   Y 选岛   P 巡天" % n
+					if n == 12:
+						h.milestone = false
+						h.announce("十二岛齐明", "时装「" + g.Fashion.NAMES[z - 7] + "」   ·   按 9 领取", 4.25, true)
+						h.milestone = true
 					if n == 3:
 						more = "通往" + I.title(z, I.LORD) + "的结界已解"
 					h.notice(tip + "已平定    ·    " + more, 2.54)
@@ -688,6 +717,7 @@ func news(h, e):
 			elif z == 20:
 				title = "照水城   ·   重入天书"
 				caption = ANSWERS[5][1]
+				h.prize("时装「照水长歌」   ·   按 9 领取", h.GOLD)
 			h.milestone = false
 			h.announce(title, caption, 4.281, true)
 			h.milestone = true

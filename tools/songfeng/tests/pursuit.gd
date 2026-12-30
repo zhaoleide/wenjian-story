@@ -36,7 +36,7 @@ func focused(g):
 		h.restore(JSON.parse_string(JSON.stringify(copy0))) and h.journal.target(11) == 2,
 		"persistent choice"
 	)
-	copy0.journal.wish = 40
+	copy0.journal.wish = g.Treasures.SCHOOLS.size() * 4
 	check(not h.restore(copy0) and h.journal.target(11) == 2, "invalid choice rejected atomically")
 	for hard in [false, true]:
 		g.journal.wins.fill(1)

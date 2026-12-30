@@ -41,8 +41,8 @@ Blender 4.3.2
   output/songfeng/Finery.blend         云肩、点翠花钿、发束、披帛与 16 段剑招身法
   output/songfeng/Travellers.blend    八位同道、八把兵器与四段市集动作
   output/songfeng/Regalia.blend        24 个独立的可穿戴部件
-  output/songfeng/Set1 至 Set9.blend   九个地域套系，各含二十个可穿戴部件
-  output/songfeng/damask/Look0 至 Look7.blend   八套时装与头饰
+  output/songfeng/Set1 至 Set12.blend   十二个地域套系，各含二十个可穿戴部件
+  output/songfeng/damask/Look0 至 Look11.blend   十二套时装与头饰
   output/jianxian/yun-xingzhou.blend   角色、表情与 12 个动作
 
   打开 YunWardrobe，展开「装备」「境界」，用显示器和相机开关切换集合。
@@ -77,7 +77,7 @@ def inputs():
         OUT / (model + ".blend")
         for model in models | {"Regalia", "Finery", "Travellers", "YunWardrobe", "Songfeng", "Shanhai"}
     )
-    for index in range(1, 10):
+    for index in range(1, 13):
         outfit = ART / "Robes" / f"Set{index}.glb"
         if (
             outfit not in files
@@ -85,7 +85,7 @@ def inputs():
         ):
             raise ValueError(f"Missing or stale outfit: {outfit}")
         files.add(OUT / f"Set{index}.blend")
-    for index in range(8):
+    for index in range(12):
         for name in (f"Look{index}.glb", f"Pattern{index}.png"):
             model = ART / "Silk" / name
             export = ROOT / OUT / "damask" / name
