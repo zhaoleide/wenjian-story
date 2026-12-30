@@ -12,19 +12,19 @@ const PALETTE = [
 	"eab071",
 	"60bda9",
 	"ffadc6",
-	"ac9def",
+	"68d5fd",
 	"bfedff",
 	"ff7538",
 	"ff6439",
 	"64e9c2",
-	"af87ff",
+	"55bcf9",
 	"80d9ff",
 	"ffc672"
 ]
 const GROVE_MODELS = {
 	5: ["Pine", "Pine", "Maple", "Pine", "MoonDrum"],
 	6: ["Blossom", "Blossom", "Blossom", "Wisteria", "Blossom"],
-	7: ["StormMast", "Bank", "StormMast", "GlassIce"],
+	7: ["CloudSpire", "Pine", "Pine", "CloudSpire"],
 	8: ["FrostFir", "GlassIce", "FrostFir", "GlassIce", "FrostFir"],
 	9: ["CinderCrag", "CinderCrag", "Crucible", "CinderCrag"]
 }
@@ -33,7 +33,11 @@ const HEIGHTS = {
 	"WolfStockade": Vector2(4.8, 6.7),
 	"Blossom": Vector2(6.3, 8.1),
 	"MoonBridge": Vector2(12.4, 8.2),
-	"StormMast": Vector2(2., 13.8),
+	"ThunderHall": Vector2(16.2, 23.75),
+	"CloudSpire": Vector2(2.72, 12.64),
+	"DragonPier": Vector2(4.1, 27.1),
+	"SkyClock": Vector2(7.8, 7.91),
+	"Span": Vector2(6.68, 10.33),
 	"FrostFir": Vector2(3.6, 9.51),
 	"GlassIce": Vector2(3.29, 6.1),
 	"CinderCrag": Vector2(3.22, 6.18),
@@ -41,7 +45,6 @@ const HEIGHTS = {
 	"VixenArch": Vector2(8.3, 11.),
 	"SoulLight": Vector2(1.2, 5.91),
 	"GraveArch": Vector2(9.4, 15.2),
-	"StormWheel": Vector2(7.4, 14.6),
 	"SkyJian": Vector2(3.91, 18.1),
 	"DragonGate": Vector2(11.4, 19.5),
 	"Reliquary": Vector2(.68, .835)
@@ -66,7 +69,7 @@ func arrange(regions):
 		var beam = regions.beacon(k, p, Vector3(1.19, .689, .151), .54)
 		beam.reparent(box)
 	for k in Atlas.CAMPAIGN:
-		if k:
+		if k and k != 7:
 			motes(k)
 
 
@@ -94,7 +97,7 @@ func valley(k: int):
 		var size = (
 			.452
 			if model in ["Crucible", "MoonDrum"]
-			else .769 if model in ["StormMast", "CinderCrag"] else 1.131
+			else .769 if model in ["CloudSpire", "CinderCrag"] else 1.131
 		)
 		var yaw = atan2(-at.x, -at.y)
 		put(k, model, at, -.13, yaw, size)
@@ -127,10 +130,12 @@ func valley(k: int):
 				if i % 4 == 0:
 					put(k, "Lamp", margin(k, a, .57), -.121, yaw, 1.317)
 			7:
-				if i % 4 == 0:
-					put(k, "StormMast", p, -.43, yaw, size * 1.217)
+				if i % 6 == 0:
+					put(k, "CloudSpire", p, -.43, yaw, .55 + size * .432)
+				elif i % 3 == 0:
+					put(k, "Pine", p, -.38, a, size * 1.47)
 				else:
-					put(k, "Ridge" if i % 3 else "Peak", margin(k, a, 6.41), -3.53, yaw, .663 * size, .816)
+					put(k, "Ridge", margin(k, a, 6.41), -3.53, yaw, .721 * size, .658)
 			8:
 				put(k, "FrostFir", p, -.336, a, size * 1.262)
 				if i % 2 == 0:
@@ -144,6 +149,10 @@ func valley(k: int):
 		if abs(i) < 2:
 			continue
 		var p = margin(k, a, rng.randf_range(14., 19.))
+		if k == 7:
+			p += Vector2.from_angle(a) * 22.
+			if abs(i) == 2:
+				p.y -= 13.
 		var size = rng.randf_range(1.294, 2.286)
 		put(k, "Peak" if i % 2 else "Ridge", p, -6.14, a, size, 1.34 if k == 8 else .914, 179.)
 		if k == 8:
@@ -175,17 +184,31 @@ func valley(k: int):
 				for i in 4:
 					put(k, "Blossom", p + Vector2((2 + i * 5.81) * s, 6.3), -.943, i * .827, 1.78)
 		7:
-			put(k, "StormWheel", Vector2(0, -48.33), -2.09, 0., 1.634)
+			var hall = put(k, "ThunderHall", Vector2(-1.6, -54.2), -1.46, .041, 1.183, 1., 204.)
+			regions.land.rain.conductor(hall, Vector3(0, 23.65, 0))
 			for s in [-1, 1]:
+				var spire = put(
+					k, "CloudSpire", Vector2(17.8 * s, -39.86), -.313, -s * .39, 1.381 if s < 0 else 1.149
+				)
+				regions.land.rain.conductor(spire, Vector3(0, 12.29, 0))
+				put(k, "Pine", Vector2(s * 22.5, -39.16), -.57, -s * .46, 1.841)
+				put(k, "Pine", Vector2(s * 26., -37.66), -.48, .847, 1.316)
+				put(k, "Tower", Vector2(s * 30.6, -47.68), -1.06, -s * .44, 1.193 if s < 0 else .913)
+				put(k, "Ridge", Vector2(s * 33.6, -61.17), -7.61, .78 * s, 1.292, 1.143)
 				for i in 3:
 					put(
-						k,
-						"StormMast",
-						Vector2(s * (15. + i * 9.141), -46.1 + 4.8 * i),
-						-.717,
-						-s * .29,
-						2.631 - .481 * i
+						k, "Shoal", Vector2(s * (19.43 + i * 4.23), -38.4 + 1.2 * i), -.932, -s * .29, 1.677
 					)
+				for i in 4:
+					put(
+						k,
+						"Lamp",
+						Vector2(s * (4.79 + i * .66), -42.1 + i * 2.),
+						-.21,
+						s * .141,
+						1.321 - .08 * i
+					)
+			regions.land.rain.shrine(hall)
 		8:
 			for i in range(-5, 6):
 				var p = Vector2(8. * i, -52. + 1.36 * abs(i) + rng.randf_range(-2., 2.))
@@ -236,8 +259,12 @@ func chamber(k: int):
 	floor0.material_override = mat
 	floor0.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	r.zones[k].add_child(floor0)
-	var shrine = ["VixenArch", "GraveArch", "StormWheel", "SkyJian", "DragonGate"][k - 10]
-	var pillar = ["Lamp", "SoulLight", "StormMast", "SkyJian", "Pillar"][k - 10]
+	if k == 12:
+		r.land.rain.coat(k, floor0, size)
+		vault(r)
+		return
+	var shrine = ["VixenArch", "GraveArch", "", "SkyJian", "DragonGate"][k - 10]
+	var pillar = ["Lamp", "SoulLight", "", "SkyJian", "Pillar"][k - 10]
 	var y0 = Atlas.ORIGINS[k].y
 	for j in 16:
 		var angle = TAU * j / 16
@@ -303,8 +330,6 @@ func chamber(k: int):
 						0.,
 						1.621 - .213 * i
 					)
-			12:
-				put(k, "StormMast", anchor + Vector2(12.7 * s, 3.6), -1.61, 0., 1.61)
 			13:
 				for i in 5:
 					put(
@@ -327,6 +352,48 @@ func chamber(k: int):
 					n.set_instance_shader_parameter("offset", i * .427)
 					r.zones[k].add_child(n)
 					r.ceiling("Peak", n.global_position, .72, 1.964)
+
+
+func vault(regions):
+	var k = 12
+	var clock = put(k, "SkyClock", Vector2(0, -24.), 7.46, .0, 1.)
+	regions.land.rain.orrery(clock)
+	var points = []
+	for j in 12:
+		# A continuous chain hangs between the piers, outside the dodge space.
+		var a = j * TAU / 12.
+		var b = a + PI / 12.
+		var d = Vector2(sin(a), -cos(a))
+		var e = Vector2(sin(b), -cos(b))
+		var pier = put(k, "DragonPier", e * 25.2, -.51, -b, 1., 1., 165.)
+		points.append([pier.to_global(Vector3(0, 9.85, 3.883)), 7.71, 8.481, 1.])
+		points.append([pier.to_global(Vector3(0, 2.56, 2.947)), 4.63, 6.16, 1.])
+		put(k, "Span", d * (25.2 * cos(PI / 12)), 13.02, -a, 1., 1., 165.)
+		put(k, "Peak", d * 12., -19.46, a, 1.064, 1., 156.)
+		put(
+			k,
+			"Ridge",
+			d * (56.64 + 5.14 * cos(a * 3.)),
+			-18.8,
+			a * .879,
+			1.912,
+			1.336 + .214 * cos(a * 5.),
+			183.
+		)
+		if j % 3 == 2:
+			put(k, "Tower", d * 33.5, -8.94, -a + .485, 1.28, 1.06, 155.)
+		if j != 0:
+			var n = MeshInstance3D.new()
+			n.mesh = QuadMesh.new()
+			n.mesh.size = Vector2(4.7 if j % 2 else 7.3, 39.1)
+			n.position = Vector3(d.x * 31., 3.24, d.y * 31.)
+			n.rotation.y = -a
+			n.material_override = regions.fall
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.set_instance_shader_parameter("offset", j * .343)
+			n.set_instance_shader_parameter("subterranean", true)
+			regions.zones[k].add_child(n)
+	regions.land.rain.scatter(12, points)
 
 
 func motes(k: int):

@@ -148,6 +148,7 @@ var foes: Array[Spirit] = []
 var returns: Array[Dictionary] = []
 var cooldowns = []
 var thunder = Thunder.new()
+var vault = preload("res://scripts/vault.gd").new()
 var rite = preload("res://scripts/rite.gd").new()
 var shield = 0
 var protected_for = .0
@@ -202,6 +203,7 @@ var charge = 0
 # Negative ids let the ground warnings share the same rendering path as a melee warning.
 # A cast is a snapshot of the target's position. Walking out of the circles always works.
 class Hazard:
+	var dragon = false
 	var id: int
 	var aim: Vector2
 	var warning: float
@@ -274,6 +276,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, ch
 	thunder.reset()
 	runes.reset()
 	zone = site
+	vault.reset(zone)
 	rite.reset(challenge, story.prize)
 	wild.reset()
 	realm_mask |= 1 << zone
@@ -403,6 +406,7 @@ func retry():
 	immune = 1.
 	force = Vector2.ZERO
 	cooldowns.fill(.0)
+	vault.reset(zone)
 	seed_wave()
 	events.append({"kind": "round", "stage": stage})
 
@@ -412,6 +416,8 @@ func conclude(won: bool):
 		return
 	thunder.reset()
 	result = 1 if won else -1
+	if vault.stage >= 0:
+		vault.stage = 3
 	if not won:
 		patrol.finish(false)
 	var elapsed0 = clampi(ceili((time_limit() - time_left) * 10.), 1, int(time_limit() * 10.))
@@ -577,6 +583,7 @@ func spawn(slot: int):
 	foes.append(s)
 	if big:
 		boss = s
+		vault.arrive()
 		boss_ready = false
 	events.append({"kind": "spawn", "id": s.id, "species": s.species, "at": s.pos})
 
@@ -793,9 +800,15 @@ func companion(dt: float):
 	events.append({"kind": "partner", "at": target, "pet": arts.pet, "restored": hp - was})
 
 
-func hit(spirit: Spirit, mult: float, source: int, beat = 0, discharge = false, incoming = Vector2.ZERO):
-	if spirit.hp <= 0 or spirit.veiled:
-		return
+func can_hit(s: Spirit) -> bool:
+	return s.hp > 0 and not s.veiled and (not s.keeper or s.hp > rite.floor_hp(s))
+
+
+func hit(
+	spirit: Spirit, mult: float, source: int, beat = 0, discharge = false, incoming = Vector2.ZERO
+) -> Dictionary:
+	if not can_hit(spirit):
+		return {}
 	Pressure.call_pack(self, spirit)
 	spirit.active = true
 	mult *= Pressure.resist(spirit)
@@ -820,7 +833,7 @@ func hit(spirit: Spirit, mult: float, source: int, beat = 0, discharge = false, 
 	if spirit.keeper:
 		amount = mini(amount, spirit.hp - rite.floor_hp(spirit))
 		if amount <= 0:
-			return
+			return {}
 	spirit.hurt = .161
 	spirit.hp = maxi(0, spirit.hp - amount)
 	if source not in [3, 8, Thunder.SKY]:
@@ -854,12 +867,16 @@ func hit(spirit: Spirit, mult: float, source: int, beat = 0, discharge = false, 
 			)
 		}
 	)
+	var contact: Dictionary = events.back()
+	if zone == 12:
+		vault.contact(self, contact)
 	if spirit.hp <= 0:
 		fell(spirit)
 	else:
-		Pressure.apply(self, spirit, source, beat, discharge, events.back().direction)
+		Pressure.apply(self, spirit, source, beat, discharge, contact.direction)
 	if source >= 0:
 		runes.on_contact(self, spirit, source, discharge)
+	return contact
 
 
 func resolve(slot: int, tick: int):
@@ -1044,6 +1061,8 @@ func fell(s: Spirit):
 		else:
 			if dungeon():
 				if count == 4:
+					if zone == 12:
+						vault.stage = 1
 					for j in threshold() - 4:
 						returns.append({"slot": j, "after": .976 + .336 * j})
 					events.append({"kind": "reinforce"})
@@ -1115,8 +1134,9 @@ func hurt(amount: int):
 			spirit.active = false
 
 
-func hazard(at: Vector2, radius: float, delay: float):
+func hazard(at: Vector2, radius: float, delay: float, dragon := false):
 	var h = Hazard.new()
+	h.dragon = dragon
 	h.id = pulse_serial
 	pulse_serial -= 1
 	h.aim = border(at)
@@ -1225,7 +1245,9 @@ func resolve_hazards(dt: float):
 		if h.warning > 0.:
 			continue
 		hazards.remove_at(i)
-		events.append({"kind": "rupture", "at": h.aim, "zone": zone, "radius": h.radius})
+		events.append(
+			{"kind": "rupture", "at": h.aim, "zone": zone, "radius": h.radius, "dragon": h.dragon}
+		)
 		if h.aim.distance_squared_to(pos) < h.radius * h.radius:
 			if immune > 0.:
 				events.append({"kind": "evade", "at": pos})
@@ -1642,6 +1664,8 @@ func tick(dt: float, move: Vector2, holding: bool):
 		if zone in Atlas.FIELDS:
 			wild.look(self)
 		force = force.lerp(Vector2.ZERO, minf(dt * 10.446, 1.))
+	if zone == 12:
+		vault.advance(self, dt)
 	if not hazards.is_empty():
 		resolve_hazards(dt)
 	for i in range(foes.size() - 1, -1, -1):

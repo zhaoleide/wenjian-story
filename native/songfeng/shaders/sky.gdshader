@@ -4,6 +4,49 @@ uniform sampler2D range_map : source_color, filter_linear_mipmap, repeat_disable
 uniform float dusk=0.;
 uniform vec3 local_tint=vec3(1.);
 uniform float storm;
+uniform float clock;
+uniform bool abyss;
+uniform float lightning;
+float value(vec2 p) {
+    vec3 s=fract(p.xyx*vec3(.1031,.103,.0973));
+    s+=dot(s,s.yzx+33.33);
+    return fract((s.x+s.y)*s.z);
+}
+float noise2(vec2 p) {
+    vec2 a=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(value(a),value(a+vec2(1.,0.)),f.x),mix(value(a+vec2(0.,1.)),value(a+1.),f.x),f.y);
+}
+float billow(vec2 p) {
+    mat2 warp=mat2(vec2(1.612,-1.223),vec2(1.223,1.612));
+    float weight=.511;
+    float sum=.0;
+    for (int i=0;i<6;i++) {
+        sum+=noise2(p)*weight;
+        p=warp*p;
+        weight*=.497;
+    }
+    return sum;
+}
+vec3 cyclone(vec3 ray,vec3 ridges) {
+    float up=max(ray.y,0.);
+    vec2 p=ray.xz/(up+.186);
+    vec2 drift=vec2(.023,-.039)*clock;
+    vec2 uv=p*.944+drift;
+    float low=billow(uv);
+    float crest=billow(uv*1.61+vec2(low,-low)*1.49+.54*drift);
+    float cover=smoothstep(.341,.667,.34*low+.66*crest);
+    float beam=pow(max(0.,dot(ray,normalize(vec3(-.397,.337,-.91)))),14.);
+    float rim=1.-smoothstep(.02,.26,abs(crest-.419));
+    vec3 open=vec3(.117,.24,.432)+vec3(.641,.906,1.43)*beam;
+    vec3 bank=mix(vec3(.091,.174,.309),vec3(.006,.014,.048),min(1.,cover+.33*up));
+    vec3 c=mix(open,bank,cover)+rim*beam*vec3(.16,.35,.61);
+    c+=vec3(.76,.641,1.)*lightning*(.07+rim*.25+.61*beam);
+    c*=1.-.39*dusk;
+    c=mix(c,vec3(.016,.023,.088)*(.62+1.14*low)+vec3(.123,.156,.313)*rim*(.11+lightning),abyss?.83:0.);
+    vec3 far=ridges*vec3(.218,.366,.667)+vec3(.019,.032,.061);
+    return mix(far,c,smoothstep(.042,.376,up+low*.087));
+}
 float random21(vec2 p){
     return fract(53.415*fract(dot(p,vec2(.06711056,.00583715))));
 }
@@ -31,8 +74,9 @@ void sky(){
     float glint=(1.-smoothstep(.026,.272,length(st)))*smoothstep(.993714,1.,seed);
     night+=vec3(.564,.863,1.23)*(halo*.33+body*1.64+glint*light);
     vec3 high=mix(sky_tint,night,dusk);
-    float flash=pow(max(.0,sin(TIME*.731+1.138)),37.)*pow(max(.0,sin(TIME*6.12)),6.);
-    float bank=smoothstep(.071,.411,ray.y+.07*sin(ray.x*15.+TIME*.067));
-    high=mix(high,vec3(.194,.147,.32)*(.47+.43*ray.y)+vec3(.43,.37,.72)*flash,storm*bank*.913);
-    COLOR=mix(horizon,high,smoothstep(-.021,.127,ray.y))*local_tint;
+    vec3 sky_color=mix(horizon,high,smoothstep(-.021,.127,ray.y))*local_tint;
+    if (storm>.001) {
+        sky_color=mix(sky_color,cyclone(ray,tint),storm);
+    }
+    COLOR=sky_color;
 }

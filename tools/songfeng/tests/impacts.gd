@@ -37,6 +37,7 @@ func run():
 	var art = fx.arts
 	var rest = app.rig.get_bone_global_rest(app.sword)
 	var tracked = 0
+	var charged = 0
 	for school in range(-1, 10):
 		for grade in 1 if school < 0 else 5:
 			g.families[0] = maxi(0, school)
@@ -51,7 +52,15 @@ func run():
 			)
 			if fx.history.size() and fx.to_global(fx.history.back().b).distance_to(tip) < .003:
 				tracked += 1
+			fx.stream(.016, app.rig, app.sword, 9)
+			var flare = fx.get("corona")
+			if flare and flare.visible and flare.to_global(Vector3.BACK).distance_to(tip) < .003:
+				charged += 1
 	check(tracked == 51, "tip follows 51 swords")
+	check(charged == 51, "lightning wraps all 51 blades")
+	fx.stream(.016, app.rig, app.sword, 1)
+	if fx.get("corona"):
+		check(not fx.corona.visible, "ordinary strikes clear lightning")
 	var ghost = app.echo.echoes[0]
 	check(
 		ghost.get_children().any(

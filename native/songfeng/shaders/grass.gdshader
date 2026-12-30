@@ -24,23 +24,23 @@ void vertex(){
 	vec3 gold=autumn?vec3(.863,.619,.31):vec3(.578,.616,.134);
 	if(zone==5){ deep*=.72;mid=vec3(.053,.17,.107);gold=vec3(.419,.513,.116); }
 	if(zone==6){ mid=vec3(.24,.227,.211);gold=vec3(.95,.496,.48); }
-	if(zone==7){ deep=vec3(.047,.034,.104);mid=vec3(.124,.103,.227);gold=vec3(.526,.413,.926); }
+	if(zone==7){ deep=vec3(.006,.027,.061);mid=vec3(.031,.115,.176);gold=vec3(.267,.379,.641); }
 	paint=mix(deep,mix(mid,gold,gleam),(.049+.934*pow(fit,.782))*(.71+.233*COLOR.r+.162*streak));
 	paint+=fit*fit*vec3(.051,.069,.067);
 	if(UV.x>1.6){
-        vec3 bloom=zone==7?vec3(.493,.156,.894):autumn?vec3(.983,.146,.189):vec3(.203,.246,.91);
+        vec3 bloom=zone==7?vec3(.146,.536,1.233):autumn?vec3(.983,.146,.189):vec3(.203,.246,.91);
         vec3 centre=mix(vec3(.995,.447,.024),vec3(1.242,.778,.101),COLOR.r);
         paint=COLOR.b>.5?centre:mix(bloom,vec3(1.129,1.014,.879),.123+.349*COLOR.g+.346*COLOR.r);
     }else if(UV.x>.51){
-		vec3 light0=autumn?vec3(.963,.314,.297):vec3(.156,.421,.891);
-		paint=mix(light0,vec3(1.084,.871,.549),COLOR.r*COLOR.r)*(.617+.341*fit);
+		vec3 light0=zone==7?vec3(.164,.627,1.063):autumn?vec3(.963,.314,.297):vec3(.156,.421,.891);
+		paint=mix(light0,zone==7?vec3(.82,1.131,1.479):vec3(1.084,.871,.549),COLOR.r*COLOR.r)*(.617+.341*fit);
 	}
 	float fleck=.5+.5*sin(pos.x*.537+pos.z*.249+1.139*cos(pos.z*.741)+breeze*.227);
     float back=pow(max(.0,dot(normalize(CAMERA_POSITION_WORLD-pos),vec3(.56,-.12,-.81))),3.);
     paint*=mix(vec3(.531,.637,.836),vec3(1.193,1.108,.983),fleck);
     paint+=vec3(.213,.149,.024)*back*pow(fit,4.)*fleck;
     paint*=mix(vec3(1.),vec3(.177,.267,.443),dusk);
-	paint=mix(paint,mix(vec3(.395,.59,.716),vec3(.036,.086,.154),dusk),1.-exp(-max(.0,faraway-7.)*.0069));
+	paint=mix(paint,mix(zone==7?vec3(.052,.123,.279):vec3(.395,.59,.716),vec3(.036,.086,.154),dusk),1.-exp(-max(.0,faraway-7.)*.0069));
 	vec3 sway=vec3(.091*wind+.027*streak,.0,.041*wind-.013*streak);
 	sway.xz+=offset.xz*flatten*.836;
 	sway.y=-flatten*.196;

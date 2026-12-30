@@ -14,6 +14,7 @@ var mat: ShaderMaterial
 var shadow: MeshInstance3D
 var joints = {}
 var plumes = []
+var drums = []
 var gait = 0.
 var phase = 0.
 var locomotion = 0.
@@ -26,6 +27,9 @@ var last = Vector2.ZERO
 var roll = 0.
 var gleam = Vector3.ZERO
 var shine = .0
+var seal: MeshInstance3D
+var ignition = .0
+var scorch = .0
 
 
 func _init():
@@ -42,6 +46,8 @@ func model_for(spirit) -> String:
 
 
 func setup(spirit, land, art):
+	seal = art.object(self, art.quad, art.charge)
+	seal.visible = false
 	species = spirit.species
 	kind = spirit.rig()
 	radius = spirit.size()
@@ -65,6 +71,17 @@ func setup(spirit, land, art):
 	if kind in ["knight", "titan", "keeper"]:
 		for id in ["Mask", "ArmL", "ArmR"]:
 			joints[id].reparent(joints.Harness, true)
+	if joints.has("StormHorn"):
+		joints.StormHorn.reparent(joints.Head, true)
+		joints.Mandible.reparent(joints.Head, true)
+	if joints.has("Mallet"):
+		mat.set_shader_parameter("repousse", true)
+		joints.Mallet.reparent(joints.ArmL, true)
+		joints.Cincture.reparent(joints.Harness, true)
+		for i in 8:
+			var drum = joints["Drum" + str(i)]
+			drum.reparent(joints.Harness, true)
+			drums.append(drum)
 	if kind == "wyrm":
 		for id in ["Jaw", "ManeL", "ManeR"]:
 			joints[id].reparent(joints.Head, true)
@@ -84,9 +101,24 @@ func setup(spirit, land, art):
 	advance(.0, spirit)
 
 
+func shatter(art):
+	# Attach the fracture to the head, even half way through a pounce.
+	if joints.has("StormHorn") and joints.StormHorn.visible:
+		var p = art.to_local(joints.StormHorn.to_global(Vector3(0, .272, 0)))
+		art.arts.flecks(p, art.FILIGREE, .0, 2.39, 1.447, 1.21, .767)
+		art.arts.flare(p, art.SKY, 2.967, 1.49, .367)
+	elif not drums.is_empty():
+		for i in range(0, 8, 2 if art.simple else 1):
+			var p = art.to_local(drums[i].global_position)
+			art.arts.flecks(p, art.FILIGREE, 1., .817, 1.374, .781, .526, .072 * (i % 3), true)
+
+
 func struck(event: Dictionary):
 	if not dead:
 		recoil.strike(event, species, kind)
+		if event.slot >= 9 and event.get("beat", 0) >= 0:
+			ignition = .319 if event.get("discharge", false) else .0
+			scorch = 1.
 		if event.slot >= 0 and event.get("beat", 0) >= 0:
 			shine = .139
 			gleam = Vector3(.47, 1.73, 2.61) if event.slot >= 9 else Vector3(1.87, 1.14, .497)
@@ -94,6 +126,9 @@ func struck(event: Dictionary):
 
 
 func flash(dt: float):
+	if scorch > 0.:
+		scorch = maxf(.0, scorch - dt * 2.821)
+		mat.set_shader_parameter("scorch", scorch)
 	if shine <= .0:
 		return
 	shine = maxf(.0, shine - dt)
@@ -169,6 +204,12 @@ func advance(dt: float, s):
 	position = Vector3(s.pos.x, Atlas.level(s.district, s.pos), s.pos.y)
 	body.scale = Vector3.ONE * radius * (.162 + .838 * age_scale)
 	mat.set_shader_parameter("charge", s.conductive)
+	ignition = maxf(.0, ignition - dt)
+	seal.visible = (s.conductive > .0 or ignition > .0) and s.warning <= .0 and not s.veiled
+	if seal.visible:
+		seal.position = Vector3(.0, s.label_height() + .167 + s.lift() + .046 * sin(4. * s.age), .0)
+		seal.set_instance_shader_parameter("ignition", ignition / .319)
+		seal.set_instance_shader_parameter("charge", s.conductive)
 	mat.set_shader_parameter("surge", Vector3(.92, .43, .162) * stagger + Vector3(.614, .137, .011) * duck)
 	aftermath(dt, s)
 	shadow.set_instance_shader_parameter(
@@ -201,6 +242,8 @@ func advance(dt: float, s):
 		return
 	if kind == "titan":
 		brute(creature_time, walk, duck, jump, stagger)
+		if not drums.is_empty():
+			general(s, walk, duck, jump)
 		return
 	if kind == "knight":
 		duelist(s, creature_time, walk, duck, jump, stagger)
@@ -214,6 +257,13 @@ func advance(dt: float, s):
 	joints.Head.rotation.x = .053 * cos(creature_time) + .096 * duck + .134 * stagger
 	joints.Head.rotation.z = .052 * sin(creature_time * .461) - .086 * stagger
 	joints.Chest.scale.y = 1. + .019 * sin(creature_time)
+	if joints.has("StormHorn"):
+		joints.Head.rotation.x -= .366 * duck - .141 * jump
+		joints.Mandible.rotation.x = .111 + .056 * sin(creature_time) + .361 * duck + .174 * jump
+		joints.StormHorn.visible = s.broken <= .0
+		mat.set_shader_parameter(
+			"spirit_light", Vector3(.161, .908, 1.623).lerp(Vector3(1.77, .236, .037), roar)
+		)
 	for side in [-1, 1]:
 		var lr = "L" if side > 0 else "R"
 		if joints.has("Ear" + lr):
@@ -359,6 +409,37 @@ func brute(t: float, walk: float, duck: float, jump: float, stagger: float):
 		joints["Arm" + side].rotation.z = (.063 * sin(t + .74) + .432 * duck) * sign0
 
 
+func general(s, walk: float, duck: float, jump: float):
+	# Match the guard recovery clock. Every drum retracts underneath the
+	# frame while the seal is open and returns just before it can block.
+	var broken = smoothstep(.0, .282, s.broken) * smoothstep(.0, .172, Pressure.OPEN - s.broken)
+	var strength = 1. - .376 * broken + .121 * roar
+	var t = s.age
+	var drift = t * .367 + .727 * roar + duck * .279
+	var hub = Vector3(.0, 1.393, .0) - joints.Harness.position
+	for i in drums.size():
+		var drum = drums[i]
+		var a = (i + .5) * TAU / 8. + drift
+		var size0 = 1.268 - .401 * broken + .044 * sin(2.381 * t + i * .929)
+		var z = -.746 + .078 * sin(t * 2.391 + .786 * i) - .201 * duck + .284 * jump
+		drum.position = hub + Vector3(sin(a) * size0, cos(a) * size0, z)
+		drum.rotation = Vector3(.061 * sin(a * 3.), .133 * cos(a), -a)
+		drum.scale = Vector3.ONE * strength
+	joints.Cincture.rotation.x = .121 * cos(t * 2.18) - .217 * jump + .189 * walk
+	joints.Cincture.rotation.y = .157 * sin(t * 3.497) + .311 * duck
+	joints.ArmL.rotation.x += -.731 * duck + .171 * jump
+	joints.Mallet.rotation.z = -.253 + .051 * sin(t * 2.75) - .154 * walk + .317 * duck
+	joints.Mallet.rotation.x = -.142 * walk + 1.134 * duck + .459 * jump
+	joints.LegL.rotation.x -= .81 * broken
+	joints.LegR.rotation.x += .946 * broken
+	joints.ArmR.rotation.x += .531 * broken
+	joints.Mask.rotation.x += .284 * broken
+	mat.set_shader_parameter(
+		"spirit_light",
+		Vector3(.118, .764, 1.477).lerp(Vector3(1.57, .194, .024), roar) * (1. - .892 * broken)
+	)
+
+
 func coil(t: float, walk: float, duck: float, jump: float, stagger: float):
 	var breath = sin(t * .757)
 	body.position.y = radius * (.027 + .022 * breath + .153 * walk + .232 * jump)
@@ -381,6 +462,7 @@ func coil(t: float, walk: float, duck: float, jump: float, stagger: float):
 
 func retire(vanished = false):
 	dead = true
+	seal.visible = false
 	if mantle:
 		mantle.visible = false
 	fall = 0.

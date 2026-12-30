@@ -44,7 +44,7 @@ func marked_target(g, slot: int):
 	var closest = dash_length(g) + 1.23 if slot == DASH else REACH
 	var target = null
 	for s in g.foes:
-		if s.hp <= 0 or s.veiled or s.conductive <= .0:
+		if not g.can_hit(s) or s.conductive <= .0:
 			continue
 		var d = s.pos.distance_to(g.pos)
 		if d <= closest:
@@ -99,7 +99,7 @@ func strike(g, slot: int, beat: int):
 		BOLT:
 			# Keep a moving primary inside the strike, within casting range.
 			for s in g.foes:
-				if s.id == primary and s.hp > 0 and start.distance_to(s.pos) <= REACH:
+				if s.id == primary and g.can_hit(s) and start.distance_to(s.pos) <= REACH:
 					g.aim = s.pos
 					break
 			area(g, slot, g.aim, beat)
@@ -126,10 +126,12 @@ func effect(
 	radius: float,
 	source_height = .0,
 	height = .0
-):
+) -> Dictionary:
 	g.events.append(
 		{
 			"kind": "effect",
+			"contacts": 0,
+			"bursts": 0,
 			"slot": slot,
 			"path": path,
 			"tick": beat,
@@ -142,6 +144,31 @@ func effect(
 			"height": height
 		}
 	)
+	return g.events.back()
+
+
+# Resolve before the event queue is consumed. A sealed boss or a miss gives
+# an empty receipt. Every body reacts, but only one drives the lens and sound.
+func resolve(g, cast: Dictionary, contacts: Array):
+	var best = -1
+	var chosen = {}
+	for hit in contacts:
+		if hit.is_empty():
+			continue
+		hit.principal = false
+		cast.contacts += 1
+		cast.bursts += int(hit.discharge)
+		var priority = (
+			8 * int(hit.discharge) + 4 * int(hit.critical) + 2 * int(hit.boss) + int(hit.id == primary)
+		)
+		if priority > best:
+			chosen = hit
+			best = priority
+	if best >= 0:
+		chosen.principal = true
+		cast.focus = chosen.at
+		cast.strong = chosen.critical or chosen.discharge
+	g.confirm(cast.slot, cast.contacts, cast.tick == 0)
 
 
 func jump(g):
@@ -150,7 +177,7 @@ func jump(g):
 	var neighbor = null
 	var nearest = REACH if beat == 0 else [6.35, 8.41, 5.61][path]
 	for s in g.foes:
-		if s.hp <= 0 or s.veiled or s.id in visited:
+		if not g.can_hit(s) or s.id in visited:
 			continue
 		var d = s.pos.distance_to(previous)
 		if beat == 0 and s.id == primary and d <= REACH:
@@ -167,15 +194,15 @@ func jump(g):
 		return
 	var dest = neighbor.pos
 	var chest = neighbor.chest_height()
-	effect(g, CHAIN, path, previous, dest, beat, .0, previous_height, chest)
+	var cast = effect(g, CHAIN, path, previous, dest, beat, .0, previous_height, chest)
 	visited.append(neighbor.id)
 	var multiplier = [1.639, 1.293, 2.287][path] * pow(.959, beat) * (1. + .08 * maxi(0, extra - 1))
 	var detonate = neighbor.conductive > .0
 	if detonate:
 		neighbor.conductive = .0
 		multiplier += 1.864 if path == 2 else 1.025
-	g.hit(neighbor, multiplier, CHAIN, beat, detonate, previous.direction_to(dest))
-	g.confirm(CHAIN, 1, beat == 0)
+	var contact = g.hit(neighbor, multiplier, CHAIN, beat, detonate, previous.direction_to(dest))
+	resolve(g, cast, [contact])
 	previous = dest
 	previous_height = chest
 	if visited.size() < [4, 6, 2][path] + (3 if extra else 0):
@@ -207,10 +234,10 @@ func area(g, slot: int, point: Vector2, beat: int):
 			radius = [5.364, 7.661, 3.431][path]
 			strength = [1.374, 1.267, 3.136][beat] * [1., .821, 1.124][path]
 			daze = .568 if path == 1 else .179
-	effect(g, slot, path, origin, point, beat, radius)
-	var hits = 0
+	var cast = effect(g, slot, path, origin, point, beat, radius)
+	var hits = []
 	for s in g.foes:
-		if s.hp <= 0 or s.veiled:
+		if not g.can_hit(s):
 			continue
 		var closest = point
 		if slot == DASH and not point.is_equal_approx(origin):
@@ -238,9 +265,8 @@ func area(g, slot: int, point: Vector2, beat: int):
 				s.pos = g.border(s.pos.move_toward(point, 1.67 if path == 1 else .857))
 		if slot == DASH:
 			force = g.face
-		g.hit(s, damage, slot, beat, discharge, force)
-		hits += 1
-	g.confirm(slot, hits, beat == 0)
+		hits.append(g.hit(s, damage, slot, beat, discharge, force))
+	resolve(g, cast, hits)
 
 
 func recommend(g, d: float) -> int:

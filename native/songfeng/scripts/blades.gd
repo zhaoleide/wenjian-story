@@ -19,6 +19,7 @@ var rng = RandomNumberGenerator.new()
 var trace = shader(TRACE)
 var emblem = shader(EMBLEM)
 var shade = shader(CONTACT)
+var charge = shader(preload("res://shaders/charge.gdshader"))
 var plane: PlaneMesh
 var warning_grid: Array
 var quad: QuadMesh
@@ -28,6 +29,7 @@ var arts = preload("res://scripts/swordplay.gd").new()
 var spark: ArrayMesh
 var crystal: PrismMesh
 var trail: MeshInstance3D
+var corona: MeshInstance3D
 var ribbon: ImmediateMesh
 var district = 0
 const Atlas = preload("res://scripts/atlas.gd")
@@ -97,6 +99,8 @@ func _ready():
 		petal.visible = false
 		petals.append(petal)
 	ribbon = ImmediateMesh.new()
+	corona = object(self, tempest.storm.helix, shader(preload("res://shaders/live_edge.gdshader")))
+	corona.visible = false
 	trail = object(self, ribbon, arts.silk)
 	trail.set_instance_shader_parameter("stroke", 1.)
 	trail.set_instance_shader_parameter("dye", Color(TURQUOISE, .714))
@@ -322,8 +326,9 @@ func show_drop(e: Dictionary):
 
 
 func clear_storm():
+	corona.visible = false
 	for i in range(arts.active.size() - 1, -1, -1):
-		if arts.active[i].what in ["circle", "current"]:
+		if arts.active[i].what in ["circle", "current"] or arts.active[i].what in tempest.storm.FORMS:
 			arts.retire(i)
 
 
@@ -366,6 +371,7 @@ func handle(e: Dictionary):
 			var dir = Vector3(e.face.x, .0, e.face.y)
 			var goal = point(e.get("to", e.at))
 			if e.slot >= 9:
+				corona.set_instance_shader_parameter("dye", tempest.tint(e))
 				tempest.begin(self, e, p, dir, goal)
 			else:
 				arts.cast(e, p, dir, goal)
@@ -407,7 +413,7 @@ func edge(a: Vector3, b: Vector3, t: float):
 	ribbon.surface_add_vertex(b)
 
 
-func stream(dt: float, rig: Skeleton3D, bone: int, attack: int):
+func stream(dt: float, rig: Skeleton3D, bone: int, attack: int, phase = .0):
 	if dt <= .0:
 		return
 	if ribbon.get_surface_count():
@@ -416,15 +422,24 @@ func stream(dt: float, rig: Skeleton3D, bone: int, attack: int):
 		history[i].age += dt
 		if history[i].age > LIFETIME:
 			history.remove_at(i)
+	corona.visible = attack >= 9
 	if attack >= 0 and attack != 4:
 		var hand = global_transform.affine_inverse() * rig.global_transform * rig.get_bone_global_pose(bone)
 		var a = hand * (Vector3.UP * .273)
 		var b = hand * (Vector3.UP * blade_length)
+		if corona.visible:
+			var span = a.distance_to(b)
+			var axis = Basis.looking_at(b - a, hand.basis.z, true)
+			corona.transform = Transform3D(axis.scaled_local(Vector3(.849, .849, span)), a)
+			corona.set_instance_shader_parameter("phase", phase)
 		if attack == 10:
 			# Attach after the animation has been posed for this frame.
 			for link in arts.active:
-				if link.what == "current" and link.spin == 1. and link.age < .128:
-					Tempest.align(link, b)
+				if link.spin == 1. and link.age < .128:
+					if link.what == "current":
+						Tempest.align(link, b)
+					elif link.what == "pulse_link":
+						tempest.storm.fit(link, b, false)
 		if previous_slot != attack or (history.size() and history.back().a.distance_to(a) > 1.494):
 			history.clear()
 		if history.size() >= SAMPLE_LIMIT:
@@ -556,6 +571,7 @@ func cycle(dt: float, g, cam: Camera3D):
 
 
 func wipe():
+	corona.visible = false
 	arts.wipe()
 	extras.wipe()
 	for petal in petals:

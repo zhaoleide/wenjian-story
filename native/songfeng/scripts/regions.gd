@@ -200,6 +200,8 @@ func terrain(k: int):
 	model.material_override = m
 	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	zones[k].add_child(model)
+	if k == 7:
+		land.rain.coat(k, model)
 
 
 func populate(k: int, model: String, full: int, cutoff: float, height: float):
@@ -421,6 +423,16 @@ func skylines():
 	for j in 85:
 		var p = Vector2.from_angle(j * TAU / 85.) * Vector2(434., 426.) - Vector2(0., 37.)
 		var scale0 = rng.randf_range(1.16, 3.178)
+		# The skyline is shared with the outlying islands. Push each peak
+		# along its original bearing past the far edge of every camera orbit.
+		var bearing = p.normalized()
+		for k in range(1, Atlas.ORIGINS.size()):
+			var center = Atlas.xz(Atlas.ORIGINS[k])
+			var reach = Atlas.LIMITS[k] + 38. + 8.5 * scale0
+			var perpendicular = center.cross(bearing)
+			if absf(perpendicular) < reach:
+				var outer = center.dot(bearing) + sqrt(reach * reach - perpendicular * perpendicular)
+				p = bearing * maxf(p.length(), outer)
 		prop(0, "Ridge" if j % 3 else "Peak", p, -6., j * .452, scale0, 1.22, 184.)
 
 

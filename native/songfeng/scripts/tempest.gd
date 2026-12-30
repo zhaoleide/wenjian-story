@@ -18,6 +18,7 @@ var runes = ShaderMaterial.new()
 var leaders = []
 var light = []
 var serial = 0
+var storm = preload("res://scripts/thunder_art.gd").new()
 
 
 func _init():
@@ -82,6 +83,7 @@ func circle(b, p: Vector3, radius: float, dye: Color, time: float, air = false):
 func begin(b, e, p: Vector3, dir: Vector3, goal: Vector3):
 	var fx = b.arts
 	var dye = tint(e)
+	storm.gather(fx, e, goal, dye)
 	var arm = p + Vector3.UP * 1.53 + dir * .47
 	var side = dir.cross(Vector3.UP)
 	var wake = Color(dye, .59)
@@ -140,6 +142,7 @@ func begin(b, e, p: Vector3, dir: Vector3, goal: Vector3):
 func strike(b, e, p: Vector3, dir: Vector3):
 	var fx = b.arts
 	var dye = tint(e)
+	storm.hit(b, e, p, dye)
 	var high = p + Vector3.UP * .899
 	var beat = e.tick
 	var side = dir.cross(Vector3.UP)
@@ -192,7 +195,9 @@ func strike(b, e, p: Vector3, dir: Vector3):
 					)
 			else:
 				strike_down(b, p, dye, pivot, 1.547)
-				fx.impacts.quake(fx, b.district, p, r * .931, AMBER, pivot)
+				fx.impacts.quake(
+					fx, b.district, p, r * 1.013, AMBER, pivot, false, e.get("contacts", 0) > 0
+				)
 				circle(b, p, r, Color(AMBER, .582), .683)
 				for j in 3 if fx.simple else 6:
 					var axis = Vector3.BACK.rotated(Vector3.UP, j * TAU / 6. + pivot)
@@ -207,7 +212,8 @@ func strike(b, e, p: Vector3, dir: Vector3):
 						.447,
 						.031 * j
 					)
-				fx.flecks(high, AMBER, 1., r, 4.33, 1.6, .841)
+				if e.get("contacts", 0):
+					fx.flecks(p + Vector3.UP * .194, AMBER, 4., r, 2.71, 1.20, .923)
 
 
 func strike_down(b, p: Vector3, dye: Color, turn: float, weight: float):
@@ -219,7 +225,7 @@ func strike_down(b, p: Vector3, dye: Color, turn: float, weight: float):
 	if not fx.simple:
 		arc(fx, top - dir * 1.47, base, Color(ICE, .61), minf(.26, .219 * weight), .347, .041)
 	fx.flare(base + Vector3.UP * .29, dye, 3.98 * weight, 1.47 * weight, .328)
-	fx.flecks(base, ICE, 1., 2.618 * weight, 1.944 * weight, 1.022 * weight, .534)
+	fx.flecks(base, ICE, 4., 2.71 * weight, 1.379 * weight, .834 * weight, .636)
 	fx.pulse(p, dye, .779 * weight)
 
 

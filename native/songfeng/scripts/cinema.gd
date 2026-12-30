@@ -28,6 +28,7 @@ var passage = .0
 var shove = Vector3.ZERO
 var recoil = Vector3.ZERO
 var punch = .0
+var hammer = .0
 
 
 func release():
@@ -75,7 +76,7 @@ func contact(e: Dictionary, auto: bool, motion: bool):
 	# Only a confirmed blade or spell contact can catch time. A whole group
 	# hit on one beat shares the strongest response and one recovery.
 	var beat = e.get("beat", 0)
-	if e.slot < 0 or beat < 0:
+	if e.slot < 0 or beat < 0 or not e.get("principal", true):
 		return
 	automatic = auto
 	var weight = .87
@@ -86,20 +87,27 @@ func contact(e: Dictionary, auto: bool, motion: bool):
 			weight = 1.26 if beat == 1 else .818
 		3, 8:
 			weight = 2.23 if beat == 2 else (1.27 if beat == 0 else .672)
-		7, 9, 11:
+		7:
 			weight = 1.43
+		9:
+			weight = 1.766
 		10:
-			weight = .78 if beat == 0 else .32
+			weight = .97 if beat == 0 else .139
+		11:
+			weight = 1.873
 		12:
-			weight = 1.14 if beat == 0 else .51
+			weight = [1.131, .243, .578][mini(beat, 2)]
 		13:
-			weight = 2.39 if beat == 2 else .813
+			weight = [.83, .441, 2.693][mini(beat, 2)]
+	var thunder = e.slot >= 9
 	if e.critical:
-		weight += .319
+		weight += .124 if thunder else .319
 	if e.get("discharge", false):
-		weight += .243
-	weight = minf(weight, 2.59)
-	var length = weight * .042 * (.316 if automatic else 1.) * DURATION[hitstop]
+		weight += .489 if e.slot in [10, 11] else .243
+	weight = minf(weight, 3.047 if thunder else 2.59)
+	var length = (
+		weight * .042 * (.264 if thunder and automatic else .316 if automatic else 1.) * DURATION[hitstop]
+	)
 	if length < catch_left:
 		return
 	catch_left = length
@@ -109,8 +117,20 @@ func contact(e: Dictionary, auto: bool, motion: bool):
 	var side = 1. if e.get("chain", 1) != 2 else -1.
 	var forward = Vector3(heading.x, 0., heading.y).normalized()
 	shove = (.044 * forward + .052 * Vector3(-forward.z, .0, forward.x) * side + .027 * Vector3.UP)
+	hammer = 0.
+	if thunder:
+		var lateral = Vector3(-forward.z, 0., forward.x)
+		# A downward blow, a longitudinal rush, or a side catch at the
+		# far end of an arc. Direction follows the actual attack vector.
+		if e.slot == 11:
+			shove = forward * .094 + Vector3.UP * .022
+		elif e.slot == 10:
+			shove = (forward * .032 + lateral * (.052 if beat % 2 == 0 else -.052)) + Vector3.UP * .017
+		else:
+			shove = Vector3.DOWN * .061 + forward * .017 + lateral * .011 * side
+		hammer = .97 if e.slot != 10 else .59
 	passage = .0
-	force = weight * (.334 if automatic else 1.)
+	force = weight * ((.274 if thunder else .334) if automatic else 1.)
 	spring(.0)
 
 
@@ -121,8 +141,9 @@ func spring(dt: float):
 	var t = minf(passage / (.141 + .048 * force), 1.)
 	var first = 1. - smoothstep(.0, .517, t)
 	var settle = sin(PI * smoothstep(.22, 1., t))
-	recoil = shove * (first - .32 * settle) * force
-	punch = (.094 * first - .031 * settle) * force
+	var knock = sin(t * TAU * 2.47) * exp(-8. * t) * hammer
+	recoil = shove * (first - .32 * settle + .515 * knock) * force
+	punch = ((.094 + .043 * hammer) * first - (.031 + .018 * hammer) * settle + .043 * knock) * force
 	if t >= 1.:
 		force = .0
 		recoil = Vector3.ZERO

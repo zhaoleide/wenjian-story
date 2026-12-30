@@ -9,7 +9,7 @@ void vertex(){
 	vec4 pick=INSTANCE_CUSTOM;
 	vec3 center=MODEL_MATRIX[3].xyz;
 	float t=breeze;
-	bool rain=zone==7 || zone==12;
+	bool rain=zone==7;
 	bool flower=zone==2 || zone==6;
 	bool snow=zone==8;
 	float rate=(rain?1.26:flower?.203:snow?.175:.199)*(.76+.561*pick.x);
@@ -36,7 +36,7 @@ void fragment(){
 		p.x*=1.57-.41*p.y;
 		ALBEDO=mix(tint.rgb,vec3(1.,.731,.853),UV.y)*1.37;
 		ALPHA=alpha*(1.-smoothstep(.78,1.,length(p)));
-	}else if(zone==7||zone==12){
+	}else if(zone==7){
 		ALBEDO=tint.rgb*1.64;
 		ALPHA=.486*alpha*(1.-smoothstep(.03,1.,r));
 	}else{

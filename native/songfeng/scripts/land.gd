@@ -10,16 +10,17 @@ const WEATHER = [
 	Vector3.ONE,
 	Vector3(.671, .887, .991),
 	Vector3(1.161, .827, .871),
-	Vector3(.573, .47, .887),
+	Vector3(.224, .383, .641),
 	Vector3(.873, 1.17, 1.38),
 	Vector3(1.143, .571, .366),
 	Vector3(1.22, .594, .464),
 	Vector3(.367, .736, .689),
-	Vector3(.667, .503, .936),
+	Vector3(.167, .289, .559),
 	Vector3(.681, .839, 1.21),
 	Vector3(1.194, 1.019, .81)
 ]
 var regions = preload("res://scripts/regions.gd").new()
+var rain = preload("res://scripts/monsoon.gd").new()
 var air = preload("res://scripts/sunlight.gd").new()
 var season = preload("res://scripts/season.gd").new()
 var water: ShaderMaterial
@@ -142,8 +143,12 @@ func _ready():
 	season.arrange(layout)
 	add_child(air)
 	air.arrange(key, season.lanterns)
+	add_child(rain)
+	rain.arrange(heavens)
 	add_child(regions)
 	regions.setup(self, layout)
+	regions.zones[12].add_child(rain.dragon)
+	rain.dragon.assemble(self)
 
 
 func carving(model: String, horizon: bool, shadowless: bool) -> Node3D:
@@ -184,6 +189,7 @@ func quality(level: int):
 	regions.quality(level)
 	season.quality(level)
 	air.quality(level)
+	rain.quality(level)
 	detail = level
 	# The two lower presets keep filtered cascades without per-pixel
 	# contact-hardening shadow searches. High keeps the broad penumbra.
@@ -199,6 +205,7 @@ func quality(level: int):
 func wind(t: float):
 	season.wind(t)
 	air.wind(t)
+	rain.wind(t)
 	leaves.set_shader_parameter("breeze", t)
 	lacquer.set_shader_parameter("breeze", t)
 	for mat in regions.sway:
@@ -222,14 +229,25 @@ func eye(camera_pos: Vector3, actor: Vector3):
 	air.focus(actor)
 	var tone = Vector3.ONE
 	var storm = .0
+	var site = 0
 	for i in range(1, Atlas.ORIGINS.size()):
 		var d = actor.distance_squared_to(Atlas.ORIGINS[i])
-		if d > 6790.:
+		if d >= (Atlas.LIMITS[i] + 36.) * (Atlas.LIMITS[i] + 36.):
 			continue
 		var f = 1. - smoothstep(Atlas.LIMITS[i], Atlas.LIMITS[i] + 36., sqrt(d))
 		tone = tone.lerp(WEATHER[i], f)
-		if i in [7, 12]:
+		if i in [7, 12] and f > storm:
+			site = i
 			storm = f
+	rain.focus(site, storm, camera_pos)
+	var spark = rain.flash
+	env.adjustment_enabled = storm > .001
+	if env.adjustment_enabled:
+		env.adjustment_contrast = 1. + storm * .127
+		env.adjustment_saturation = 1. + storm * .127
+	env.glow_intensity = lerpf(.473, .757, dusk) + storm * .209
+	env.glow_hdr_threshold = lerpf(1.08, .918, dusk) - .206 * storm
+	heavens.set_shader_parameter("abyss", site == 12)
 	heavens.set_shader_parameter("local_tint", tone)
 	lacquer.set_shader_parameter("local_tint", tone)
 	water.set_shader_parameter("local_tint", tone)
@@ -243,7 +261,10 @@ func eye(camera_pos: Vector3, actor: Vector3):
 		mat.set_shader_parameter("mist", mist)
 	var sun = Color("#ffe7ca").lerp(Color("#95c8ff"), dusk)
 	key.light_color = sun.lerp(sun * Color(tone.x, tone.y, tone.z), .61)
-	key.light_energy = lerpf(.908, .422, dusk) * (1. - .184 * storm)
+	key.light_color = key.light_color.lerp(Color("#adcffb"), storm * .62)
+	key.light_energy = lerpf(.908, .422, dusk) * (1. - .249 * storm) + .723 * spark
+	lacquer.set_shader_parameter("storm", storm)
+	lacquer.set_shader_parameter("lightning", spark)
 	var eye_level = actor + Vector3.UP * 1.36
 	var dist = camera_pos.distance_to(eye_level)
 	var wide = smoothstep(10.4, 35., dist)

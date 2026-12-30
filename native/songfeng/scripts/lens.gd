@@ -22,6 +22,7 @@ var enabled = true:
 			reset_motion()
 var blur: ShaderMaterial
 var optics: MeshInstance3D
+var shock
 var last_view = ""
 var hold = []
 var age = 0.
@@ -50,11 +51,15 @@ func _ready():
 	optics.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	optics.material_override = blur
 	add_child(optics)
+	shock = preload("res://scripts/aftershock.gd").new()
+	add_child(shock)
 
 
 func reset_motion():
 	extra_range = .0
 	cinema.reset()
+	if shock:
+		shock.reset()
 	kick = .0
 	shake = .0
 	reveal = .0
@@ -183,10 +188,14 @@ func cue(e: Dictionary, auto: bool):
 				impact(.043)
 		"hit":
 			cinema.contact(e, auto, enabled)
+			if shock and enabled:
+				shock.contact(e, auto)
 		"kill":
 			if enabled and e.species == 2:
 				cinema.accent(.354, .79)
 				impact(.173)
+		"reversal":
+			impact(.129 if not auto else .053)
 		"impact":
 			if e.heavy:
 				impact(.096)
@@ -241,7 +250,7 @@ func aim(dt: float, mode: String, model: Node3D, g):
 	if combat and vista > .0:
 		vista = maxf(.0, vista - dt * (2.8 if g.engaged or g.running else 1.))
 		var b = smoothstep(.0, 1.53, vista)
-		pitch = lerpf(.289, .041, b)
+		pitch = lerpf(.186 if g.zone == 12 else .289, .041, b)
 		desired = lerpf(8.49, 10.27, b)
 	var aspect = get_viewport().get_visible_rect().size.aspect()
 	# The overhead view is a stable map of the fight. Do not spin after each kill.
@@ -334,6 +343,7 @@ func aim(dt: float, mode: String, model: Node3D, g):
 	position.y = maxf(position.y, model.position.y + .26)
 	look_at(target)
 	fov = field if snap or mode == "gear" else lerpf(fov, field - 5.46 * kick * steady, 1. - exp(-dt * 8.6))
+	shock.compose(self, g, combat and enabled, assist)
 	optics.visible = quality > 0 and not combat
 	if optics.visible:
 		blur.set_shader_parameter("focus", radius)

@@ -69,7 +69,7 @@ void fragment(){
 		float blossom=smoothstep(.68,.77,noise(p*13.53))*smoothstep(.35,.721,cloud+.27*small);
 		c=mix(c,vec3(.97,.47,.51),blossom*.887);
 	}else if(zone==7){
-		c=mix(stones*vec3(1.416,1.097,2.199),slabs*vec3(.671,.672,.938),.34+.587*lane);
+		c=mix(stones*vec3(.531,.816,1.09),slabs*vec3(.411,.529,.746),.34+.587*lane);
 		c*=.68+.54*fissure;
 	}else if(zone==8){
 		vec3 snow=vec3(.624,.74,.846)*(.91+.092*mottle+.076*grain);
@@ -100,7 +100,7 @@ void fragment(){
 	if(zone==9){
 		glow+=vec3(1.6,.295,.023)*pow(cracks,2.)*smoothstep(.24,.619,mottle)*(.563+.367*sin(breeze*.91+cloud*5.));
 	} else if(zone==7){
-		glow+=vec3(.256,.146,.59)*cracks*smoothstep(.49,.8,cloud)*(.76+.235*sin(1.64*breeze+p.x*.21));
+		glow+=vec3(.057,.338,.655)*cracks*smoothstep(.49,.8,cloud)*(.76+.235*sin(1.64*breeze+p.x*.21));
 	}
 	if(zone!=4 && p.y>29.) {
         vec2 local=p-vec2(float(zone%5-2)*3.,51.);
@@ -116,7 +116,8 @@ void fragment(){
     }
 	glow+=aura*.115*max(0.,1.-dot(origin-world,origin-world)/19.);
 	ALBEDO=c*(1.-fog);
-	EMISSION=mix(c*mix(vec3(.391,.435,.581),vec3(.087,.136,.271),dusk)+glow,mix(vec3(.395,.59,.716),vec3(.036,.086,.154),dusk),fog);
+	vec3 haze=zone==7?vec3(.103,.204,.353):vec3(.395,.59,.716);
+	EMISSION=mix(c*mix(vec3(.391,.435,.581),vec3(.087,.136,.271),dusk)+glow,mix(haze,vec3(.036,.086,.154),dusk),fog);
 }
 void light(){
 	float ndl=dot(normalize(NORMAL),LIGHT);

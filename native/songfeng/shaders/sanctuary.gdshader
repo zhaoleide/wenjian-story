@@ -47,8 +47,12 @@ void fragment(){
 	vec3 glow=gem*(seal+.667*chain+.507*marks+.173*ribs);
 	glow+=aura*.16*max(0.,1.-dot(origin-world,origin-world)/19.);
 	float fog=clamp(1.-exp(-max(.0,d-8.)*(.0041+.0093*smoothstep(12.,73.,d))),.0,.971);
+	if (zone==12) {
+		c*=vec3(.694,.81,1.104);
+		glow*=vec3(.617,1.217,1.356);
+	}
 	ALBEDO=c*(1.-fog);
-	EMISSION=mix(glow+c*mix(vec3(.367,.416,.51),vec3(.146,.203,.331),dusk),mix(vec3(.395,.59,.716),vec3(.036,.086,.154),dusk),fog);
+	EMISSION=mix(glow+c*mix(vec3(.367,.416,.51),vec3(.146,.203,.331),dusk),mix(zone==12?vec3(.081,.146,.279):vec3(.395,.59,.716),vec3(.036,.086,.154),dusk),fog);
 }
 void light(){
 	DIFFUSE_LIGHT+=LIGHT_COLOR*.31831*max(dot(normalize(NORMAL),LIGHT),0.)*ATTENUATION;

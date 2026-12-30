@@ -3,6 +3,8 @@ render_mode cull_disabled, ambient_light_disabled, fog_disabled, specular_disabl
 #include "res://shaders/sight.gdshaderinc"
 uniform float breeze = 0.;
 uniform vec3 mist = vec3(.615,.769,.853);
+uniform float storm;
+uniform float lightning;
 uniform vec3 local_tint=vec3(1.);
 uniform sampler2D court: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D grain: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -13,8 +15,10 @@ uniform vec3 spirit_light=vec3(0.);
 uniform vec3 surge=vec3(0.);
 uniform vec3 contact_glow=vec3(0.);
 uniform float charge=0.;
+uniform float scorch=0.;
 uniform vec4 aspect=vec4(0.);
 uniform bool creature=false;
+uniform bool repousse=false;
 uniform bool practice=false;
 uniform float dissolve=0.;
 varying vec3 grain_pos;
@@ -43,6 +47,10 @@ void vertex(){
         VERTEX.z+=.03*cos(pos.z*1.44+breeze*.93+pos.x)*UV.x;
     }
     if(brush==9.){
+        if(storm>0.) {
+            VERTEX.x+=storm*.561*sin(pos.x*1.57+pos.y*1.98+breeze*3.46)*UV.y;
+            VERTEX.z+=storm*.499*cos(pos.y*1.97+breeze*3.46)*UV.y;
+        }
         VERTEX.z+=.077*sin(pos.x*1.59+breeze*2.2+pos.y*2.27)*(1.-smoothstep(-.32,2.,pos.y));
     }
     view_dir=CAMERA_POSITION_WORLD-pos;
@@ -97,6 +105,13 @@ void fragment(){
         c*=mix(vec3(.64,.71,.883),vec3(1.157,1.092,1.021),smoothstep(.19,.82,shadow));
     } else if (k==9.) {
         c*=texture(silk,UV).rgb*vec3(1.12,1.43,1.52);
+        if(storm>0.) {
+            vec2 crest=(UV-.5)*vec2(1.,3.2);
+            float edge=abs(crest.x);
+            float border=1.-smoothstep(.009,.032,abs(edge-.414));
+            float cloud=1.-smoothstep(.017,.052,abs(edge+.44*abs(crest.y)-.303));
+            c=mix(c,vec3(1.3,.78,.211),max(border,cloud)*storm);
+        }
     } else if(k==2. || k==10.) {
         vec2 p=pos.xz+vec2(1.,.641)*pos.y;
         vec3 rock=texture(grain,tri*.472+vec2(.012)).rgb;
@@ -191,6 +206,23 @@ void fragment(){
         amb+=vec3(.081,.164,.225)*rim*(1.-sky*.56);
         amb+=vec3(.39,.16,.084)*metal*pow(max(0.,dot(normal,normalize(eye+vec3(-.712,.145,.192)))),29.);
     }
+    if(repousse && k==1.){
+        // A chased lattice is stamped into each casting before assembly.
+        // Fade the etching when there is less than a pixel per groove.
+        vec2 local=grain_pos.xy+grain_pos.z*vec2(.37,.53);
+        vec2 mark=vec2(local.x+local.y,local.x-local.y)*19.;
+        vec2 edge=abs(fract(mark)-.5);
+        float mask=1.-smoothstep(.11,.79,length(fwidth(mark)));
+        float stamp=(1.-smoothstep(.017,.119,min(edge.x,edge.y)))*mask;
+        float copper=smoothstep(.0,.201,c.r-c.b);
+        vec3 alloy=mix(vec3(.032,.218,.267),vec3(.729,.334,.112),copper);
+        c=mix(c,alloy,.211)*(1.-.48*stamp);
+        amb*=mix(vec3(.377,.643,.727),vec3(.899,.846,.766),copper)*(1.-.371*stamp);
+        vec3 reflection=reflect(-eye,normal);
+        float band=pow(max(.0,1.-abs(reflection.y-.315)),13.);
+        amb+=mix(vec3(.136,.437,.632),vec3(.59,.373,.132),copper)*band*(.43+rim)*(1.-stamp);
+        amb+=vec3(.67,.262,.05)*pow(max(.0,dot(normal,normalize(eye+vec3(.7,.28,.15)))),72.);
+    }
     if(creature && aspect.a>0.){
         float runs=pos.y*1.35+.176*sin(pos.x*4.61+pos.z*2.91)-aspect.w;
         float edge=1.-smoothstep(.012,.049+min(.1,fwidth(runs)),abs(fract(runs)-.5));
@@ -201,13 +233,36 @@ void fragment(){
         c=mix(c,vec3(.13,.35,.44),.287);
         amb+=vec3(.046,.547,.646)*(.048+.671*rim);
     }
+    if(scorch>.0){
+        vec2 coord=pos.xz+vec2(.319,-.173)*pos.y;
+        float turn=floor((1.-scorch)*5.);
+        float y=pos.y*6.3+turn;
+        float zig=.152*valnoise(vec2(y,turn))+.042*valnoise(vec2(y*2.46,turn));
+        float fork=abs(fract(dot(coord,vec2(1.18,.97))+zig*2.43+turn*.3)-.5);
+        float spark=1.-smoothstep(.007,.021+min(.052,fwidth(fork)),fork);
+        vec3 streak=vec3(.28,.87,1.64)*(spark+.16*exp(-12.*fork))*(.62+.377*rim);
+        amb+=streak*smoothstep(.0,.41,scorch);
+    }
     if(charge>.0){
         float k0=pos.y+sin(pos.x*5.+pos.z*4.)*.094+.032*sin(pos.x*17.+pos.z*14.);
         float band=1.-smoothstep(.005,.058,abs(fract(.82*k0+charge*.601)-.5));
-        amb+=vec3(.046,.649,1.408)*smoothstep(.0,.471,charge)*(.38*rim+.744*band);
+        amb+=vec3(.046,.649,1.408)*smoothstep(.0,.471,charge)*(.236*rim+.491*band);
     }
     amb+=surge*(rim+.093)+contact_glow*(.223+.846*rim);
     glow=mix(glow,vec3(1.73,1.79,1.36)*(.784+.216*sin(grain_pos.y*21.)),release);
+    if(storm>0.) {
+        vec3 blue=vec3(.39,.588,.84);
+        amb*=mix(vec3(1.),blue,storm);
+        if(k==13.) {
+            glow*=mix(vec3(1.),vec3(1.83,1.17,.61),storm);
+        }
+        if(k==1.) {
+            amb+=storm*vec3(.164,.085,.03)*(.17+rim);
+        }
+        c*=mix(vec3(1.),vec3(.578,.746,.911),storm);
+        amb+=lightning*vec3(.082,.216,.41)*(.126+.789*rim);
+        bank=mix(bank,vec3(.059,.122,.23)*(.78+.577*lightning-.37*dusk),storm);
+    }
     ALBEDO=clamp(c*clamp(occ,.0,1.)*(1.-haze),vec3(0.),vec3(1.65));
     EMISSION=clamp(mix(amb+glow,bank,haze),vec3(.0),vec3(3.));
 }

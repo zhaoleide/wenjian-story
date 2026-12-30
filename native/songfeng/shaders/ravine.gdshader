@@ -41,10 +41,13 @@ void fragment() {
     rock = mix(rock, mossy, moss * (.55 + .29 * natural));
     rock *= (.46 + .54 * pool) * (.56 + .47 * (1. - UV2.y));
     rock *= mix(vec3(1.), vec3(.132, .241, .511), dusk);
+    float storm=1.-smoothstep(.282,.439,local_tint.r);
+    rock*=mix(vec3(1.),vec3(.243,.446,.763),storm);
     // Low-lying pockets of mist break the rock/water boundary.
     dist=haze_distance(dist);
     float fog = 1. - exp(-max(0., dist-7.) * (.004 + .009 * smoothstep(15., 86., dist)));
     float low = (1. - smoothstep(-2.,6.31,pos.y))*smoothstep(25.,78.,dist);
     vec3 atmosphere = mix(vec3(.404,.59,.693), vec3(.036,.091,.169), dusk)*local_tint;
+    atmosphere*=mix(vec3(1.),vec3(.461,.621,.709),storm);
     ALBEDO = mix(rock, atmosphere, clamp(fog + low * .19, 0., .984));
 }

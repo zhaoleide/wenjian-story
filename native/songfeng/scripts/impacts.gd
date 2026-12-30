@@ -117,14 +117,24 @@ func landing(fx, e: Dictionary, district: int, p: Vector3, dir: Vector3):
 	quake(fx, district, p, radius, colour(fx, e), atan2(dir.x, dir.z), sweep)
 
 
-func quake(fx, district: int, p: Vector3, radius: float, tone: Color, angle = .0, small = false):
+func quake(
+	fx, district: int, p: Vector3, radius: float, tone: Color, angle = .0, small = false, fulgurite = false
+):
 	# A simultaneous wave of boss missiles shares a single large ground burst.
-	if cooldown > .0:
+	if cooldown > .0 and not fulgurite:
 		return
 	cooldown = .167
 	var mesh = Crack.new().lay(district, p, radius, angle, fx.simple)
-	var a = fx.mark("fissure", mesh, ground, p, Color(tone, .917), .784 if small else 1.184)
-	a.hold = .56
+	var a = fx.mark(
+		"fulgurite" if fulgurite else "fissure",
+		mesh,
+		ground,
+		p,
+		Color(tone, .917),
+		1.619 if fulgurite else .784 if small else 1.184
+	)
+	a.node.set_instance_shader_parameter("volt", fulgurite)
+	a.hold = .691 if fulgurite else .56
 	if not fx.simple or not small:
 		var b = fx.mark("debris", rubble, stone, p + Vector3.UP * .07, tone, .594 if small else .76)
 		b.turn = Basis(Vector3.UP, angle)

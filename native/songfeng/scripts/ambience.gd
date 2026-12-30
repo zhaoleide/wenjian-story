@@ -26,11 +26,20 @@ const FOLEY = [
 	"gather",
 	"roll",
 	"prize",
-	"splinter"
+	"splinter",
+	"airbreak",
+	"tension",
+	"fulgur",
+	"peal",
+	"longyin"
 ]
 var day: AudioStreamPlayer
 var battle: AudioStreamPlayer
 var air: AudioStreamPlayer
+var shower: AudioStreamPlayer
+var rainfall = .0
+var delay = -1.
+var rolling = false
 var library: Dictionary = {}
 var players = []
 var progress = 0.
@@ -48,13 +57,14 @@ func _ready():
 	rng.randomize()
 	for id in FOLEY:
 		library[id] = load("res://sound/" + id + ".wav")
-	for i in range(14):
+	for i in range(17):
 		var p = AudioStreamPlayer.new()
 		add_child(p)
 		players.append(p)
 	day = background(load("res://art/guideng.mp3"))
 	battle = background(load("res://art/shanhai.mp3"))
 	air = background(load("res://sound/breeze.wav"))
+	shower = background(load("res://sound/shower.wav"))
 	day.play()
 	air.play()
 
@@ -90,11 +100,46 @@ func tick(dt: float, active: bool, walking: bool):
 			progress = fmod(progress, .267)
 
 
+func weather(dt: float, rain, playing: bool):
+	var outside = rain.zone == 7 and playing and sounds
+	var target = rain.density if outside and not quiet else .0
+	rainfall = move_toward(rainfall, target, dt * (1.634 if outside else 2.169))
+	if rainfall > .004 and sounds:
+		if not shower.playing:
+			shower.play()
+		shower.volume_db = -27. + linear_to_db(rainfall)
+	else:
+		shower.volume_db = -80.
+		if shower.playing:
+			shower.stop()
+	if not outside or quiet:
+		delay = -1.
+		rolling = false
+		return
+	# The two storm pulses are several seconds apart. Delay the distant
+	# thunder in real time even if a sword catches mid-discharge.
+	if rain.flash > .381 and not rolling:
+		delay = .486
+		rolling = true
+	elif rain.flash < .12:
+		rolling = false
+	if delay >= .0:
+		delay -= dt
+		if delay <= .0:
+			play("peal", (.136 if bed > .51 else .211) * rain.density, .967)
+			delay = -1.
+
+
 func play(clip: String, volume = .36, speed = 1.):
 	if not sounds or phase < lockout.get(clip, -1.):
 		return
 	lockout[clip] = phase + .051
-	for n in players:
+	var important = clip in ["airbreak", "fulgur", "clap"]
+	for i in players.size():
+		# Leave room for a finishing hit during rapid chained casts.
+		if not important and i >= players.size() - 3:
+			break
+		var n = players[(players.size() + i - 3) % players.size()] if important else players[i]
 		if not n.playing:
 			n.stream = library[clip]
 			n.volume_db = linear_to_db(volume)
@@ -104,7 +149,13 @@ func play(clip: String, volume = .36, speed = 1.):
 
 
 func contact(e: Dictionary):
-	if not sounds or e.slot < 0 or e.get("beat", 0) < 0 or phase < collision_until:
+	if (
+		not sounds
+		or e.slot < 0
+		or e.get("beat", 0) < 0
+		or phase < collision_until
+		or not e.get("principal", true)
+	):
 		return
 	# A many-target slash has a single transient. Preserve headroom for
 	# the floor impact and two following strikes of either finisher.
@@ -143,7 +194,7 @@ func handle(e: Dictionary):
 				if e.slot == 11:
 					play("gust", .392, 1.33)
 				if e.slot == 13:
-					play("focus", .389, .862)
+					play("tension", .289, .989)
 			match e.slot:
 				0:
 					play("edge" + str(e.chain - 1), .278)
@@ -166,24 +217,8 @@ func handle(e: Dictionary):
 				8:
 					play("focus", .524, .791)
 		"effect":
-			match e.slot:
-				9:
-					play("clap", .47, 1.04)
-					play("roll", .238, 1.19)
-				10:
-					play("arc", .314, 1.164 - .09 * e.tick)
-				11:
-					play("arc", .466, .938)
-					play("edge2", .241, 1.131)
-				12:
-					play("clap", .322, .942 + e.tick * .17)
-					if e.tick == 0:
-						play("roll", .22, .879)
-				13:
-					play("clap", .583 if e.tick == 2 else .369, 1.16 - .192 * e.tick)
-					if e.tick == 2:
-						play("roll", .458, .81)
-						play("verdict", .308, .915)
+			if e.slot >= 9:
+				thunder(e)
 			if e.slot in [3, 8] and e.tick == 2:
 				play("quake", .323, .953)
 
@@ -221,6 +256,13 @@ func handle(e: Dictionary):
 		"proc":
 			if e.rune != 3:
 				play("arc", .152 if e.rune == 4 else .241, .976 if e.rune == 0 else .839)
+		"breath":
+			play("longyin", .437, .867)
+		"reversal":
+			play("longyin", .403, 1.183)
+			play("airbreak", .572, .823)
+		"resonate":
+			play("fulgur", .212, .829 + e.level * .138)
 		"wound":
 			play("strike", .329, .68)
 		"gear":
@@ -267,10 +309,41 @@ func handle(e: Dictionary):
 			play("gust", .194, 1.31)
 
 
+func thunder(e: Dictionary):
+	var confirmed = e.get("contacts", 0) > 0
+	var ignited = e.get("bursts", 0) > 0
+	var last = e.slot == 13 and e.tick == 2
+	if confirmed:
+		if last or e.slot in [9, 11] or (e.slot == 12 and e.tick == 0):
+			play("airbreak", .561 if last else .387, .893 if last else 1.082)
+		if ignited:
+			play("fulgur", .397 if last else .312, .954 if last else 1.249)
+	match e.slot:
+		9:
+			play("clap", .419 if confirmed else .174, 1.129)
+			if confirmed:
+				play("roll", .194, 1.214)
+		10:
+			play("arc", .321 if confirmed else .146, 1.212 - .079 * e.tick)
+		11:
+			play("arc", .394 if confirmed else .19, .973)
+			play("edge2", .251, 1.21)
+		12:
+			play("clap", .287 if confirmed else .129, .947 + e.tick * .164)
+			if confirmed and e.tick == 0:
+				play("roll", .193, .89)
+		13:
+			play("clap", (.497 if last else .287) if confirmed else .147, 1.2 - .177 * e.tick)
+			if last and confirmed:
+				play("roll", .364, .824)
+
+
 func clear_effects():
 	# Wind and music use dedicated players and keep their continuous fades.
 	for player in players:
 		player.stop()
+	delay = -1.
+	rolling = false
 	lockout.clear()
 	collision_until = -1.
 	progress = .0

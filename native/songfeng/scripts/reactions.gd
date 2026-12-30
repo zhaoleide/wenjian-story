@@ -6,6 +6,7 @@ var clock = .0
 var duration = .0
 var distance = .0
 var height = .0
+var compression = .0
 var bend = .0
 var weight = .0
 var start = Transform3D.IDENTITY
@@ -52,6 +53,17 @@ func strike(hit: Dictionary, role: int, family: String):
 		distance = minf(.046, distance)
 	elif family in ["wisp", "moth", "bird"]:
 		height *= .49
+	# A falling bolt catches the shoulders before they rebound. Keep the
+	# actual feet and targeting capsule under Pressure's simulation.
+	compression = 0.
+	if slot == 9 or (slot == 13 and hit.get("beat", 0) != 1):
+		compression = .094 * minf(1.3, strength)
+		if role != 2:
+			height *= .83
+		distance *= .68
+	if slot == 11:
+		distance *= 1.21
+		height *= .79
 	direction = motion
 	bend = minf(.39, (.231 if launch else .126) * strength + (.076 if role == 2 else .0))
 
@@ -68,13 +80,14 @@ func step(dt: float, brace: bool):
 		return
 	var local: Vector3 = get_parent().basis.inverse() * direction
 	var drive = (.39 + .61 * smoothstep(.0, .176, t)) * (1. - smoothstep(.31, .96, t))
-	var arc = clampf((t - .031) / .733, 0., 1.)
+	var delay = .179 if compression > 0. else .031
+	var arc = clampf((t - delay) / (.764 - delay), .0, 1.)
 	var lift = height * 4. * arc * (1. - arc)
 	var catch = sin(PI * smoothstep(.688, .986, t))
 	weight = drive * (.307 if brace else 1.)
 	var amplitude = bend * (weight - .22 * catch)
 	var push = local * distance * weight
-	push.y = (.15 if brace else 1.) * lift
+	push.y = (.15 if brace else 1.) * (lift - compression * (1. - smoothstep(.051, .23, t)))
 	var tilt = Vector3(amplitude * local.z, .126 * weight * local.x, -amplitude * local.x)
 	var pose = Transform3D(Basis.from_euler(tilt), push)
 	transform = start.interpolate_with(pose, .64 + .36 * smoothstep(.0, .104, t))

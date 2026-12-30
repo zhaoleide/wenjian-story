@@ -37,6 +37,7 @@ var ride = preload("res://scripts/flight.gd").new()
 var song = preload("res://scripts/ambience.gd").new()
 var game = Trial.new()
 var profile = Album.new()
+var campaign = {}
 var archives = preload("res://scripts/archives.gd").new()
 var actors = Node3D.new()
 var stagecraft
@@ -126,6 +127,9 @@ func _ready():
 	ride.setup(land)
 	add_child(actors)
 	actors.add_child(procession)
+	# The serpent uses the district's materials but shares visibility and
+	# pause rules with the opponents, including the studio and wardrobe.
+	land.rain.dragon.reparent(actors, false)
 	add_child(people)
 	add_child(hero)
 	rig = hero.find_children("*", "Skeleton3D", true, false)[0]
@@ -220,6 +224,7 @@ func apply_display():
 	)
 	camera.quality = q
 	camera.enabled = profile.options.shake
+	land.rain.motion = camera.enabled
 	camera.cinema.hitstop = profile.options.hitstop
 	song.music = profile.options.music
 	song.sounds = profile.options.sound
@@ -310,6 +315,8 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, ch
 
 
 func clean_world():
+	land.rain.clear_wake()
+	land.rain.dragon.reset()
 	game.settle()
 	for e in game.events:
 		ledger.account(e, game.zone)
@@ -323,7 +330,7 @@ func clean_world():
 	song.clear_effects()
 	for node in actors.get_children():
 		node.hide()
-		if node == procession:
+		if node == procession or node == land.rain.dragon:
 			continue
 		node.queue_free()
 	actors.visible = true
@@ -339,7 +346,14 @@ func clean_world():
 
 func home():
 	clean_world()
+	var leaving = not campaign.is_empty()
+	if leaving:
+		install(campaign.game, campaign.profile, campaign.ledger)
+		campaign.clear()
+		update_attire()
+		lighting(1. if profile.options.night else 0.)
 	game.zone = 0
+	game.vault.reset(0)
 	game.rite.reset(-1, game.story.prize)
 	game.result = 0
 	game.again = .0
@@ -356,7 +370,8 @@ func home():
 	camera_mode = mode
 	apply_display()
 	hidden = false
-	profile.write(game)
+	if not leaving:
+		profile.write(game)
 	hero.position = Vector3(0., .001, 0.)
 	hero.rotation = Vector3.ZERO
 	hero.scale = Vector3.ONE
@@ -371,6 +386,14 @@ func home():
 func use_profile(g, save):
 	if mode != "archives":
 		return
+	install(g, save, Ledger.new())
+	home()
+	lighting(1. if profile.options.night else 0.)
+	hero_pose(.0)
+
+
+# Slot changes and temporary trial characters replace the same set of references.
+func install(g, save, report):
 	game = g
 	profile = save
 	hud.g = g
@@ -379,16 +402,34 @@ func use_profile(g, save):
 	hud.travel = preload("res://scripts/travel_ui.gd").new()
 	hud.folio = preload("res://scripts/folio.gd").new()
 	hud.can_rise = g.ready()
-	ledger = Ledger.new()
+	ledger = report
 	land.regions.update_signs(g.relics)
 	land.regions.frontier.show_caches(g.journal.secrets)
 	land.regions.posts.restore(g)
 	next_port = Atlas.next_stop(g)
 	dirty = false
 	autosave = .0
-	home()
-	lighting(1. if profile.options.night else .0)
-	hero_pose(.0)
+
+
+func storm_trial(site: int):
+	if mode == "home":
+		campaign = {"game": game, "profile": profile, "ledger": ledger}
+		var guest = Album.new()
+		guest.allow = false
+		guest.options = profile.options.duplicate()
+		var visitor = Trial.new()
+		visitor.level = 48
+		visitor.realm = 4
+		visitor.relics = 7
+		visitor.wild.finds[Atlas.FOREST] |= 1 << Atlas.Country.KING
+		visitor.wild.silk = Trial.Fashion.COSTS[3]
+		visitor.fashion.wear(visitor, 3, Trial.Fashion.FRESH)
+		for i in 4:
+			visitor.equip({"id": -1, "slot": i, "rank": 3, "rating": 174, "family": 7})
+		install(visitor, guest, Ledger.new())
+	elif mode != "play" or campaign.is_empty() or game.zone == site:
+		return
+	start(game.auto_hunt, site)
 
 
 func open_panel(panel: String, tab = "gear"):
@@ -604,6 +645,8 @@ func tap(id: String):
 		hud.queue_redraw()
 		return
 	match id:
+		"stormfield", "stormvault":
+			storm_trial(7 if id == "stormfield" else 12)
 		"volumes":
 			if mode == "home":
 				open_panel("archives")
@@ -793,6 +836,12 @@ func _input(e):
 			return
 		if mode == "photo" and studio.KEYS.has(key):
 			tap(studio.KEYS[key])
+			return
+		if mode == "home" and key in [KEY_1, KEY_2]:
+			tap("stormfield" if key == KEY_1 else "stormvault")
+			return
+		if mode == "play" and not campaign.is_empty() and key in [KEY_LEFT, KEY_RIGHT]:
+			tap("stormfield" if key == KEY_LEFT else "stormvault")
 			return
 		if key == KEY_F2 and mode == "home":
 			tap("volumes")
@@ -1103,7 +1152,7 @@ func hero_pose(dt: float):
 		face.set_blend_shape_value(smile, soft)
 	update_shadow()
 	if mode == "play":
-		blades.stream(dt, rig, sword, game.mode)
+		blades.stream(dt, rig, sword, game.mode, game.elapsed / game.span if game.mode >= 9 else .0)
 		echo.step(
 			dt,
 			game.mode,
@@ -1126,18 +1175,30 @@ func hero_pose(dt: float):
 
 func sync(dt: float):
 	land.regions.posts.sync(game)
+	if game.zone == 12:
+		land.rain.dragon.pose(game, dt)
 	companion.equip(self)
 	if game.zone != Atlas.TOWN:
 		ledger.seconds += dt
 	for event in game.events:
 		ledger.account(event, game.zone)
+		if game.zone == 12:
+			land.rain.dragon.handle(event, blades)
 		camera.cue(event, game.auto_hunt)
 		match event.kind:
 			"cast":
 				last_animation = ""
 			"hit":
+				if event.slot >= 9 and event.get("principal", false):
+					var power = (
+						1.31 if event.slot == 13 and event.beat == 2 else .81 if event.discharge else .59
+					)
+					land.rain.strike(Atlas.world(game.zone, event.at), blades.tempest.tint(event), power)
 				if living.has(event.id):
 					living[event.id].struck(event)
+			"sunder":
+				if living.has(event.id):
+					living[event.id].shatter(blades)
 			"kill", "retire":
 				if living.has(event.id):
 					var model = living[event.id]
@@ -1254,4 +1315,5 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 	song.quiet = offscreen or mode == "pause"
 	var battle = mode == "play" and game.zone != Atlas.TOWN and game.engaged
 	song.tick(dt, battle, mode == "play" and game.running)
+	song.weather(dt, land.rain, mode in ["play", "soar", "photo"])
 	hud.tick(dt)

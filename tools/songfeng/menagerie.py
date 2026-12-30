@@ -244,6 +244,10 @@ def quadruped(form, coat, dark, light):
                     upper, hip + X * (sign * 0.116), hip + V((0.284 * sign, 0.314, -0.329)), 0.119, GILT
                 )
             parts.extend([upper, paw])
+    if form == "storm":
+        from thunderlords import qilin
+
+        return qilin(parts, light)
     # Separately posed lower and upper mane. A dark stripe follows the shoulder line.
     mane(chest, (0, neck + 0.074, 0.449), 0.258 * width, 17, 0.321 * width, dark, coat)
     if lion or bear:
@@ -407,7 +411,7 @@ def quadruped(form, coat, dark, light):
                     )
         if form == "direwolf":
             gem(head, (0, 0.344, 0.113), 0.061, light, 1.532)
-        if form in ("rhino", "storm"):
+        if form == "rhino":
             head.branch(
                 [
                     (0, 0.081, 0.288, 0.119),
@@ -1127,6 +1131,10 @@ def knight(form, coat, dark, light):
 
 
 def titan(form, coat, dark, light):
+    if form == "drum":
+        from thunderlords import general
+
+        return general(light)
     ape = form == "ape"
     giant = form in ("magma", "frost", "stone")
     frost = form == "frost"
@@ -1270,23 +1278,6 @@ def titan(form, coat, dark, light):
         for j in range(3):
             a = arm.pivot + V((sign * (0.024 + 0.14 * j), 0.201 - 0.018 * j, 0.351))
             gem(arm, a, 0.056 if j != 1 else 0.08, light)
-        if form == "drum":
-            # Rain drums face forward above the shoulders.
-            for j in range(3):
-                p = V((sign * (0.693 + j * 0.319), 2.164 - j * 0.292, -0.417))
-                with body.at(p, rotation=R(pi * 0.5, 3, "X")):
-                    body.lathe(
-                        ORIGIN,
-                        [(-0.153, 0.226), (0, 0.257), (0.146, 0.219), (0.176, 0.216)],
-                        [GILT, dark, EDGE, IVORY],
-                        GOLD,
-                        16,
-                    )
-                gem(body, p + Z * 0.174, 0.092, light)
-            if sign == 1:
-                arm.tube([fist - Y * 0.544, fist + Y * 1.192], 0.049, dark, GOLD)
-                arm.block(fist + Y * 1.077, (0.49, 0.676, 0.481), coat, GOLD, 0.053)
-                gem(arm, fist + Y * 1.062 + Z * 0.246, 0.161, light)
         if form in ("magma", "frost"):
             for j in range(5):
                 start = V((sign * (0.427 + j * 0.142), 1.62, -0.172))

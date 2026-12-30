@@ -498,7 +498,7 @@ DETAILS = {
 def finish(name, build):
     meshes = build()
     recipe = RECIPES.get(name, HERITAGE.get(name))
-    if recipe:
+    if recipe and name not in ("ThunderGeneral", "LeiShou"):
         rig, form, coat, dark, light = recipe
         DETAILS[rig]({m.name: m for m in meshes}, form, coat, dark, light)
     return meshes

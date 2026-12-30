@@ -111,7 +111,7 @@ func emit(g, index: int, at: Vector2, radius: float):
 func sweep(g, index: int, center: Vector2, radius: float, mult: float):
 	emit(g, index, center, radius)
 	for s in g.foes:
-		if s.hp > 0 and center.distance_to(s.pos) <= radius + s.body():
+		if g.can_hit(s) and center.distance_to(s.pos) <= radius + s.body():
 			if index == BLADE:
 				s.conductive = 6.
 			g.hit(s, mult, -2, 0, false, center.direction_to(s.pos))

@@ -4,5 +4,5 @@ instance uniform float density = 1.;
 void fragment() {
     float r=length((UV-.5)*2.);
     ALBEDO=vec3(.011,.017,.027);
-    ALPHA=(1.-smoothstep(.067,1.,r))*(.284+.246*(1.-smoothstep(.0,.437,r)))*density;
+    ALPHA=(1.-smoothstep(.067,1.,r))*(.438+.282*(1.-smoothstep(.0,.447,r)))*density;
 }

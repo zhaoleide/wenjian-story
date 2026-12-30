@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded,blend_mix,cull_disabled,depth_draw_never,fog_disabled,shadows_disabled;
 instance uniform vec4 dye;
 instance uniform float progress;
+instance uniform bool volt;
 void fragment(){
     float t=progress;
     float radius=UV.x;
@@ -23,6 +24,15 @@ void fragment(){
         float heat=(1.-smoothstep(.069,.765,t))*(.796+.204*sin(27.*radius+COLOR.g*9.));
         c=mix(vec3(.029,.012,.018),dye.rgb*1.97,heat*core);
         c+=vec3(1.32,.788,.196)*pow(core,8.)*heat;
+        if(volt) {
+            float wave=smoothstep(.0,.193,t)-smoothstep(.239,.647,t);
+            float crest=1.-smoothstep(.0,.167,abs(1.77*t-radius-.043*COLOR.g));
+            float thread=1.-smoothstep(.087,.37+min(.26,fwidth(edge)),edge);
+            float current=thread*(.241+.306*crest+.483*wave);
+            vec3 arc=mix(vec3(1.492,.387,.071),vec3(.344,.971,2.17),.52+.479*sin(COLOR.g*36.+17.*radius-18.*t));
+            c=mix(c,vec3(.019,.025,.063),.697);
+            c+=arc*current+vec3(1.41,1.84,2.077)*pow(thread,3.)*(.742*crest+.319*wave);
+        }
         alpha=rim*show*.971*(1.-smoothstep(.71,1.,radius));
     }
     ALBEDO=c;

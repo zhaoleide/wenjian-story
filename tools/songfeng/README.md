@@ -68,6 +68,23 @@ blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemb
 
 `output/songfeng/Songfeng.blend` 含松风台及周边 305 个静态摆件。只重建单个模型可在 `build.py` 命令末尾加 `-- Tower`。将确认后的 GLB 从 `output/songfeng/models/` 复制到 `native/songfeng/art/Stage/`。修改中心布局时还需把 `output/songfeng/Terrace.json` 复制到 `native/songfeng/art/`。保留同名导入设置。
 
+### 雷霆试剑
+
+[fulmination.py](fulmination.py) 制作雷殿、云塔、龙柱、桥和浑仪。[thunderlords.py](thunderlords.py) 为铜甲雷将和独角雷兽保留八鼓、雷锤、长角与下颌的独立支点，动作由 [spirits.gd](../../native/songfeng/scripts/spirits.gd) 控制。[longyin.py](longyin.py) 把龙身沿轴线建成连续网格，游戏在 [longyin.gd](../../native/songfeng/scripts/longyin.gd) 中为它绑定 26 节骨骼，逐节计算朝向和高度。
+
+```bash
+parts=(ThunderHall CloudSpire DragonPier Span SkyClock Longyin LeiShou ThunderGeneral)
+blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/build.py -- "${parts[@]}"
+for part in "${parts[@]}"; do
+  cp "output/songfeng/models/$part.glb" native/songfeng/art/Stage/
+done
+python3 tools/songfeng/check_models.py
+godot --headless --editor --path native/songfeng --import
+python3 tools/songfeng/test.py --skip-import
+```
+
+场景和战斗共用游戏时间。[monsoon.gd](../../native/songfeng/scripts/monsoon.gd) 连接雷雨、天光、浑仪和积水的反射。[vault.gd](../../native/songfeng/scripts/vault.gd) 只记录本次试炼的阶段和引雷进度。雷击一拍命中多个目标时，[thunder.gd](../../native/songfeng/scripts/thunder.gd) 选一个主目标触发运镜、停顿和声音，其他目标仍分别计算伤害与受击。[skyfall.gd](tests/skyfall.gd) 检查命中与特效时机，[apparition.gd](tests/apparition.gd) 检查龙身和龙息，[prelude.gd](tests/prelude.gd) 检查独立试剑角色退出后原存档保持不变。
+
 ### 归灯演出
 
 [festival.py](festival.py) 制作夺灯人、灯锁、手绘灯笼、天灯、河灯与桥头的面摊。骨架分件及元数据由 [check_models.py](check_models.py) 校验。单独重建这六件时无需渲染全景。
@@ -94,7 +111,7 @@ blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemb
 blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/songfeng/check_blend.py
 ```
 
-1.0.0 完整的 `Shanhai.blend` 包含 9,519 个静态摆件与八处地形，重复物件共享网格。材质预览或渲染视图可查看打包的贴图。角色、天气、水面特效、动态草叶与战斗由游戏实时绘制。无图形模式导出会省略花草实例。给 `assemble.py` 加 `-- --world --proof` 可额外渲染一张全景。
+1.1.0 的 `Shanhai.blend` 组合了 9,549 个静态摆件与八处地形，重复物件共享网格。材质预览或渲染视图可查看打包的贴图。角色、天气、水面特效、动态草叶与战斗由游戏实时绘制。无图形模式导出会省略花草实例。给 `assemble.py` 加 `-- --world --proof` 可额外渲染一张全景。
 
 | 工具 | 用途 |
 | --- | --- |
@@ -102,12 +119,12 @@ blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/son
 | [garden.py](garden.py)、[natural.py](natural.py)、[grove.py](grove.py) | 枫树、山松、竹林、紫藤、花草、湖岸与远山 |
 | [settlement.py](settlement.py)、[artisan.py](artisan.py) | 民居、摊位、匠人、熔炉、问道碑与凌霄剑柱 |
 | [spirits.py](spirits.py)、[bestiary.py](bestiary.py)、[crane.py](crane.py)、[sword.py](sword.py) | 妖灵、首领、丹顶鹤与御剑 |
-| [menagerie.py](menagerie.py)、[roster.py](roster.py)、[relief.py](relief.py) | 根据 [Spirits.json](../../native/songfeng/art/Spirits.json) 为 14 处战区各配置五种妖灵，按八类骨架为 70 种妖灵雕刻细节并保留 555 个动作支点 |
+| [menagerie.py](menagerie.py)、[roster.py](roster.py)、[relief.py](relief.py) | 根据 [Spirits.json](../../native/songfeng/art/Spirits.json) 为 14 处战区各配置五种妖灵，按八类骨架为 70 种妖灵雕刻细节并保留 567 个动作支点 |
 | [landscapes.py](landscapes.py)、[sanctuaries.py](sanctuaries.py)、[talismans.py](talismans.py) | 各地标志物、秘境、宝匣与法宝 |
 | [festival.py](festival.py) | 归灯终战、花灯与桥边小景 |
 | [forge.py](forge.py)、[layout.py](layout.py) | 几何工具、场景坐标 |
 | [check_models.py](check_models.py) | 默认检查 134 个场景和生物模型，再校验 200 款装备与四个突破部件、四个衣饰部件、八套时装和八位同道与各自的佩剑，包括骨骼顺序、权重与动作 |
-| [test.py](test.py)、[package_mac.py](package_mac.py) | 59 组行为测试及 Mac 试玩包导出 |
+| [test.py](test.py)、[package_mac.py](package_mac.py) | 69 组行为测试及 Mac 试玩包导出 |
 
 空间以米计，glTF 使用 Y 轴向上、角色面向 +Z 的局部坐标。Blender 源文件中对应 `(x, -z, y)`。每件摆件的角度以度为单位，围绕竖轴旋转，`vertical` 指定额外的高度缩放。场景网格的 `COLOR_0` 保存顶点颜色，第一套 UV 对应贴图。导出后用 `round(UV2.x * 16)` 选择表面类型，用 `1 - UV2.y` 还原顶点遮蔽。[land.gd](../../native/songfeng/scripts/land.gd) 按部件名分配材质。
 
@@ -138,7 +155,7 @@ node tools/songfeng/catalogue/test.mjs preview/松风台-五境衣录.html --mov
 ```bash
 python3 tools/songfeng/check_models.py
 python3 tools/songfeng/test.py
-python3 tools/songfeng/package_art.py preview/问剑山海-松风台-1.0.0-工程.zip \
+python3 tools/songfeng/package_art.py preview/问剑山海-松风台-1.1.0-工程.zip \
   --mac output/songfeng/问剑山海-松风台-Mac.zip
 ```
 

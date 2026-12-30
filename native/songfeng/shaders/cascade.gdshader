@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
 uniform float dusk;
 instance uniform float offset;
+instance uniform bool subterranean=false;
 varying float depth;
 void vertex(){
 	depth=length(CAMERA_POSITION_WORLD-(MODEL_MATRIX*vec4(VERTEX,1.)).xyz);
@@ -34,5 +35,9 @@ void fragment(){
 	vec3 color=mix(vec3(.161,.531,.624),vec3(1.174,1.411,1.453),wash);
 	float mist=1.-exp(-depth*.0089);
 	ALBEDO=mix(color*mix(vec3(1.),vec3(.137,.292,.51),dusk),mix(vec3(.396,.589,.716),vec3(.036,.086,.154),dusk),mist);
+	if (subterranean) {
+		ALBEDO=mix(vec3(.018,.057,.136),vec3(.169,.468,.641),pow(wash,1.27));
+		boundary*=.58+.16*curtain;
+	}
 	ALPHA=boundary*(.285+.69*curtain+.19*wash)*smoothstep(.0,.128,UV.y)*(1.-smoothstep(.923,1.,UV.y));
 }

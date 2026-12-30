@@ -3,12 +3,12 @@ const Atlas = preload("res://scripts/atlas.gd")
 const EMBLEMS = [
 	"MoonDrum",
 	"MoonBridge",
-	"StormMast",
+	"CloudSpire",
 	"FrostFir",
 	"Crucible",
 	"VixenArch",
 	"GraveArch",
-	"StormWheel",
+	"SkyClock",
 	"SkyJian",
 	"DragonGate"
 ]
@@ -46,6 +46,28 @@ func run():
 		if z >= 5:
 			check(EMBLEMS[z - 5] in names, "regional landmark " + str(z))
 			check(names.size() >= 28, "surrounding land " + str(z))
+		if z == 7:
+			check("ThunderHall" in names and "StormWheel" not in names, "mountain temple above the field")
+			check(names.count("CloudSpire") >= 4, "conductors on ridges")
+		if z == 12:
+			check("StormWheel" not in names and "StormMast" not in names, "unique architecture")
+			check(names.count("DragonPier") >= 6 and names.count("Span") >= 6, "linked carved columns")
+			var rings = folder.find_child("Armillary", true, false)
+			check(rings != null, "animated armillary")
+			if rings:
+				var frozen = rings.transform
+				app.land.wind(2.)
+				check(rings.transform != frozen, "storm mechanism turns")
+				var pause = rings.transform
+				app.land.wind(2.)
+				check(pause == rings.transform, "mechanism freezes when paused")
+			for n in folder.get_children():
+				if (
+					n is Node3D
+					and n.scene_file_path.ends_with(".glb")
+					and n.scene_file_path.get_file() not in ["Dais.glb", "Peak.glb"]
+				):
+					check(Vector2(n.position.x, n.position.z).length() > Atlas.LIMITS[z], "clear arena")
 		var destination = Atlas.destination(Atlas.port(z))
 		check(
 			regions.clearance(Atlas.xz(destination)) >= destination.y + .5, "flight clears ground " + str(z)

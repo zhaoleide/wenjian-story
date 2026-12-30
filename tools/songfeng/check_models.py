@@ -10,6 +10,12 @@ BESTIARY = {row[0] for zone in ROWS for row in zone}
 
 ROOT = Path(__file__).resolve().parents[2]
 LANDMARKS = {
+    "Longyin": {"CloudMaw", "JadeFang", "BarbelL", "BarbelR", "ThunderSpine", "ClawL", "ClawR"},
+    "ThunderHall": {"ThunderHall", "Pennants"},
+    "CloudSpire": {"CloudSpire", "SilkStreamers"},
+    "DragonPier": {"DragonPier"},
+    "Span": {"Span"},
+    "SkyClock": {"Armillary", "Ecliptic", "Thunderheart", "Astrolabe"},
     "RiverLight": {"RiverLight"},
     "Supper": {"Supper"},
     "Keeper": {"Harness", "Sundial", "ArmR", "ArmL", "Mask", "Vestment"},
@@ -107,6 +113,8 @@ PIVOTS = {
 }
 for creature, spec in RECIPES.items():
     LANDMARKS[creature] = PIVOTS[spec[0]]
+LANDMARKS["LeiShou"] = PIVOTS["beast"] | {"Mandible", "StormHorn"}
+LANDMARKS["ThunderGeneral"] = PIVOTS["titan"] | {"Mallet", "Cincture"} | {f"Drum{k}" for k in range(8)}
 
 
 for quad in ("MistFox", "SnowQueen", "Roe", "Stag"):

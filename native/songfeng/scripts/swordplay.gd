@@ -636,6 +636,12 @@ func advance(dt: float, cam: Camera3D):
 		var size0 = a.size * grow
 		var alpha = smoothstep(.0, .091, t) * (1. - smoothstep(a.hold, 1., t))
 		match a.what:
+			"vortex", "nimbus":
+				basis0 = Basis(Vector3.UP, a.spin * t)
+				spot.y += .481 * sin(PI * t) - .393 * t
+			"current", "downpour", "surge", "contact", "pulse_link", "slipstream":
+				# The first visible frame is also the one held on contact.
+				alpha = 1. - smoothstep(a.hold, 1., t)
 			"corona":
 				spot += a.turn.z * (.191 * sin(t * PI) + .379 * t * t * t)
 			"phoenix":

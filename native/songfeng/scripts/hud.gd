@@ -88,6 +88,7 @@ var last_crest = 0.
 var damage = 0.
 var pending = []
 var glyphs = []
+var scores = preload("res://scripts/scores.gd").new()
 const LINK_TIME = 1.93
 var streak = 0
 var last_contact = -10.
@@ -189,6 +190,10 @@ func begin():
 		notice("自动修行已开启", 1.693)
 	if g.rite.active():
 		announce(g.rite.title(), "破除两道灯阵，在两分钟内击败夺灯人", 2.615, true)
+	elif g.zone == 12:
+		announce(
+			"沉雷地宫  ·  " + g.vault.TITLES[0], "限时 %d 秒    ·    引爆三枚雷印可令雷龙反击" % g.time_limit(), 2.83, true
+		)
 	elif g.dungeon():
 		announce(
 			Atlas.name_of(g.zone),
@@ -315,15 +320,26 @@ func handle(e: Dictionary):
 				streak = streak + 1 if g.clock - last_contact <= LINK_TIME else 1
 				last_contact = g.clock
 				thunder_combo = e.slot >= 9
+			var electric = e.get("slot", -1) >= 9
+			var lead = electric and e.get("principal", true) and e.get("beat", 0) >= 0
+			var burst = explode and lead
 			damage_text(
 				e.at,
 				e.height + .626,
-				("雷爆 " if explode else "") + str(e.value),
-				GOLD if e.critical else CHARGE if e.get("slot", -1) >= 9 else WHITE,
-				42 if e.critical else 33 if explode else 29,
+				("雷爆 " if burst else "") + str(e.value),
+				GOLD if e.critical else CHARGE if electric else WHITE,
+				(
+					(26 if explode or e.critical else 23)
+					if electric and not lead
+					else 42 if e.critical else 34 if burst else 29
+				),
 				.631,
 				((e.id * 29 + g.hit_count * 19) % 92) - 46.
 			)
+			var n = glyphs.back()
+			n.electric = electric
+			n.lead = lead
+			n.burst = burst
 		"wound":
 			damage = .656
 			damage_text(e.at, 1.925, "-" + str(e.value), ROSE, 31, .57, -32.)
@@ -440,7 +456,17 @@ func handle(e: Dictionary):
 				true
 			)
 		"reinforce":
-			announce("援军将至", "第二波妖灵来袭", 1.6, true)
+			if g.zone == 12:
+				announce(g.vault.TITLES[1], "4 或 7 挂印    ·    5、6 或 8 引爆", 2.31, true)
+			else:
+				announce("援军将至", "第二波妖灵来袭", 1.6, true)
+		"resonate":
+			if e.level == g.vault.FULL:
+				notice("雷印已满    ·    雷龙将反击雷将", 1.871)
+		"breath":
+			notice("龙息将至    ·    移出红圈或按空格闪避", 1.884)
+		"reversal":
+			announce("引雷反击", "雷将破甲    ·    抓紧出招", 1.573, true)
 		"verdict":
 			var detail = "用时 %.1f 秒    ·    额外灵玉 +%d" % [e.used * .1, e.jade]
 			if g.rite.active():
@@ -453,6 +479,8 @@ func handle(e: Dictionary):
 				else:
 					announce("更漏已尽", "可在归灯卷选择更低一层重试", 3.869, true)
 				return
+			if e.won and g.zone == 12 and g.vault.reversed:
+				detail += "    ·    反击奖励  震泽印记 +1"
 			if milestone and e.won:
 				notice(detail, 3.67)
 			announce("秘境通关" if e.won else "挑战超时", detail if e.won else "提升装备后再来试剑", 3.91, true)
@@ -716,7 +744,7 @@ func home():
 	gradient(Rect2(0, 0, width * .606, height), Color("#03171bee"), Color("#07192000"))
 	gradient(Rect2(0, 0, width * .465, height), Color("#00101598"), Color("#030c1200"))
 	gradient(Rect2(0, height * .79, width, height * .21), Color("#0e171a00"), Color("#05151ab3"), true)
-	var middle = height * .467
+	var middle = height * .467 - 83.
 	if app.archives.rescue != "":
 		words(app.archives.rescue, center, middle - 253, 17, ROSE, HEAVY)
 	elif app.profile.recovered:
@@ -731,21 +759,33 @@ func home():
 		else "云行舟    ·    枫下试剑"
 	)
 	words(status, center, middle + 32, 19, DIM, BRUSH)
-	button("enter", "入 境 试 剑", Rect2(center - 161, middle + 99, 322, 65), true, "Enter", 25)
-	button("farm", "自动修行", Rect2(center - 161, middle + 187, 155, 51), false, "U", 19)
-	button("photo", "角色赏鉴", Rect2(center + 6, middle + 187, 155, 51), false, "T", 19)
-	button("map", "山海地图", Rect2(center - 161, middle + 257, 155, 51), false, "M", 19)
-	button("soar", "自由御剑", Rect2(center + 6, middle + 257, 155, 51), false, "F", 19)
+	button("enter", "入 境 试 剑", Rect2(center - 161, middle + 68, 322, 65), true, "Enter", 25)
+	button("farm", "自动修行", Rect2(center - 161, middle + 149, 155, 51), false, "U", 19)
+	button("photo", "角色赏鉴", Rect2(center + 6, middle + 149, 155, 51), false, "T", 19)
+	button("map", "山海地图", Rect2(center - 161, middle + 214, 155, 51), false, "M", 19)
+	button("soar", "自由御剑", Rect2(center + 6, middle + 214, 155, 51), false, "F", 19)
 	button(
 		"story",
 		"归灯卷  ·  剧情与指引" if not g.journal.cleared() else "归灯卷  ·  终战与结局",
-		Rect2(center - 161, middle + 324, 322, 47),
+		Rect2(center - 161, middle + 278, 322, 47),
 		false,
 		"/",
 		19
 	)
 	if folio.pending(g):
-		draw_circle(Vector2(center + 151, middle + 326), 5.1, ROSE)
+		draw_circle(Vector2(center + 151, middle + 280), 5.1, ROSE)
+	var y = middle + 406.
+	slot(Rect2(center - 175, y - 54, 350, 109), Color("#071c2bbd"), Color(CHARGE, .42), 11)
+	words("1.1  雷霆试剑", center - 152, y - 26, 19, CHARGE, BRUSH, -1)
+	words("独立试玩   ·   不写存档", center + 150, y - 26, 15, WHITE, TEXT, 1)
+	for n in 2:
+		var x = center - 161 + n * 167
+		var box = Rect2(x, y - 3, 155, 45)
+		var hot = zone("stormfield" if n == 0 else "stormvault", box)
+		slot(box, Color("#255480") if hot else Color("#102841"), GOLD if hot else Color(CHARGE, .731))
+		skill_icon(Vector2(x + 21, y + 19.5), 14., 11 + n)
+		words("惊雷原" if n == 0 else "沉雷地宫", x + 76, y + 19.5, 17, WHITE, BRUSH)
+		keycap(str(n + 1), x + 132, y + 19.5, hot)
 	shortcut("volumes", "存档" + app.archives.NAMES[app.archives.current], "F2", 430, height - 49, 137)
 	shortcut("flight", "巡游", "P", 302, height - 49, 113.)
 	shortcut("arts", "修行", "N", width - 417, 51, 112)
@@ -919,6 +959,12 @@ func compass():
 			TEXT,
 			1
 		)
+		return
+	if g.zone == 12:
+		var stage = "天劫  " if g.journal.ordeal else ""
+		stage += g.vault.TITLES[g.vault.stage] if g.result >= 0 else "挑战超时"
+		var state = "已反击" if g.vault.reversed else "引雷 %d / %d" % [g.vault.charge, g.vault.FULL]
+		words(stage + "    ·    " + state, x, 141, 16, JADE if g.vault.reversed else CHARGE, HEAVY, 1)
 		return
 	var name0 = "天劫    " if g.journal.ordeal else ""
 	words(name0 + "本次斩妖  " + str(g.sessions), x, 141, 15, DIM, TEXT, 1)
@@ -1106,6 +1152,12 @@ func icons():
 
 
 func mission():
+	if not app.campaign.is_empty():
+		gradient(Rect2(37, 216, 323, 72), Color("#072236eb"), Color("#06192200"))
+		words("雷霆试剑    ·    进度不保存", 49, 232, 18, CHARGE, HEAVY, -1)
+		shortcut("stormfield", "惊雷原", "←", 36, 268, 128)
+		shortcut("stormvault", "沉雷地宫", "→", 174, 268, 143)
+		return
 	if not app.profile.options.hints and not g.ready():
 		return
 	if g.rite.active():
@@ -1217,6 +1269,10 @@ func trophies(camera, occupied: Array):
 		diamond(p.x, p.y + 23, 4., Color(tone, a))
 
 
+func resolve_glyphs(obstacles: Array) -> Array:
+	return scores.layout(self, obstacles)
+
+
 func world_labels():
 	var camera = app.camera
 	var aim = Vector2(cx, cy)
@@ -1226,18 +1282,25 @@ func world_labels():
 		if streak >= 2 and app.profile.options.numbers:
 			occupied.append(Rect2(width - 237., 259., 208., 85.))
 	trophies(camera, occupied)
-	var labels = occupied.size()
 	var order = g.foes.duplicate()
 	if g.selected and g.selected in order:
 		order.erase(g.selected)
 		order.push_front(g.selected)
 	for s in order:
-		if s.age < .329 or s.species == 2:
+		if s.age < .329:
 			continue
 		var center = Atlas.world(g.zone, s.pos, s.label_height() + s.lift())
 		if camera.is_position_behind(center):
 			continue
 		var p = camera.unproject_position(center)
+		var actor = app.living.get(s.id)
+		if actor and actor.seal.visible:
+			var mark = camera.unproject_position(actor.seal.global_position)
+			var r = clampf(height * .353 / maxf(1., camera.global_position.distance_to(center)), 12., 42.)
+			occupied.append(Rect2(mark - Vector2.ONE * r, Vector2.ONE * 2. * r))
+			p.y = mark.y - r - 11.
+		if s.species == 2:
+			continue
 		if p.x < 39 or p.y < 55 or p.x > width - 39 or p.y > height - 69:
 			continue
 		if (
@@ -1290,37 +1353,8 @@ func world_labels():
 	travel.labels(self, false, occupied)
 	app.people.draw_labels(self, occupied)
 	if app.profile.options.numbers:
-		for n in glyphs:
-			if camera.is_position_behind(n.world):
-				continue
-			var t = n.t / n.span
-			var p = camera.unproject_position(n.world)
-			var x = p.x + n.offset * (.71 + t)
-			var y = p.y - (1. - pow(1. - t, 3.)) * 72. + 17.
-			if x < 42 or x > width - 42 or y < 87 or y > height - 96:
-				continue
-			if (
-				(g.boss and y < 124. and absf(x - cx) < 280.)
-				or (y < 226. and (x < 439. or x > width - 486.))
-			):
-				continue
-			if banner_age > .0 and absf(x - cx) < 242. and absf(y - height * .192) < 77.:
-				continue
-			var alpha = 1. - smoothstep(.44, 1., t)
-			var bump = (1. - smoothstep(.041, .241, t)) * .296
-			var pt = roundi(n.size * (.946 + bump))
-			if labels:
-				var half_width = HEAVY.get_string_size(n.label, HORIZONTAL_ALIGNMENT_LEFT, -1, pt).x * .5
-				var covered = false
-				for i in labels:
-					if occupied[i].grow_individual(half_width, pt * .5, half_width, pt * .5).has_point(
-						Vector2(x, y)
-					):
-						covered = true
-						break
-				if covered:
-					continue
-			words(n.label, x, y, pt, Color(n.tone, alpha), HEAVY)
+		for row in resolve_glyphs(occupied):
+			scores.draw(self, row)
 
 
 func receipts():
@@ -1491,12 +1525,15 @@ func pause():
 			diamond(cx + 285, center, 4., JADE if state else Color(DIM, .355))
 	var x0 = cx - 400.
 	stroke(x0, cy + 181, cx + 400, cy + 181, Color(GOLD, .373))
-	words("已暂停，等级、装备、修行和人间印自动保存在本机" if play else "进度自动保存在本机", cx, cy + 216, 17, DIM, TEXT)
+	var warning = "已暂停，等级、装备、修行和人间印自动保存在本机" if play else "进度自动保存在本机"
+	if not app.campaign.is_empty():
+		warning = "雷霆试剑不保存进度和设置，回到标题即可恢复原角色"
+	words(warning, cx, cy + 216, 17, DIM, TEXT)
 	shortcut("stats", "帧率", "F3", cx - 401, cy + 283, 133.)
 	button("back", "继续试剑" if play else "返回", Rect2(cx - 204, cy + 256, 217, 54), true, "Esc", 21)
 	button(
 		"home" if play else "quit",
-		"回到标题" if play else "退出游戏",
+		"结束试玩" if not app.campaign.is_empty() else "回到标题" if play else "退出游戏",
 		Rect2(cx + 31, cy + 256, 173, 54),
 		false,
 		"",

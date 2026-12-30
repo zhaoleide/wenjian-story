@@ -52,6 +52,8 @@ static func award(g, s):
 	var rare = s.species == 4
 	var leader = s.species == 2
 	var shards = (2 if g.journal.ordeal else 1) if leader or rare else 0
+	if leader and g.zone == 12 and g.vault.reversed:
+		shards += 1
 	var dust = 3 if rare else 1 if leader or (elite and g.random.randf() < .32) else 0
 	g.dust += dust
 	g.seals[family] += shards

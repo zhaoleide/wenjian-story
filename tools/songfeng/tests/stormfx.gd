@@ -51,6 +51,7 @@ func run():
 				var rings = 0
 				var curve = ""
 				var origin = false
+				var wire = false
 				for frame in 64:
 					app.simulate(.033)
 					for m in fx.active:
@@ -64,12 +65,20 @@ func run():
 							if i == 10 and app.blades.history.size() > 0 and m.age < .05 and m.spin == 1.:
 								origin = m.birth.distance_to(app.blades.history.back().b) < .005
 							curve += str(m.ink)
+						if m.what == "pulse_link" and m.age < .06 and app.blades.history.size():
+							if m.birth.distance_to(app.blades.history.back().b) < .004:
+								wire = true
+							check(
+								(m.node.transform * Vector3.BACK).distance_to(m.end) < .002,
+								"coil is pinned"
+							)
 						if m.what == "circle":
 							rings += 1
 					check(fx.active.size() <= fx.MAX_ACTIVE, "shared actor limit")
 				check(arcs > 0 and g.hit_count > 0, "lightning and damage " + str(i))
 				if i == 10:
 					check(origin, "relay originates at sword")
+					check(wire, "coil tracks the tip on its first jump")
 				if i == 12:
 					check(rings > 18, "sustained ground seal")
 				check(

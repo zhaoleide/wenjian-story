@@ -277,4 +277,137 @@ for start in [0.0, 0.028, 0.065, *rng.uniform(0.085, 0.459, 20)]:
     ) * np.exp(-4 * start)
 save("splinter", plate, 0.352)
 
+
+def stereo(name, dry, clouds, delay, wet=0.23, loop=False):
+    """Keep the moving air centred. Spread only the noisy edge and distant echoes."""
+    channels = []
+    for side in [-1, 1]:
+        channel = dry + clouds(side)
+        early = channel.copy()
+        for i in range(5):
+            offset = round(SR * delay * (0.77 + i * 0.847 + side * 0.099 * cosine[i]))
+            if offset < len(early):
+                channel[offset:] += wet * early[:-offset] / (1.0 + i * 0.574)
+        channels.append(channel)
+    pair = np.stack(channels, axis=1)
+    pair = signal.sosfilt(signal.butter(2, 31, "highpass", fs=SR, output="sos"), pair, axis=0)
+    if loop:
+        # Equal-power overlap produces a seamless loop without a period of quiet.
+        n = round(0.35 * SR)
+        u = np.linspace(0, np.pi / 2, n)[:, None]
+        pair[:n] = np.sin(u) * pair[:n] + np.cos(u) * pair[-n:]
+        pair = pair[:-n]
+    else:
+        pair[:56] *= np.linspace(0, 1, 56)[:, None]
+        pair[-974:] *= np.linspace(1, 0, 974)[:, None]
+    pair = np.tanh(pair * 0.887 / max(0.001, np.percentile(abs(pair), 99.873)))
+    wavfile.write(str(DEST / (name + ".wav")), SR, np.round(pair * 26632).astype("<i2"))
+
+
+cosine = np.cos(np.arange(5) * 2.39)
+# Pressure discontinuity, a deep falling thump and secondary fractures in stone.
+# Short enough for interleaved attacks but audible on small laptop speakers.
+t = clock(0.752)
+front = thud(t, 137, 72, 36) * np.exp(-10.3 * t) * 1.621
+front += noise(t, 85, 219) * arc(t, 0.097, 0.086) * 0.613
+front += noise(t, 359, 2586) * np.exp(-82 * t) * 1.463
+front += thud(t, 603, 142, 96) * np.exp(-28 * t) * 0.877
+front += noise(t, 171, 1037) * arc(t, 0.028, 0.007) * 0.641
+stereo(
+    "airbreak",
+    front,
+    lambda s: noise(t, 762, 7905) * np.exp(-51.0 * t) * 0.538
+    + noise(t, 172, 1306) * arc(t, 0.076 + s * 0.013, 0.053) * 0.388,
+    0.047,
+    0.371,
+)
+
+# Stored charge rupturing. A brief dry glass-like snap, then receding sparks.
+t = clock(0.471)
+snap = noise(t, 777, 8307) * np.exp(-41 * t) * 0.991 + thud(t, 1197, 163, 38) * np.exp(-29 * t) * 0.643
+snap += noise(t, 169, 968) * arc(t, 0.034, 0.028)
+
+
+def sparks(s):
+    static = np.zeros_like(t)
+    for i in range(16):
+        at = rng.uniform(0.003, 0.191)
+        static += (
+            noise(t, 1437, 9661) * arc(t, at, rng.uniform(0.001, 0.0047)) * 0.663 * np.exp(-9.11 * at)
+        )
+    return static
+
+
+stereo("fulgur", snap, sparks, 0.033, 0.233)
+
+# The updraft grows through the two probing strokes, then gets out of the
+# way just before Judgment's third impact.
+t = clock(0.931)
+wind = (
+    noise(t, 56, 186) * arc(t, 0.418, 0.282) * 0.649 + noise(t, 266, 1416) * arc(t, 0.762, 0.118) * 0.319
+)
+
+
+def gusts(s):
+    go = noise(t, 196, 633) * arc(t, 0.177 + s * 0.08, 0.15) * 0.263
+    for i in range(33):
+        at = 0.837 - 0.674 * (1.0 - i / 33) ** 1.57 + s * 0.002
+        go += noise(t, 1033, 10911) * arc(t, at, 0.0031) * 0.187 * (0.317 + i / 27)
+    return go
+
+
+stereo("tension", wind, gusts, 0.023, 0.193)
+
+t = clock(3.03)
+far = noise(t, 34, 119) * (
+    arc(t, 0.406, 0.281) + 0.831 * arc(t, 1.14, 0.461) + 0.33 * arc(t, 1.846, 0.519)
+)
+far += noise(t, 142, 502) * arc(t, 0.124, 0.136) * 0.461
+stereo(
+    "peal",
+    far,
+    lambda s: noise(t, 113, 421)
+    * (0.627 * arc(t, 0.513 + 0.17 * s, 0.272) + 0.289 * arc(t, 1.41 + 0.37 * s, 0.463)),
+    0.171,
+    0.327,
+)
+t = clock(6.35)
+
+
+def drops(s):
+    spray = noise(t, 1201, 8323) * 0.248 + noise(t, 461, 2624) * 0.339
+    for j in range(739):
+        i = int(rng.uniform(0, len(t) - 1937))
+        u = t[:1937]
+        f = rng.uniform(751.0, 3741.0)
+        spray[i : i + len(u)] += (
+            noise(u, f * 0.67, f * 1.29) * np.exp(-u * 126.0) * rng.uniform(0.074, 0.91)
+        )
+    return spray
+
+
+stereo("shower", noise(t, 174, 1224) * 0.391, drops, 0.023, 0.054, True)
+
+# An inhuman warning. Modulate a noisy air column with two uneven sets
+# of vocal folds, then add reflections from the chamber walls.
+t = clock(1.734)
+cycles = 68 + 54 * arc(t, 0.259, 0.186) + 7 * np.sin(24 * t) + 3.3 * noise(t, 4, 23)
+folds = np.cumsum(cycles) * (2 * np.pi / SR)
+source = np.tanh(1.76 * (np.sin(folds) + 0.48 * np.sin(0.496 * folds)))
+throat = (source + 0.47 * noise(t, 173, 1208)) * (0.81 + 0.19 * np.sin(145 * t + 3 * np.sin(t * 16)))
+throat += noise(t, 81, 224) * 0.496 + (0.11 + 0.194 * arc(t, 0.512, 0.29)) * noise(t, 498, 3543)
+throat *= 0.977 * arc(t, 0.23, 0.141) + 0.796 * arc(t, 0.543, 0.319) + 0.316 * arc(t, 0.93, 0.27)
+
+
+def echo(side):
+    delay = round(SR * (0.127 + side * 0.026))
+    return (
+        0.37 * np.roll(throat, delay)
+        + 0.237 * np.roll(throat, delay * 2)
+        + 0.191 * noise(t, 161, 799) * arc(t, 0.671, 0.466)
+    )
+
+
+stereo("longyin", throat, echo, 0.237, 0.342)
+
 print("Foley", len(list(DEST.glob("*.wav"))), "sounds")

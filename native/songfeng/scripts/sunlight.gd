@@ -11,12 +11,12 @@ const MIST = [
 	"f2dac2",
 	"7bb6bc",
 	"fabab6",
-	"987ac6",
+	"5485ac",
 	"bcddfd",
 	"cc6740",
 	"db8a64",
 	"6dd7ca",
-	"977fc6",
+	"456f9e",
 	"9ec3fa",
 	"ffdab3"
 ]
