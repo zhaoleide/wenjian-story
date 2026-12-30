@@ -32,11 +32,21 @@ func run():
 		check(folder.is_visible_in_tree(), "region in view " + str(z))
 		var names = []
 		var floor0 = false
+		var pool = false
 		var box
 		for node in folder.get_children():
 			if node is MeshInstance3D and node.mesh is ArrayMesh:
-				check(node.mesh.get_faces().size() > 10000, "contiguous terrain")
-				floor0 = true
+				# A two-triangle water surface sits above the baked basin.
+				if node.name == "Pool" and z in Atlas.P.POOLS:
+					var span = node.mesh.get_aabb().size
+					pool = (
+						node.material_override == regions.outlands.water[z]
+						and span.x >= 2. * (Atlas.P.POOL_HALF[z] + Atlas.P.WIDTH)
+						and span.z >= 2. * Atlas.P.WIDTH
+					)
+				else:
+					check(node.mesh.get_faces().size() > 10000, "contiguous terrain %d/%s" % [z, node.name])
+					floor0 = node.material_override in regions.lawns
 			if not node.scene_file_path.ends_with(".glb"):
 				continue
 			var name0 = node.scene_file_path.get_file().get_basename()
@@ -74,6 +84,7 @@ func run():
 		)
 		if z in Atlas.FIELDS:
 			check(floor0, "walkable terrain " + str(z))
+			check(pool == (z in Atlas.P.POOLS), "water covers the cove " + str(z))
 			check(box != null, "treasure coffer " + str(z))
 			if box:
 				var p = Atlas.SECRETS[z]
