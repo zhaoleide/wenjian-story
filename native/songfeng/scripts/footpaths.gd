@@ -14,7 +14,7 @@ const STORM_BOUNDS = Rect2i(-167, -134, 335, 269)
 
 static func build(z: int, baked := PackedInt32Array()) -> AStarGrid2D:
 	var grid = AStarGrid2D.new()
-	var bounds = STORM_BOUNDS if z == Storm.ZONE else SEARCH
+	var bounds = STORM_BOUNDS if z in Atlas.FIELDS or z == Atlas.TOWN else SEARCH
 	grid.region = bounds
 	grid.cell_size = Vector2.ONE * CELL
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -34,14 +34,14 @@ static func build(z: int, baked := PackedInt32Array()) -> AStarGrid2D:
 				grid.set_point_solid(id)
 				continue
 			# Leave clearance along the inside and outside of the stone portal.
-			if p.y >= 35. and p.y < 67. and absf(p.x) < 23.:
+			if z != Atlas.TOWN and p.y >= 35. and p.y < 67. and absf(p.x) < 23.:
 				for dir in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
 					var q = p + dir * .711
 					if not Atlas.Country.grotto(z, q).is_equal_approx(q):
 						grid.set_point_solid(id)
 						break
-	if z == Storm.ZONE:
-		connect_to_camp(grid)
+	if z in Atlas.FIELDS or z == Atlas.TOWN:
+		connect_to_camp(grid, Vector2i(0, 12) if z == Atlas.TOWN else Vector2i.ZERO)
 	grids[z] = grid
 	return grid
 
@@ -50,11 +50,11 @@ static func build(z: int, baked := PackedInt32Array()) -> AStarGrid2D:
 # exit. Keep only the connected component containing the central camp.
 # Diagonal moves already require both adjoining axial cells to be open.
 # This flood fill runs when baking the map, never on a player's route.
-static func connect_to_camp(grid: AStarGrid2D):
-	var queue: Array[Vector2i] = [Vector2i.ZERO]
+static func connect_to_camp(grid: AStarGrid2D, origin := Vector2i.ZERO):
+	var queue: Array[Vector2i] = [origin]
 	var index = 0
 	var sides = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
-	grid.set_point_solid(Vector2i.ZERO)
+	grid.set_point_solid(origin)
 	while index < queue.size():
 		var cell = queue[index]
 		index += 1
@@ -68,8 +68,8 @@ static func connect_to_camp(grid: AStarGrid2D):
 		grid.set_point_solid(cell, false)
 
 
-static func mask() -> PackedInt32Array:
-	var grid = build(Storm.ZONE)
+static func mask(zone := Storm.ZONE) -> PackedInt32Array:
+	var grid = build(zone)
 	var rows = PackedInt32Array()
 	for j in range(STORM_BOUNDS.position.y, STORM_BOUNDS.end.y):
 		var begin = STORM_BOUNDS.position.x
@@ -130,20 +130,71 @@ static func free_passage(a: Vector2, b: Vector2) -> bool:
 	return true
 
 
+static func cuts_wall(a: Vector2, b: Vector2, row: Array) -> bool:
+	# Intersect the complete chord with each slab. Sampling the centre
+	# line at intervals can miss a corner, particularly on a long street.
+	var lo = .0
+	var hi = 1.
+	var delta = b - a
+	var u = a - row[0]
+	var v = b - row[0]
+	var da = u.abs() - row[1]
+	var db = v.abs() - row[1]
+	var gap = -.0002 if minf(maxf(da.x, da.y), maxf(db.x, db.y)) < .062 else .06
+	for axis in 2:
+		var edge = row[1][axis] + gap
+		if absf(delta[axis]) < .00001:
+			if absf(u[axis]) > edge:
+				return false
+			continue
+		var t0 = (-edge - u[axis]) / delta[axis]
+		var t1 = (edge - u[axis]) / delta[axis]
+		lo = maxf(lo, minf(t0, t1))
+		hi = minf(hi, maxf(t0, t1))
+		if hi < lo:
+			return false
+	return true
+
+
 func is_open(z: int, start: Vector2, end: Vector2) -> bool:
 	if z == Storm.ZONE:
 		return free_passage(start, end)
-	var narrow = (
-		maxf(start.y, end.y) > 35.
-		and minf(start.y, end.y) < 66.
-		and minf(start.x, end.x) < 21.
-		and maxf(start.x, end.x) > -21.
-	)
-	var steps = ceili(start.distance_to(end) / (.072 if narrow else .302))
-	for j in range(1, steps + 1):
-		var point = start.lerp(end, float(j) / steps)
-		if point.distance_squared_to(Atlas.bound(z, point)) > .000006:
-			return false
+	if z not in Atlas.P.AREAS or end.length() > Atlas.edge(z, end) + .001:
+		return false
+	if (
+		z != Atlas.TOWN
+		and Geometry2D.get_closest_point_to_segment(Vector2.ZERO, start, end).length_squared() < 68. * 68.
+	):
+		for row in Atlas.groves(z) + Atlas.Country.OUTER:
+			if clips(start, end, row):
+				return false
+	var layout = Atlas.District.at(z)
+	var parts = maxi(1, ceili(start.distance_to(end) / 6.))
+	var prev = NONE
+	for i in parts:
+		var middle = start.lerp(end, (i + .5) / parts)
+		var id = layout.key(middle)
+		if id != prev:
+			for row in layout.obstacles.get(id, []):
+				if clips(start, end, row):
+					return false
+			for row in layout.boxes.get(id, []):
+				if cuts_wall(start, end, row):
+					return false
+			prev = id
+		if Atlas.P.shore(z, middle) < 18.:
+			for j in range(1, 31):
+				var p = start.lerp(end, (i + j / 30.) / parts)
+				var gap = (
+					0. if minf(start.distance_squared_to(p), end.distance_squared_to(p)) < .55 else .18
+				)
+				if p.distance_squared_to(Atlas.P.bank(z, p, gap)) > .000001:
+					return false
+		if z != Atlas.TOWN and absf(middle.x) < 25. and absf(middle.y - 51.) < 18.:
+			for j in range(1, 78):
+				var p = start.lerp(end, (i + j / 77.) / parts)
+				if p.distance_squared_to(Atlas.Country.grotto(z, p)) > .000001:
+					return false
 	return true
 
 
@@ -166,7 +217,7 @@ func nearby(z: int, grid: AStarGrid2D, p: Vector2) -> Vector2i:
 
 func plan(z: int, start: Vector2, end: Vector2) -> PackedVector2Array:
 	var line = PackedVector2Array()
-	if z not in Atlas.FIELDS or not start.is_finite() or not end.is_finite():
+	if (z not in Atlas.FIELDS and z != Atlas.TOWN) or not start.is_finite() or not end.is_finite():
 		return line
 	if is_open(z, start, end):
 		line.append(end)

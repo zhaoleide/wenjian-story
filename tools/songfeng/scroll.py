@@ -110,20 +110,11 @@ coordinates = (
 )
 
 
-def smooth(a, b, v):
-    d = max(0, min(1, (v - a) / (b - a)))
-    return d * d * (3 - 2 * d)
-
-
 def project(x, z):
-    # Same compression as travel_ui.gd, including both ends of the gorge.
-    v = (z - 42) * (0.9 - 0.511 * smooth(340, 418, x))
-    near = min(x, 158) + max(0, x - 158) * 0.291
-    east = near + (x - near) * smooth(82, 148, abs(v))
-    return 410 + min(397, east), 408.8 + v
+    return 390 + x * 0.3125, 326 + z * 0.392
 
 
-locations = [(410, 371)]
+locations = [project(0, 0)]
 for args in re.findall(r"Vector3\(([^)]+)\)", coordinates):
     x, _, z = map(float, args.split(","))
     locations.append(project(x, z))
@@ -138,8 +129,8 @@ for i in range(78):
 for i, (x, y) in enumerate(locations):
     dungeon = i == 3 or i >= 10
     w, h = (51, 37) if dungeon else (61, 46)
-    if i == 7:
-        w, h = 78, 86
+    if i in (1, 2, 4, 5, 6, 7, 8, 9):
+        w, h = 78, 78
     shore(x, y, w, h)
     if i == 7:
         group(x, y)

@@ -7,12 +7,9 @@ var editor = preload("res://scripts/itinerary.gd").new()
 
 
 func project(p: Vector3):
-	# The central isles keep their established pin locations. Taper east
-	# over open water so the whole coast fits inside the ink chart.
-	var v = (p.z - 42.) * lerpf(.9, .389, smoothstep(340., 418., p.x))
-	var near0 = minf(p.x, 158.) + maxf(.0, p.x - 158.) * .291
-	var east = lerpf(near0, p.x, smoothstep(82., 148., absf(v)))
-	return Vector2(410. + minf(397., east), 408.8 + v)
+	# Share the affine transform in tools/songfeng/scroll.py. It keeps even
+	# the tips of the new islands and off-shore flight inside the chart.
+	return Vector2(390. + p.x * .3125, 326. + p.z * .392)
 
 
 func chart(h):

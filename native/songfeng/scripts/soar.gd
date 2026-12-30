@@ -2,8 +2,8 @@ extends RefCounted
 ## Piloted sword flight. Waypoints use the same steering and clearance as
 ## manual flight. Cancelling via Escape recovers the original encounter.
 const Atlas = preload("res://scripts/atlas.gd")
-const SOUTH = Vector2(-390., -399.)
-const NORTH = Vector2(967., 315.)
+const SOUTH = Vector2(-912., -777.)
+const NORTH = Vector2(1025., 804.)
 var at = Vector3.ZERO
 var goal = Vector3.ZERO
 var route = -1
@@ -128,7 +128,7 @@ func trim(dt: float, move: Vector2, lift: float, regions):
 			route = -1
 			velocity = Vector2.ZERO
 		else:
-			speed = minf(31., 3.45 + dist * 1.131)
+			speed = minf(39. if waypoint < 0 else 31., 3.45 + dist * 1.131)
 			forward = p.direction_to(Atlas.xz(goal))
 			cruise = goal.y + 2.51 + 15.91 * smoothstep(1., 51., dist)
 	if landing >= 0:

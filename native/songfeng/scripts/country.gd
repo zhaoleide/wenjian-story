@@ -2,6 +2,7 @@ extends RefCounted
 ## Shared local coordinates, in metres. The older northern skylines are
 ## preserved while a river terrace opens on both sides and to the south.
 const Storm = preload("res://scripts/stormland.gd")
+const Provinces = preload("res://scripts/provinces.gd")
 const CAMP = 0
 const WEST = 1
 const EAST = 2
@@ -43,6 +44,8 @@ const LABELS = ["驻地", "猎场", "险境", "洞窟", "奇遇", "游荡首领"
 static func name_of(z: int, index: int) -> String:
 	if z == Storm.ZONE and index >= 9:
 		return Storm.NAMES[index - 9]
+	if z in Provinces.WILD and index >= 9:
+		return Provinces.NAMES[z][index - 9]
 	if index >= CACHE:
 		return ["琥珀匣", "映月匣", "山灵匣"][index - CACHE]
 	return MAPS[z][index]
@@ -67,6 +70,8 @@ static func site(zone: int, index: int, spot: int = 0) -> Vector2:
 				return Vector2(-220, -47)
 			HIDDEN:
 				return Vector2(225, 63)
+	if zone in Provinces.WILD and index >= 9:
+		return Provinces.site(zone, index, spot)
 	var sign0 = side(zone)
 	match index:
 		WEST:

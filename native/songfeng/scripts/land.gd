@@ -135,11 +135,11 @@ func _ready():
 		obj.rotation.y = deg_to_rad(row.angle)
 		obj.scale = Vector3(1., row.vertical, 1.) * row.scale
 	var lake = PlaneMesh.new()
-	lake.size = Vector2(1820, 1320)
+	lake.size = Vector2(3600, 3200)
 	water = shader(preload("res://shaders/water.gdshader"))
 	water.render_priority = -116
 	water.set_shader_parameter("range_map", preload("res://art/ranges.webp"))
-	var ripples = piece(lake, Vector3(298, -1.57, 0), water)
+	var ripples = piece(lake, Vector3(50, -1.57, 0), water)
 	ripples.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(season)
 	season.arrange(layout)

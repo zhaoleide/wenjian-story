@@ -413,12 +413,10 @@ func waterfall():
 func town():
 	var k = Atlas.TOWN
 	prop(k, "Stele", Vector2.ZERO)
-	prop(k, "Hall", Vector2(0., -23.), .0, .0, 1.17)
-	prop(k, "Hall", Vector2(0., 27.), .0, PI, 1.091)
 	prop(k, "Stall", Vector2(-10.8, -1.), .0, PI / 2., 1.42)
 	market.setup(self)
 	for j in [-1, 1]:
-		prop(k, "Tower", Vector2(26. * j, 0.), .0, 0., 1.336)
+		prop(k, "Tower", Vector2(27. * j, -11.), .0, 0., 1.336)
 		for m in [-1, 1]:
 			prop(k, "House", Vector2(17. * j, 11. * m), 0., -j * PI / 2.)
 			prop(k, "House", Vector2(9.6 * j, 21.5 * m), 0., PI if m == 1 else 0.)
@@ -444,7 +442,6 @@ func town():
 					0.,
 					.652
 				)
-		prop(k, "House", Vector2(19. * j, .0), 0., -j * PI / 2.)
 	for j in 36:
 		var d = Vector2.from_angle(j * TAU / 36.)
 		var p = d * Atlas.edge(k, d)

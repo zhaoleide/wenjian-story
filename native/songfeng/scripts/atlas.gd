@@ -4,6 +4,8 @@ extends RefCounted
 const Country = preload("res://scripts/country.gd")
 const Storm = preload("res://scripts/stormland.gd")
 const Groves = preload("res://scripts/stormgroves.gd")
+const P = preload("res://scripts/provinces.gd")
+const District = preload("res://scripts/district.gd")
 const COURT = 0
 const FOREST = 1
 const LAKE = 2
@@ -23,20 +25,20 @@ const QUOTA = [6, 8, 10, 9, 0, 9, 10, 11, 12, 13, 8, 10, 11, 12, 13]
 const TRIAL_SECONDS = [0, 0, 0, 90, 0, 0, 0, 0, 0, 0, 80, 90, 95, 105, 120]
 const ORIGINS = [
 	Vector3.ZERO,
-	Vector3(138., .36, -83.),
-	Vector3(-141., .26, -78.),
-	Vector3(1., 24., -188.),
-	Vector3(0., .21, 132.),
-	Vector3(287., .9, -163.),
-	Vector3(-178., .63, 94.),
+	Vector3(-605., .36, .0),
+	Vector3(-595., .26, -505.),
+	Vector3(-38., 24., -250.),
+	Vector3(-379., .62, 474.),
+	Vector3(.0, .9, -520.),
+	Vector3(609., .63, -501.),
 	Vector3(668., 1.5, 42.),
-	Vector3(-278., 3.7, -217.),
-	Vector3(-314., 1.1, 9.),
-	Vector3(147., 4.5, 240.),
-	Vector3(-146., 6., 242.),
-	Vector3(319., 13., 213.),
-	Vector3(145., 21., -286.),
-	Vector3(-113., 18., -329.)
+	Vector3(711., 3.7, 544.),
+	Vector3(161., 1.1, 522.),
+	Vector3(-544., 4.5, -245.),
+	Vector3(535., 6., -240.),
+	Vector3(562., 13., 286.),
+	Vector3(54., 21., 244.),
+	Vector3(-437., 18., 234.)
 ]
 # Keep the first nine port IDs stable for bookmarked sites and guided objectives.
 const ROUTES = [
@@ -173,29 +175,6 @@ const GROVES = [
 	Vector3(11., 24., 2.737),
 	Vector3(-27., 11., 2.41)
 ]
-const WALLS = [
-	# position and half dimensions. The last value is the eaves height.
-	[Vector2.ZERO, Vector2(1.49, 1.1), 5.],
-	[Vector2(0., -23.), Vector2(5., 3.96), 9.],
-	[Vector2(0., 27.), Vector2(4.85, 3.75), 9.],
-	[Vector2(9.6, -1.), Vector2(2.01, 3.36), 6.],
-	[Vector2(-10.8, -1.), Vector2(2.01, 3.36), 6.],
-]
-const FENCES = [
-	[Vector2(17., -11.), Vector2(3., 4.31), 8.3],
-	[Vector2(19., 0.), Vector2(3., 4.31), 8.3],
-	[Vector2(17., 11.), Vector2(3., 4.31), 8.3],
-	[Vector2(9.6, -21.), Vector2(4.31, 3.), 8.3],
-	[Vector2(9.6, 22.), Vector2(4.31, 3.), 8.3],
-	[Vector2(8., 10.), Vector2(1.22, 2.16), 3.],
-	[Vector2(8., -11.), Vector2(1.22, 2.16), 3.],
-	[Vector2(26., 0.), Vector2(4., 4.), 17.],
-	[Vector2(5.83, 6.81), Vector2(.38, .45), 5.24],
-	[Vector2(5.83, -6.1), Vector2(.38, .45), 5.24],
-	[Vector2(4., 16.), Vector2(.83, .83), 8.],
-	[Vector2(4., -16.), Vector2(.83, .83), 8.]
-]
-
 static var storm_models = JSON.parse_string(FileAccess.get_file_as_string("res://art/StormSpirits.json"))
 static var models = JSON.parse_string(FileAccess.get_file_as_string("res://art/Spirits.json"))
 
@@ -219,21 +198,13 @@ static func destination(id: int) -> Vector3:
 static func edge(zone: int, dir: Vector2) -> float:
 	if zone == Storm.ZONE:
 		return Storm.coast(dir)
-	if zone not in FIELDS and zone != TOWN:
-		return LIMITS[zone]
-	var a = atan2(dir.x, dir.y)
-	if zone == TOWN:
-		return 33.4 + 1.67 * cos(4. * a)
-	var open = smoothstep(-.817, -.113, dir.normalized().y)
-	var r = lerpf(Country.INNER[zone], LIMITS[zone], open)
-	var edge0 = r + 3.86 * sin(a * 3. + zone) + 2.779 * cos(a * 5.) + 1.26 * sin(a * 9.)
-	return lerpf(edge0, maxf(66., edge0), smoothstep(.805, .915, dir.normalized().y))
+	return P.coast(zone, dir) if zone in P.AREAS else LIMITS[zone]
 
 
 static func level(zone: int, local: Vector2) -> float:
 	if zone in FIELDS:
 		var base = Country.overland(zone, local, relief(zone, local))
-		return Storm.highlands(local, base) if zone == Storm.ZONE else base
+		return Storm.highlands(local, base) if zone == Storm.ZONE else P.height(zone, local, base)
 	return .0
 
 
@@ -275,25 +246,10 @@ static func bound(zone: int, p: Vector2) -> Vector2:
 	if zone == Storm.ZONE:
 		Groves.grow()
 		v = Groves.slide(Storm.bank(v))
-	if zone == TOWN:
-		for wall in WALLS:
-			v = slide(v, wall)
-		var k = signf(v.x)
-		v.x = absf(v.x)
-		for wall in FENCES:
-			v = slide(v, wall)
-		v.x *= k
-	return v
-
-
-static func slide(v: Vector2, wall: Array) -> Vector2:
-	var d = v - wall[0]
-	var diff = wall[1] + Vector2.ONE * .41 - d.abs()
-	if diff.x > .0 and diff.y > .0:
-		if diff.x < diff.y:
-			v.x += diff.x * (1 if d.x >= .0 else -1)
-		else:
-			v.y += diff.y * (1 if d.y >= .0 else -1)
+	elif zone in P.AREAS:
+		var d = District.at(zone)
+		if zone == TOWN or v.length_squared() > 618.:
+			v = d.slide(P.bank(zone, v))
 	return v
 
 
@@ -310,6 +266,12 @@ static func suitable(zone: int, p: Vector2) -> bool:
 		return false
 	if p.length() > edge(zone, p) - .19:
 		return false
+	if zone in P.AREAS:
+		if (
+			P.bank(zone, p, .85).distance_squared_to(p) > .000001
+			or not District.at(zone).free_ground(p, .85)
+		):
+			return false
 	if zone == Storm.ZONE:
 		Groves.grow()
 		if Storm.bank(p, .84).distance_squared_to(p) > .000001 or not Groves.free_ground(p, .81):
@@ -319,17 +281,6 @@ static func suitable(zone: int, p: Vector2) -> bool:
 			return false
 		for clump in groves(zone) + Country.OUTER:
 			if p.distance_to(Vector2(clump.x, clump.y)) < clump.z + 1.17:
-				return false
-	if zone == TOWN:
-		if bound(zone, p).distance_to(p) > .02:
-			return false
-		for wall in WALLS:
-			var delta = (p - wall[0]).abs() - wall[1]
-			if maxf(delta.x, delta.y) < 1.13:
-				return false
-		for wall in FENCES:
-			var delta = (Vector2(absf(p.x), p.y) - wall[0]).abs() - wall[1]
-			if maxf(delta.x, delta.y) < 1.14:
 				return false
 	return true
 

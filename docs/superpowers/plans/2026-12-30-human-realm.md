@@ -28,9 +28,9 @@
 
 ### 1. 空域、山水与道路
 
-- [ ] 新增 geography.gd 测试 `span.size.distance_to(Vector2(500,400)) < .02`、`Atlas.seek(Atlas.xz(Atlas.world(z,p))) == z` 和连续过桥。旧版失败。
-- [ ] 在 atlas.gd、country.gd、provinces.gd、footpaths.gd 和 soar.gd 中实现 `edge(zone:int, dir:Vector2)`、`level(zone:int,p:Vector2)`、`bound(zone:int,p:Vector2)` 与 `plan(z:int,start:Vector2,end:Vector2)`。更新行图投影，按实际间距检查飞行。
-- [ ] 复测 geography、outskirts 和 stormcoast，提交地图数据与通行规则。
+- [x] 新增 geography.gd 测试 `span.size.distance_to(Vector2(500,400)) < .02`、`Atlas.seek(Atlas.xz(Atlas.world(z,p))) == z` 和连续过桥。旧版失败。
+- [x] 在 atlas.gd、country.gd、provinces.gd、footpaths.gd 和 soar.gd 中实现 `edge(zone:int, dir:Vector2)`、`level(zone:int,p:Vector2)`、`bound(zone:int,p:Vector2)` 与 `plan(z:int,start:Vector2,end:Vector2)`。更新行图投影，按实际间距检查飞行。
+- [x] 复测 geography、outskirts 和 stormcoast，提交地图数据与通行规则。
 
 ### 2. 地表和街区
 

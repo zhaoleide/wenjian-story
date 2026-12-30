@@ -1,0 +1,327 @@
+extends RefCounted
+## Authoritative placement for the expanded districts. A row is used by
+## navigation, ground avoidance, landing, the 3-D view and the paper map.
+const P = preload("res://scripts/provinces.gd")
+const Wards = preload("res://scripts/wards.gd")
+const CELL = 12.
+const FLORA = {
+	1: ["Bamboo", "Bamboo", "Bamboo", "Pine", "Maple"],
+	2: ["Wisteria", "Wisteria", "Maple", "Blossom", "MistCedar"],
+	5: ["MistCedar", "Pine", "Pine", "MistCedar", "Maple"],
+	6: ["Blossom", "Blossom", "Wisteria", "Blossom", "Maple"],
+	8: ["FrostFir", "FrostFir", "GlassIce", "FrostFir", "Pine"],
+	9: ["CinderCrag", "CinderCrag", "Basalt", "CinderCrag", "Pine"]
+}
+const SIGNS = {
+	1: ["FallsMill", "MoonShrine", "Pine", "Gate", "RiverInn", "Ridge", "Hall", "Tower", "StoneLion"],
+	2:
+	[
+		"RiverInn",
+		"MoonShrine",
+		"ShellPavilion",
+		"Tower",
+		"Gate",
+		"ShellPavilion",
+		"Wisteria",
+		"Hall",
+		"Quay"
+	],
+	5:
+	[
+		"WolfStockade",
+		"Pine",
+		"MoonDrum",
+		"WolfStockade",
+		"Tower",
+		"MoonShrine",
+		"MoonDrum",
+		"RiverInn",
+		"Ridge"
+	],
+	6:
+	[
+		"LanternArch",
+		"RiverInn",
+		"Tower",
+		"Hall",
+		"Blossom",
+		"ShellPavilion",
+		"LanternArch",
+		"Tower",
+		"MoonShrine"
+	],
+	8:
+	[
+		"FrostAbbey",
+		"GlassIce",
+		"Peak",
+		"Tower",
+		"SkyJian",
+		"ShellPavilion",
+		"FrostFir",
+		"RiverInn",
+		"Tower"
+	],
+	9:
+	["Tower", "Crucible", "Gate", "Tower", "Crucible", "RiverInn", "CinderCrag", "ShellPavilion", "Ridge"]
+}
+const TEMPLES = {
+	1: "PhoenixHall", 2: "MoonShrine", 5: "MoonDrum", 6: "PhoenixHall", 8: "FrostAbbey", 9: "Crucible"
+}
+const PEAKS = {1: "Tower", 2: "ShellPavilion", 5: "Tower", 6: "MoonShrine", 8: "SkyJian", 9: "Crucible"}
+static var layouts = {}
+var z: int
+var roads = []
+var paths = {}
+var obstacles = {}
+var boxes = {}
+var reserve_cells = {}
+var props = []
+var trees = []
+var rng = RandomNumberGenerator.new()
+
+
+static func at(zone: int):
+	if not layouts.has(zone):
+		var scene = new()
+		scene.generate(zone)
+		layouts[zone] = scene
+	return layouts[zone]
+
+
+static func key(p: Vector2) -> Vector2i:
+	return Vector2i((p / CELL).floor())
+
+
+func index(store: Dictionary, a: Vector2, b: Vector2, row):
+	var lo = key(a)
+	var hi = key(b)
+	for i in range(lo.x, hi.x + 1):
+		for j in range(lo.y, hi.y + 1):
+			var id = Vector2i(i, j)
+			if not store.has(id):
+				store[id] = []
+			store[id].append(row)
+
+
+func lane(points: Array):
+	roads.append(points)
+	for i in range(1, points.size()):
+		var a = points[i - 1]
+		var b = points[i]
+		index(paths, a.min(b) - Vector2(9, 9), a.max(b) + Vector2(9, 9), [a, b])
+
+
+func path_distance(p: Vector2) -> float:
+	var result = 10.
+	for row in paths.get(key(p), []):
+		var q = Geometry2D.get_closest_point_to_segment(p, row[0], row[1])
+		result = minf(result, p.distance_to(q))
+	return result
+
+
+func reserve(p: Vector2, r: float):
+	var span = Vector2.ONE * (r + 11.)
+	index(reserve_cells, p - span, p + span, Vector3(p.x, p.y, r))
+
+
+func block(p: Vector2, r: float):
+	var span = Vector2.ONE * (r + 11.5) if r > 3. else Vector2.ONE * (r + 4.5)
+	index(obstacles, p - span, p + span, Vector3(p.x, p.y, r))
+
+
+func box(p: Vector2, half: Vector2):
+	var span = half + Vector2(9., 9.)
+	index(boxes, p - span, p + span, [p, half])
+
+
+func room(p: Vector2, gap: float) -> bool:
+	var id = key(p)
+	for row in reserve_cells.get(id, []):
+		if p.distance_squared_to(Vector2(row.x, row.y)) < (row.z + gap) * (row.z + gap):
+			return false
+	return free_ground(p, gap)
+
+
+func free_ground(p: Vector2, gap: float) -> bool:
+	var id = key(p)
+	for row in obstacles.get(id, []):
+		if p.distance_squared_to(Vector2(row.x, row.y)) < (row.z + gap) * (row.z + gap):
+			return false
+	for row in boxes.get(id, []):
+		var delta = (p - row[0]).abs() - row[1]
+		if maxf(delta.x, delta.y) < gap:
+			return false
+	return true
+
+
+func slide(p: Vector2) -> Vector2:
+	var id = key(p)
+	for row in obstacles.get(id, []):
+		var center = Vector2(row.x, row.y)
+		var delta = p - center
+		if delta.length_squared() < row.z * row.z:
+			p = center + (Vector2.DOWN if delta.is_zero_approx() else delta.normalized()) * row.z
+	for row in boxes.get(id, []):
+		var delta = p - row[0]
+		var depth = row[1] - delta.abs()
+		if depth.x > 0. and depth.y > 0.:
+			if depth.x < depth.y:
+				p.x += depth.x * (-1. if delta.x < .0 else 1.)
+			else:
+				p.y += depth.y * (-1. if delta.y < .0 else 1.)
+	return p
+
+
+func piece(model: String, p: Vector2, size := 1., yaw := .0, r := .0, drop := .0, tall := 1.):
+	props.append([model, p, size, yaw, drop, tall])
+	if r > 0.:
+		block(p, r)
+
+
+func generate(zone: int):
+	z = zone
+	rng.seed = 1901 + z * 4103
+	if z == P.CITY:
+		Wards.build(self)
+		return
+	var points = []
+	for j in 14:
+		var p = P.orient(z, P.SITES[z][j])
+		reserve(p, 22.)
+		points.append(p)
+	# Three routes across the river meet two winding trails on each bank.
+	for j in 3:
+		var b = (j - 1) * 112.
+		var north = P.orient(z, Vector2(-131, b))
+		var south = P.orient(z, Vector2(-78, b))
+		var entry = P.orient(z, Vector2(-223, b + rng.randf_range(-22, 22)))
+		var exit0 = P.orient(z, Vector2(223, b + rng.randf_range(-14, 14)))
+		var line = [entry, points[j], north, south]
+		if j == 1:
+			line.append_array(
+				[
+					P.orient(z, Vector2(-45, 6)),
+					Vector2.ZERO,
+					P.orient(z, Vector2(48, 2)),
+					points[8],
+					points[5]
+				]
+			)
+		elif j == 0:
+			line.append_array([points[3], points[4], points[10]])
+		else:
+			line.append_array([points[7], points[9], points[6]])
+		line.append(exit0)
+		lane(line)
+	for chain in [[0, 1, 2], [3, 7], [4, 8, 9], [10, 5, 6]]:
+		var line = []
+		for i in chain:
+			if line:
+				var side = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(4., 17.)
+				line.append(line[-1].lerp(points[i], .49) + side)
+			line.append(points[i])
+		lane(line)
+	for i in 3:
+		var a = points[i + 11]
+		var best = Vector2.ZERO
+		for j in 11:
+			if a.distance_to(points[j]) < a.distance_to(best):
+				best = points[j]
+		lane([a, best])
+	for j in range(-2, 3):
+		var rock = Vector2(float((z % 5) - 2) * 3. + j * 9.171, 74. - absf(j) * 1.39)
+		block(rock, 4.4)
+	# Tall skyline immediately behind the original central encampment.
+	match z:
+		1:
+			block(Vector2(.4, -40.), 6.1)
+			for s in [-1., 1.]:
+				block(Vector2(21. * s, -36.), 5.4)
+		2:
+			block(Vector2(0., -39.), 6.8)
+			block(Vector2(-23, -37), 2.5)
+		5:
+			block(Vector2(0, -44), 6.1)
+			for s in [-1., 1.]:
+				for j in 3:
+					block(Vector2(s * (10.67 + 9.76 * j), -41.82 + 3.68 * j), 3.98)
+		6:
+			for s in [-1., 1.]:
+				block(Vector2(s * 25., -46. + s * 3.3), 5.4)
+				block(Vector2(s * 36., -41. + s * 3.3), 6.)
+		8:
+			block(Vector2(.32, -56.49), 14.8)
+		9:
+			block(Vector2(0, -52), 8.)
+			for s in [-1., 1.]:
+				for j in 4:
+					block(Vector2(s * (13. + j * 7.6), -70. + j * 5.121), 4.6)
+	for i in 11:
+		var model = SIGNS[z][i] if i < 9 else TEMPLES[z] if i == 9 else PEAKS[z]
+		var radius = footprint(model)
+		var site = points[i]
+		var scale0 = 1.34 if i >= 9 else .98
+		var heading = -PI * .5 + site.angle()
+		for j in 24:
+			var p = site + Vector2.from_angle(heading + PI * .5 + j * 2.39996) * (22.6 + radius * scale0)
+			if p.length() > P.coast(z, p) - radius * scale0 - 5. or p.length() < 77.:
+				continue
+			if path_distance(p) < minf(9., radius * scale0 + 2.1) or P.shore(z, p) < 16. + radius * scale0:
+				continue
+			if not room(p, radius * scale0 + 1.5):
+				continue
+			var yaw = atan2(site.x - p.x, site.y - p.y)
+			piece(model, p, scale0, yaw, radius * scale0, -.46 if radius < 7. else -1.13)
+			break
+	# A handful of large features frame each basin. Leave a shoreline and a
+	# generous fight radius clear. The same random stream is used by the baker.
+	for i in 233:
+		var p = Vector2(rng.randf_range(-231., 231.), rng.randf_range(-181., 181.))
+		if p.length() < 88. or p.length() > P.coast(z, p) - 20.:
+			continue
+		if P.shore(z, p) < 29. or path_distance(p) < 9. or not room(p, 11.1):
+			continue
+		var model = "Ridge" if i % 2 else "Peak"
+		var size = rng.randf_range(1.13, 1.62)
+		var tall = 1.46 if z in [1, 5, 8] else .75
+		if z == 9:
+			model = "CinderCrag"
+			size *= 2.36
+			tall = 1.74
+		if z in [2, 6] and i % 3 != 1:
+			model = "House" if i % 3 == 0 else "Tower"
+			size = .97
+			tall = 1.
+		var solid = 7.95 if model in ["Peak", "Ridge"] else 4.9
+		var drop = -4.51 if model in ["Peak", "Ridge"] else -.71
+		piece(model, p, size, rng.randf() * TAU, solid, drop, tall)
+	for i in 2630:
+		var p = Vector2(rng.randf_range(-238., 238.), rng.randf_range(-188., 188.))
+		if p.length() < 77. or p.length() > P.coast(z, p) - 12.:
+			continue
+		if P.shore(z, p) < 15.3 or path_distance(p) < 4.68 or not room(p, 4.3):
+			continue
+		var density = sin(p.x * .079 + z) * .88 - cos(p.y * .124) + sin((p.x + p.y) * .169) * .4
+		if density < (-.33 if z in [1, 6] else .13 if z != 9 else .57):
+			continue
+		var model = FLORA[z][i % 5]
+		var scale0 = rng.randf_range(.88, 1.73)
+		if model == "Bamboo":
+			scale0 *= 1.2
+		if model in ["CinderCrag", "Basalt"]:
+			scale0 *= 1.34
+		var solid = scale0 * (1.16 if model in ["CinderCrag", "Basalt", "GlassIce"] else .73)
+		trees.append([model, p, scale0, rng.randf_range(-PI, PI), -.27, 1.])
+		block(p, solid)
+
+
+func footprint(model: String) -> float:
+	match model:
+		"PhoenixHall", "FrostAbbey":
+			return 11.
+		"Gate", "RiverInn", "MoonShrine", "FallsMill", "Ridge", "Peak":
+			return 7.3
+		"SkyJian", "Blossom", "Wisteria", "Pine", "StoneLion", "LanternArch":
+			return 2.9
+	return 5.
