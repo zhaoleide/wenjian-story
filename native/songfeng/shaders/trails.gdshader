@@ -61,6 +61,9 @@ void fragment(){
 	}
 	float fissure=noise(p*.169+vec2(.92*mottle,.58*small));
 	float cracks=1.-smoothstep(.0,.036,abs(fissure-.512));
+	// Frost follows the lee side of each drift. Thin ice is left in
+	// the ruts where passing feet have compressed the snow.
+	float sparkle=.0;
 	if(zone==5){
 		vec3 pine=vec3(.031,.131,.105)*(.37+4.1*grain);
 		c=mix(mix(pine,c,.37),dust*vec3(.89,.742,.71),lane*.753);
@@ -72,13 +75,30 @@ void fragment(){
 		c=mix(stones*vec3(.531,.816,1.09),slabs*vec3(.411,.529,.746),.34+.587*lane);
 		c*=.68+.54*fissure;
 	}else if(zone==8){
-		vec3 snow=vec3(.624,.74,.846)*(.91+.092*mottle+.076*grain);
-		vec3 frosted=vec3(.267,.478,.593)+.282*ground+.11*road;
-		c=mix(snow,frosted,.79*lane+.13*small);
-		c=mix(c,stones*vec3(1.39,1.43,2.12),smoothstep(.48,.87,cloud)*smoothstep(.38,.79,mottle));
+		float drift=noise(vec2(rot.x*.97,rot.y*5.43)+cloud*3.5+.57*mottle);
+		float streak=pow(max(.0,1.-abs(drift-.61)*4.),3.);
+		float thaw=clamp(.091+.71*lane+.37*(mottle-.5)+.21*(small-.5),.0,1.);
+		float film=smoothstep(.41,.65,thaw);
+		vec3 snow=mix(vec3(.463,.639,.822),vec3(.771,.852,.89),.27+.49*mottle+.24*drift)+.14*grain;
+		snow*=.903+.105*drift+.053*streak;
+		vec3 frosted=vec3(.138,.297,.441)+.219*ground+.13*road+.094*noise(p*1.9);
+		float seam=abs(noise(rot*.427+.184*mottle)-.49);
+		float hairline=1.-smoothstep(.002,.021,seam);
+		vec3 eye=normalize(CAMERA_POSITION_WORLD-world);
+		vec3 ice=vec3(.63,.846,.91)*(.166+.462*pow(1.-abs(eye.y),4.)+.31*hairline);
+		c=mix(snow,frosted+ice,film*.682+.142*thaw);
+		c=mix(c,stones*vec3(1.29,1.46,2.12),smoothstep(.55,.843,cloud)*smoothstep(.348,.701,mottle));
+		float flake=hash(floor(rot*83.));
+		sparkle=smoothstep(.978,1.,flake)*pow(.5+.5*sin(43.*dot(eye.xz,vec2(.61,.93))+flake*921.+.47*breeze+82.*small),8.)*(1.-smoothstep(5.,12.,d));
 	}else if(zone==9){
-		vec3 ash=mix(stones*vec3(1.21,.634,.536),dust*vec3(.97,.423,.334),cloud*.92);
-		c=mix(ash,slabs*vec3(1.36,.589,.424),.71*lane)*(.64+.327*small);
+		vec3 ash=mix(stones*vec3(1.16,.601,.461),dust*vec3(.97,.423,.334),cloud*.92);
+		float slab=abs(noise(rot*.68+.31*mottle+.072*small)-.461);
+		float seam=(1.-smoothstep(.0,.029,slab))*smoothstep(.39,.761,cloud);
+		float soot=smoothstep(.154,.689,small*.47+cloud*.21+grain);
+		c=mix(ash,slabs*vec3(1.36,.589,.424),.71*lane)*(.594+.411*soot);
+		c=mix(c,vec3(.081,.049,.069)*(.517+grain*3.),smoothstep(.19,.92,cloud)*.516);
+		c*=1.-seam*.641;
+		c+=vec3(.35,.064,.015)*seam*smoothstep(.5,.67,small);
 		c*=1.-.819*cracks;
 	}
 	c*=.822+.307*mottle;
@@ -91,7 +111,7 @@ void fragment(){
     c*=.917+ridge*.156;
 	c=mix(c,ground*vec3(.717,.916,1.337),1.-smoothstep(-5.,.1,border));
 	float fog=clamp(1.-exp(-max(.0,d-7.)*(.0041+.0093*smoothstep(12.,73.,d))),.0,.971);
-	vec3 glow=vec3(.0);
+	vec3 glow=vec3(.611,.943,1.24)*sparkle;
 	if(zone==4){
 		vec2 tile=vec2(abs(p.x)-4.,abs(p.y)-8.);
 		float pool=exp(-.157*dot(tile,tile))+.86*exp(-.143*dot(p,p));

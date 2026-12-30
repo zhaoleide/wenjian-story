@@ -158,7 +158,7 @@ func valley(k: int):
 		if k == 8:
 			put(k, "GlassIce", p, -1.111, a, 2.44, 2.11, 167.)
 		if k == 9:
-			put(k, "CinderCrag", p, -2.24, a, 3.68, 1.711, 161.)
+			put(k, "CinderCrag", p + Vector2(0, -18.) if abs(i) < 3 else p, -2.24, a, 3.68, 1.711, 161.)
 	match k:
 		5:
 			put(k, "MoonDrum", Vector2(0, -44), -.75, 0, 2.246)
@@ -172,7 +172,8 @@ func valley(k: int):
 						-s * .281,
 						1.326
 					)
-				put(k, "Tower", Vector2(s * 18.6, -45.), -1.476, -s * .216, 1.14)
+				if s == 1:
+					put(k, "Tower", Vector2(s * 18.6, -45.), -1.476, -s * .216, 1.14)
 				put(k, "Pine", Vector2(s * 23., -41.7), -.76, -s * .17, 2.26)
 		6:
 			put(k, "MoonBridge", Vector2(2.21, -45.69), -1.14, -.147, 1.917)
@@ -211,6 +212,8 @@ func valley(k: int):
 			regions.land.rain.shrine(hall)
 		8:
 			for i in range(-5, 6):
+				if abs(i) < 3:
+					continue
 				var p = Vector2(8. * i, -52. + 1.36 * abs(i) + rng.randf_range(-2., 2.))
 				put(k, "GlassIce", p, -1.42, .379 * i, 2.97 + 1.34 * cos(i * 1.39), 1.463)
 				put(
@@ -228,7 +231,7 @@ func valley(k: int):
 					put(
 						k,
 						"CinderCrag",
-						Vector2(s * (11. + i * 6.4), -51. + i * 3.41),
+						Vector2(s * (13. + i * 7.6), -70. + i * 5.121),
 						-2.016,
 						i * .384,
 						3.71 - i * .31,
@@ -241,18 +244,25 @@ func valley(k: int):
 		regions.populate(k, "Calendula" if k == 5 else "Lace", 466, 24., 1.17)
 
 
-func chamber(k: int):
-	var r = areas.get_ref()
-	var edge = Atlas.LIMITS[k]
-	var size = (edge + .69) / 15.67
-	put(k, "Dais", Vector2.ZERO, 0., 0., size, 1., 184.)
+func inlay(r, k: int, size: float):
 	var mat = r.land.shader(INLAY)
 	mat.set_shader_parameter("zone", k)
 	mat.set_shader_parameter("tint", Color(PALETTE[k]))
 	mat.set_shader_parameter("scale0", size)
 	mat.set_shader_parameter("stone", r.SURFACES.street)
 	mat.set_shader_parameter("decor", preload("res://art/court.webp"))
+	mat.set_shader_parameter("inlay", load("res://art/Courts/Inlay%d.png" % k))
 	r.lawns.append(mat)
+	r.sway.append(mat)
+	return mat
+
+
+func chamber(k: int):
+	var r = areas.get_ref()
+	var edge = Atlas.LIMITS[k]
+	var size = (edge + .69) / 15.67
+	put(k, "Dais", Vector2.ZERO, 0., 0., size, 1., 184.)
+	var mat = inlay(r, k, size)
 	var floor0 = MeshInstance3D.new()
 	floor0.mesh = PlaneMesh.new()
 	floor0.mesh.size = Vector2(31.76, 31.76) * size

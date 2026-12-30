@@ -6,7 +6,11 @@
 
 **[下载《松风台》Mac 最新试玩包](https://github.com/zhaoleide/wenjian-story/releases/latest/download/Wenjian-Songfeng-macOS.zip)** · [历次发布](https://github.com/zhaoleide/wenjian-story/releases) · [安装与操作](native/README.md)
 
-**《松风台》1.2.0 · 单人离线 · 雷霆觉醒**
+**《松风台》1.3.0 · 单人离线 · 人间绘卷**
+
+标题按 **3** 开始[游历](native/README.md#人间绘卷)，按 **← / →** 换场景。看翠竹谷瀑布边的水车、白鹿雪岭的脚印和赤砂熔炉，拉远镜头还能看清六座秘境的地纹。十五站全部开放，游历进度单独计算。
+
+[![绯樱渡，花径与拱桥](native/screens/spring.webp)](native/README.md#人间绘卷)
 
 从标题按 **1** 去惊雷原，按 **F4 → 配装**，选 1 至 4 号方案即可切换万雷、雷龙、御剑和冰雷。试试指定「清怪」用万雷、「首领」用雷龙，开启自动换装，返回战场按 **U**。按 **C** 看伤害占比和仙品掉落。[雷霆觉醒](native/README.md#雷霆觉醒)有完整的词条来源和搭配方法。试玩进度独立，按 **Esc → 结束试玩** 即可回到原存档。
 

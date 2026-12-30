@@ -153,24 +153,21 @@ def blossom():
                 length = rng.uniform(0.612, 1.963)
                 tint = colors(0x844CAC, 0xE48CC3, rng.random())
                 center = at + polar(a0, 0.213)
-                tip = center + polar(a0, 0.23, -length)
-                for t in range(6):
-                    f = t * 0.155
-                    w = 0.172 * (1.0 - f * 0.761)
-                    azimuth = a0 + t * 2.088
-                    start = center.lerp(tip, f)
-                    end = center.lerp(tip, f + 0.342)
-                    color = colors(tint, 0xFFEABD, f * 0.91)
-                    axis = polar(azimuth, 1.0)
-                    leaf(m, start, end - start + polar(azimuth + 1.57, w), axis, w, color, 0.0)
-                    if t % 2 == 0:
-                        leaf(
-                            m,
-                            start + axis * w * 0.29,
-                            end - start,
-                            polar(azimuth + 1.57, 1.0),
-                            w * 0.867,
-                            shade(color, 1.1),
-                            0.0,
-                        )
+                bend = polar(a0 + 0.67, 0.194, -length)
+                # Two folded flower sprays can be seen from any azimuth.
+                for n in range(3):
+                    az = a0 + n * 2.091
+                    axis = polar(az, 0.253 + 0.079 * sin(az))
+                    tip = center + bend * (1.0 - n * 0.119) + polar(az + 1.571, 0.17)
+                    m.panel(
+                        [center - axis, center + axis, tip + axis * 0.51, tip - axis * 0.51],
+                        [
+                            shade(tint, 0.823),
+                            tint,
+                            colors(tint, 0xFFF9D7, 0.92),
+                            colors(tint, 0xFFF9D7, 0.65),
+                        ],
+                        GRASS,
+                        [(2.0, 1.0), (2.5, 1.0), (2.5, 0.0), (2.0, 0.0)],
+                    )
     return [m]

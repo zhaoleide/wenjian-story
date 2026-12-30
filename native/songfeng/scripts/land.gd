@@ -19,6 +19,7 @@ const WEATHER = [
 	Vector3(.681, .839, 1.21),
 	Vector3(1.194, 1.019, .81)
 ]
+var tracks = preload("res://scripts/tracks.gd").new()
 var regions = preload("res://scripts/regions.gd").new()
 var rain = preload("res://scripts/monsoon.gd").new()
 var air = preload("res://scripts/sunlight.gd").new()
@@ -100,6 +101,7 @@ func _ready():
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(key)
 	lacquer = shader(preload("res://shaders/lacquer.gdshader"))
+	lacquer.set_shader_parameter("spring", preload("res://art/Spring.png"))
 	lacquer.set_shader_parameter("silk", preload("res://art/brocade.png"))
 	lacquer.set_shader_parameter("grain", preload("res://art/lands.png"))
 	lacquer.set_shader_parameter("court", preload("res://art/court.webp"))
@@ -145,6 +147,7 @@ func _ready():
 	air.arrange(key, season.lanterns)
 	add_child(rain)
 	rain.arrange(heavens)
+	add_child(tracks)
 	add_child(regions)
 	regions.setup(self, layout)
 	regions.zones[12].add_child(rain.dragon)
@@ -176,6 +179,7 @@ func hour(amount: float):
 	dusk = amount
 	for m in [heavens, lacquer, leaves, water] + natural.values():
 		m.set_shader_parameter("dusk", dusk)
+	tracks.material_override.set_shader_parameter("dusk", amount)
 	regions.hour(amount)
 	season.hour(amount)
 	air.hour(amount)
@@ -204,6 +208,7 @@ func quality(level: int):
 
 func wind(t: float):
 	season.wind(t)
+	regions.vistas.wind(t)
 	air.wind(t)
 	rain.wind(t)
 	leaves.set_shader_parameter("breeze", t)

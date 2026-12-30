@@ -12,7 +12,12 @@ from roster import RECIPES
 from relief import finish
 from functools import partial
 
+from vistas import KIT as VIEWS
+from flora import KIT as WILD
+
 LIBRARY = {
+    **{k: "flora." + f.__name__ for k, f in WILD.items()},
+    **{k: "vistas." + f.__name__ for k, f in VIEWS.items()},
     "Keeper": "festival.keeper",
     "SealedWish": "festival.seals",
     "Holiday": "festival.streetlight",

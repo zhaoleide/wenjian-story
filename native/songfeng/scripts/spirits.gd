@@ -13,7 +13,19 @@ var recoil = preload("res://scripts/reactions.gd").new()
 var mat: ShaderMaterial
 var shadow: MeshInstance3D
 var joints = {}
+const HOSTS = {
+	"beast": "Chest",
+	"wisp": "Light",
+	"bird": "Chest",
+	"moth": "Chest",
+	"crawler": "Shell",
+	"knight": "Harness",
+	"titan": "Harness",
+	"wyrm": "Head"
+}
 var plumes = []
+var fins = []
+var flare = .0
 var drums = []
 var gait = 0.
 var phase = 0.
@@ -62,6 +74,10 @@ func setup(spirit, land, art):
 		joints[String(part.name)] = part
 		if String(part.name).begins_with("Tail"):
 			plumes.append(part)
+	if joints.has("FinL"):
+		for fin in [joints.FinL, joints.FinR]:
+			fin.reparent(joints[HOSTS[kind]], true)
+			fins.append(fin)
 	if kind == "beast":
 		for ear in ["EarL", "EarR"]:
 			if joints.has(ear):
@@ -220,6 +236,8 @@ func advance(dt: float, s):
 	if s.frost > 0.:
 		mat.set_shader_parameter("surge", Vector3(.28, .868, 1.482) * minf(1., s.frost * 5.32))
 		return
+	if not fins.is_empty():
+		follow_through(dt, creature_time, walk, duck, jump, stagger)
 	if kind == "keeper":
 		summon(s, creature_time, walk, duck, jump, stagger)
 		return
@@ -291,6 +309,62 @@ func advance(dt: float, s):
 		plumes[i].rotation.x = .104 * wave + .136 * jump + .23 * duck + .058 * sin(gait) * walk
 		plumes[i].rotation.y = (.254 if species == 0 else .117) * cos(creature_time * .713 + i * .222)
 		plumes[i].rotation.z = .134 * wave + .119 * stagger
+
+
+## Fins, banners and tassels trail a change in direction. Windup is
+## projected forward, with separate settling on the left and right.
+func follow_through(dt, t, walk, duck, jump, stagger):
+	flare = lerpf(flare, duck - .76 * jump - .57 * stagger, 1. - exp(-dt * 17.))
+	mat.set_shader_parameter("resonance", clampf(duck + .317 * jump + .207 * roar, .0, 1.))
+	for i in 2:
+		var s = 1. if i == 0 else -1.
+		var beat = t + i * .56
+		var lag = sin(beat * .933)
+		var pulse = cos(beat * .827)
+		var stride = walk * sin(gait - .81 * i)
+		var delta = Vector3.ZERO
+		match kind:
+			"beast":
+				delta = Vector3(
+					.106 * lag + .129 * stride - .131 * flare,
+					s * (.082 * pulse + .21 * flare),
+					s * (.057 * lag + .066 * stride)
+				)
+			"bird":
+				delta = Vector3(
+					.121 * sin(beat * 2.7) - .214 * flare,
+					s * (.12 * lag + .203 * walk),
+					s * (.221 * pulse + .44 * flare)
+				)
+			"moth":
+				delta = Vector3(
+					.17 * sin(beat * 2.11) - .317 * flare,
+					s * (.163 * pulse + .187 * flare),
+					s * (.217 * cos(beat * 3.76) + .37 * flare)
+				)
+			"wisp":
+				delta = Vector3(.168 * lag - .116 * walk, s * .218 * pulse, s * (.162 * lag + .28 * flare))
+			"knight":
+				delta = Vector3(
+					-.187 * walk + .077 * lag + .218 * flare,
+					s * (.146 * pulse + .093 * walk),
+					s * (.108 * lag + .212 * flare)
+				)
+			"titan":
+				delta = Vector3(
+					.086 * stride - .191 * flare, s * .053 * pulse, s * (.062 * lag + .317 * flare)
+				)
+			"crawler":
+				delta = Vector3(
+					.061 * stride - .134 * flare, s * .153 * lag, s * (.084 * pulse + .51 * flare)
+				)
+			"wyrm":
+				delta = Vector3(
+					.117 * lag - .164 * flare,
+					s * (.16 * pulse + .32 * flare),
+					s * (.136 * lag + .277 * flare)
+				)
+		fins[i].rotation = delta
 
 
 func bird(s, t: float, walk: float, duck: float, jump: float, stagger: float):

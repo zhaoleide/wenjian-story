@@ -158,13 +158,13 @@ jobs:
 
           适用于 macOS 12 及以上，支持 Apple 芯片与 Intel。解压后将应用拖入「应用程序」，无需安装 Godot。更新时先退出旧版，替换应用即可，存档保存在本机。
 
-          **雷霆觉醒**　标题按 **1** 到惊雷原，按 **F4 → 配装**，用 **1 至 4** 选万雷、雷龙、御剑或冰雷。**Esc** 回到战场，按 **U** 看自动连招。**Esc → 结束试玩** 回到原角色。
+          **人间绘卷**　标题按 **3** 从绯樱渡出发。按 **← / →** 或点击上一站、下一站，游遍十五处场景。按 **U** 试玩自动战斗，**Esc → 结束试玩** 回到原角色。
 
-          - **试试自动换装**　指定万雷清怪，雷龙打首领，开启自动换装。角色会按你的选择换上对应的装备、衣装和技能。
-          - **出招和战报**　F4 调整挂机出招顺序，C 切换收益、实际伤害和珍品记录。
-          - **继续旧存档**　标题按回车。挑战独角雷兽、铜甲雷将、守阙人或冰角巨灵，收集流派词条。在 F4 觉醒红色仙品。升级前建议备份本机存档。
+          - **看风景**　瀑下水车、湖畔画舫、雪中楼阁等十五组地标。九种新花草随风摆动，脚印会留在雪地里，水面泛起涟漪。
+          - **看战斗**　七十种妖灵添了可动的甲片、坠饰、羽翎或背旗。六座秘境有不同的阵纹，按 **-** 拉远查看。
+          - **保留进度**　游历不写存档。回到标题按回车继续正式冒险，1.2 的配装和自动切换设置会保留。更新前建议备份存档。
 
-          ![四套流派配装]($repo/blob/$GITHUB_SHA/native/screens/loadouts.webp?raw=true)
+          ![绯樱渡，花径与拱桥]($repo/blob/$GITHUB_SHA/native/screens/spring.webp?raw=true)
 
           - 请下载上方的试玩包。下方的 Source code 是源码。
           - 试玩包使用本地临时签名，未经 Apple 公证。若系统仅提示无法验证开发者，请确认来源后在「系统设置 → 隐私与安全性」选择「仍要打开」。如提示损坏或恶意软件，请停止打开。
@@ -172,7 +172,7 @@ jobs:
           [本版操作与存档说明]($repo/blob/$GITHUB_SHA/native/README.md) · [对应提交]($repo/commit/$GITHUB_SHA) · [SHA-256 校验文件]($repo/releases/download/$tag/$asset.sha256)
           EOF
           gh release create "$tag" --draft --target "$GITHUB_SHA" \
-            --title "问剑山海 · 松风台 $VERSION · 雷霆觉醒 · macOS (${GITHUB_SHA:0:7})" \
+            --title "问剑山海 · 松风台 $VERSION · 人间绘卷 · macOS (${GITHUB_SHA:0:7})" \
             --notes-file notes.md "$asset" "$asset.sha256"
           gh release download "$tag" --dir downloaded --pattern "$asset" --pattern "$asset.sha256"
           cmp "$asset" "downloaded/$asset"

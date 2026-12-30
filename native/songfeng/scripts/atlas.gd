@@ -7,6 +7,7 @@ const FOREST = 1
 const LAKE = 2
 const SUMMIT = 3
 const TOWN = 4
+const SCENIC = [6, 2, 1, 5, 7, 8, 9, 4, 0, 10, 3, 11, 12, 13, 14]
 const CAMPAIGN = [0, 1, 5, 2, 10, 3, 6, 11, 7, 12, 8, 13, 9, 14]
 const ITINERARY = [0, 1, 9, 2, 14, 3, 10, 15, 11, 16, 12, 17, 13, 18, 4, 5, 6, 7, 8]
 const FIELDS = [1, 2, 5, 6, 7, 8, 9]

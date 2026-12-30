@@ -794,16 +794,26 @@ func home():
 		draw_circle(Vector2(center + 151, middle + 280), 5.1, ROSE)
 	var y = middle + 406.
 	slot(Rect2(center - 175, y - 54, 350, 109), Color("#071c2bbd"), Color(CHARGE, .42), 11)
-	words("1.2  雷霆觉醒", center - 152, y - 26, 19, CHARGE, BRUSH, -1)
+	words("1.3  人间绘卷", center - 152, y - 26, 19, CHARGE, BRUSH, -1)
 	words("独立试玩   ·   不写存档", center + 150, y - 26, 15, WHITE, TEXT, 1)
-	for n in 2:
-		var x = center - 161 + n * 167
-		var box = Rect2(x, y - 3, 155, 45)
-		var hot = zone("stormfield" if n == 0 else "stormvault", box)
-		slot(box, Color("#255480") if hot else Color("#102841"), GOLD if hot else Color(CHARGE, .731))
-		skill_icon(Vector2(x + 21, y + 19.5), 14., 11 + n)
-		words("惊雷原" if n == 0 else "沉雷地宫", x + 76, y + 19.5, 17, WHITE, BRUSH)
-		keycap(str(n + 1), x + 132, y + 19.5, hot)
+	for n in 3:
+		var x = center - 161 + n * 110
+		var box = Rect2(x, y - 3, 102, 45)
+		var hot = zone(["stormfield", "stormvault", "scenic"][n], box)
+		slot(
+			box,
+			Color("#255480") if hot else Color("#102841"),
+			GOLD if hot or n == 2 else Color(CHARGE, .731)
+		)
+		words(
+			["惊雷原", "沉雷地宫", "游历"][n],
+			x + 36,
+			y + 19.5,
+			15 if n == 1 else 17,
+			GOLD if n == 2 else WHITE,
+			BRUSH
+		)
+		keycap(str(n + 1), x + 81, y + 19.5, hot)
 	shortcut("volumes", "存档" + app.archives.NAMES[app.archives.current], "F2", 430, height - 49, 137)
 	shortcut("flight", "巡游", "P", 302, height - 49, 113.)
 	shortcut("schools", "流派", "F4", width - 786, 51, 112)
@@ -1177,6 +1187,13 @@ func icons():
 func mission():
 	if not app.campaign.is_empty():
 		gradient(Rect2(37, 216, 323, 72), Color("#072236eb"), Color("#06192200"))
+		if app.campaign.get("scenic", false):
+			words(
+				"游历 %02d / 15   ·   进度不保存" % (Atlas.SCENIC.find(g.zone) + 1), 49, 232, 18, CHARGE, HEAVY, -1
+			)
+			shortcut("prevview", "上一站", "←", 36, 268, 128)
+			shortcut("nextview", "下一站", "→", 174, 268, 143)
+			return
 		words("雷霆试剑    ·    进度不保存", 49, 232, 18, CHARGE, HEAVY, -1)
 		shortcut("stormfield", "惊雷原", "←", 36, 268, 128)
 		shortcut("stormvault", "沉雷地宫", "→", 174, 268, 143)
@@ -1550,7 +1567,7 @@ func pause():
 	stroke(x0, cy + 181, cx + 400, cy + 181, Color(GOLD, .373))
 	var warning = "已暂停，等级、装备、修行和人间印自动保存在本机" if play else "进度自动保存在本机"
 	if not app.campaign.is_empty():
-		warning = "雷霆试剑不保存进度和设置，回到标题即可恢复原角色"
+		warning = "独立试玩不保存进度和设置，回到标题即可恢复原角色"
 	words(warning, cx, cy + 216, 17, DIM, TEXT)
 	shortcut("stats", "帧率", "F3", cx - 401, cy + 283, 133.)
 	button("back", "继续试剑" if play else "返回", Rect2(cx - 204, cy + 256, 217, 54), true, "Esc", 21)

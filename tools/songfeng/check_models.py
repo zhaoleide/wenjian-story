@@ -10,6 +10,30 @@ BESTIARY = {row[0] for zone in ROWS for row in zone}
 
 ROOT = Path(__file__).resolve().parents[2]
 LANDMARKS = {
+    "FallsMill": {"Mill", "Waterwheel"},
+    "SilkBarge": {"PaintedHull"},
+    "StarCourt": {"StarGallery", "Sunwheel"},
+    "FrostAbbey": {"SnowHall"},
+    "Brazier": {"Ironworks"},
+    "MoonShrine": {"MoonWatch"},
+    "WindChime": {"Eaves", "StormBells"},
+    "PearlScreen": {"LanternFan"},
+    "AutumnBell": {"ScarletBelfry", "CopperBell"},
+    "MoonKite": {"SilkFinch", "PaperRibbons"},
+    "Foxtail": {"FoxFires"},
+    "WardenStatue": {"StoneWarden"},
+    "HangingSeal": {"ThunderFrame", "Capacitor"},
+    "SwordHalo": {"SwordOrbit"},
+    "PearlCurrent": {"ReedSerpents"},
+    "AmberLily": {"AmberLilySprig"},
+    "WhorlFern": {"WhorlFernSprig"},
+    "SilkLotus": {"SilkLotusSprig"},
+    "CapePeony": {"CapePeonySprig"},
+    "GoldenReed": {"GoldenReedSprig"},
+    "SpringIris": {"SpringIrisSprig"},
+    "BlueOrchid": {"BlueOrchidSprig"},
+    "SnowStar": {"SnowStarSprig"},
+    "EmberFern": {"EmberFernSprig"},
     "Longyin": {"CloudMaw", "JadeFang", "BarbelL", "BarbelR", "ThunderSpine", "ClawL", "ClawR"},
     "ThunderHall": {"ThunderHall", "Pennants"},
     "CloudSpire": {"CloudSpire", "SilkStreamers"},
@@ -282,6 +306,7 @@ def inspect(path):
     if fashion:
         assert 45000 <= triangle_count <= 120000 and size < 4 * 1048576
     if path.stem in BESTIARY:
+        assert {"FinL", "FinR"} <= found, (path.stem, "missing paired attachments")
         assert facets >= 64, (path.stem, "missing fine carving")
         if path.stem in ("MistFox", "SnowQueen", "IceFox", "PeachFox", "CinderFox", "NineTails"):
             assert {"EarL", "EarR"} <= found

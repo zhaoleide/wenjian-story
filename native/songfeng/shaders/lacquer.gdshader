@@ -8,6 +8,7 @@ uniform float lightning;
 uniform vec3 local_tint=vec3(1.);
 uniform sampler2D court: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D grain: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D spring: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D silk: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float dusk=0.0;
 uniform float camera_space=0.;
@@ -18,6 +19,7 @@ uniform float charge=0.;
 uniform float scorch=0.;
 uniform vec4 aspect=vec4(0.);
 uniform bool creature=false;
+uniform float resonance=0.;
 uniform bool repousse=false;
 uniform bool practice=false;
 uniform float dissolve=0.;
@@ -43,8 +45,9 @@ void vertex(){
     brush=floor(UV2.x*16.+.5);
     occ=1.-UV2.y;
     if(brush==11.){
-        VERTEX.x+=.058*sin(pos.x*1.59+breeze*1.97+pos.z)*UV.x;
-        VERTEX.z+=.03*cos(pos.z*1.44+breeze*.93+pos.x)*UV.x;
+        float gust=UV.x>1.5?.36+1.11*UV.y:UV.x;
+        VERTEX.x+=.058*sin(pos.x*1.59+breeze*1.97+pos.z)*gust;
+        VERTEX.z+=.03*cos(pos.z*1.44+breeze*.93+pos.x)*gust;
     }
     if(brush==9.){
         if(storm>0.) {
@@ -96,7 +99,12 @@ void fragment(){
     vec3 c = clamp(COLOR.rgb,vec3(.0),vec3(1.4));
     vec2 q=pos.xz+pos.y*vec2(.45,.37);
     vec2 tri=abs(fract(q*.253)*2.-1.);
-    if(k==7.) {
+    if(k==11. && UV.x>1.5){
+        vec4 flower=texture(spring,vec2(UV.x-2.,UV.y));
+        if(flower.a<mix(.436,.234,smoothstep(7.,37.,length(view_dir)))) discard;
+        c*=vec3(.316,.413,.458)+flower.rgb*vec3(1.046,1.229,.941);
+        c+=pow(flower.r,4.)*.063*sky;
+    } else if(k==7.) {
         c=texture(court,UV).rgb*vec3(.917,1.021,1.08);
         vec3 grainy=texture(grain,tri*.472+vec2(.012)).rgb;
         c*=vec3(.793)+.848*grainy;
@@ -182,6 +190,21 @@ void fragment(){
             glow += (.042+.088*fibre)*gloss*c;
             if(k==15.) glow+=vec3(.053,.06,.073)*rim;
         }
+        // Draw paired gold scrolls on the fired enamel. The y coordinate
+        // follows the folds, so these motifs do not swim during a strike.
+        if(k==8.){
+            vec2 cloth=vec2(abs(UV.x-.5)*2.,UV.y);
+            float stripe=abs(cloth.x-.593-.192*sin(cloth.y*13.6));
+            float mark=abs(cloth.x-abs(.548-cloth.y)*2.17);
+            float footprint=1.-smoothstep(.091,.267,length(fwidth(cloth)));
+            float tracer=(1.-smoothstep(.018,.081,min(stripe,mark)))*footprint;
+            float sheen=pow(max(.0,dot(normal,normalize(eye+vec3(.619,.49,.367)))),23.);
+            c=mix(c,vec3(.887,.614,.28),.743*tracer);
+            c*=.792+.361*sky;
+            glow+=c*(.068+.31*rim+.491*sheen)+vec3(.2,.22,.23)*sheen;
+            glow+=resonance*(.164+tracer*.617+rim*.336)*vec3(1.479,.427,.072);
+        }
+        if(k==6.) glow+=resonance*c*(.76+.628*rim);
         if(k==1.) c*=.894+.128*sky;
         glow*=.77;
     }

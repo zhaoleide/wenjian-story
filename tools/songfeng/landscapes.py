@@ -254,7 +254,7 @@ def peach():
             p = tip + polar(b, g.uniform(0.41, 1.362), g.uniform(0.131, 0.969))
             m.tube([tip, tip.lerp(p, 0.67) + Y * 0.172, p], [0.079, 0.045, 0.004], BARK, TIMBER, 5)
             c = colors(0xC33E68, 0xFFD3CD, g.uniform(0.22, 0.87))
-            for i in range(32):
+            for i in range(24):
                 t = b + i * 2.449
                 q = p + polar(t, g.uniform(0.04, 1.194), g.uniform(-0.311, 0.68))
                 scale = g.uniform(0.19, 0.459)
@@ -262,12 +262,12 @@ def peach():
                 for n in range(3):
                     v = t + n * tau / 3
                     d = polar(v, scale, 0.312 * sin(t + n))
-                    e = polar(v + 1.571, scale * 0.557, 0.103)
+                    e = polar(v + 1.571, scale * 0.776, 0.176 * cos(v * 2.0))
                     m.panel(
-                        [q - d * 0.14, q + d * 0.629 + e, q + d * 1.3, q + d * 0.63 - e],
-                        [shade(c, 0.611), c, tone, tone],
+                        [q - d * 0.451 - e, q - d * 0.451 + e, q + d * 1.31 + e, q + d * 1.31 - e],
+                        [shade(c, 0.724), c, tone, tone],
                         GRASS,
-                        [(0, 0), (0.6, 1), (1, 1), (0.6, 0)],
+                        [(2.5, 1.0), (3.0, 1.0), (3.0, 0.0), (2.5, 0.0)],
                     )
     for s in BOTH:
         with m.at(polar(1.6 * s, 2.341, 2.811), 0, 0.63):

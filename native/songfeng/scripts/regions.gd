@@ -44,6 +44,8 @@ var frontier = Frontier.new()
 var posts = preload("res://scripts/wayposts.gd").new()
 var market = preload("res://scripts/market.gd").new()
 var zones = []
+var botany = preload("res://scripts/botany.gd").new()
+var vistas = preload("res://scripts/vistas.gd").new()
 var lawns = []
 var stalks = []
 var rng = RandomNumberGenerator.new()
@@ -78,6 +80,8 @@ func setup(stage, layout):
 	summit()
 	posts.build(self)
 	frontier.arrange(self)
+	vistas.build(self)
+	botany.build(self)
 	sway.append_array(stalks)
 	for mat in lawns:
 		if mat.shader == TERRAIN:
@@ -94,10 +98,13 @@ func setup(stage, layout):
 func ceiling(model: String, place: Vector3, size: float, vertical: float):
 	if not HEIGHTS.has(model) and not Frontier.HEIGHTS.has(model):
 		return
-	var p = Atlas.xz(place)
 	var dims = HEIGHTS.get(model, Frontier.HEIGHTS.get(model))
-	var r = dims.x * size
-	var height = place.y + dims.y * size * vertical
+	register(place, dims.x * size, dims.y * size * vertical)
+
+
+func register(place: Vector3, r: float, h: float):
+	var p = Atlas.xz(place)
+	var height = place.y + h
 	var data = Vector4(p.x, p.y, r, height)
 	var reach = r + 13.
 	for x in range(floori((p.x - reach) / 12.), ceili((p.x + reach) / 12.)):
@@ -272,6 +279,8 @@ func field(k: int):
 		if j % 8 == 1:
 			tree = "Pine"
 		var s = rng.randf_range(.852, 1.216) if lake else rng.randf_range(.927, 1.61)
+		if lake and absf(p.x) < 16.3 and p.y < .0:
+			continue
 		var at = p + d * (2.52 if tree != "Bamboo" else 2.86)
 		prop(k, tree, at, -.212, rng.randf_range(.0, TAU), s, 1., 88.)
 		if not lake and j % 3 == 1:
@@ -292,7 +301,7 @@ func field(k: int):
 		else:
 			prop(k, "Peak" if i % 2 else "Ridge", base, -4.24, i * .536, size, 1.13, 161.)
 	if lake:
-		for p in [Vector2(-71., -6.), Vector2(69., 14.), Vector2(.5, -42.)]:
+		for p in [Vector2(-71., -6.), Vector2(69., 14.), Vector2(-23., -37.)]:
 			prop(k, "Bank", p, -1.479, 1., 1.527)
 			prop(k, "Wisteria", p, -.632, 2., 1.549)
 		for p in [Vector2(-26., 9.), Vector2(21., -20.), Vector2(9., 22.)]:
@@ -406,16 +415,20 @@ func town():
 
 func summit():
 	var k = Atlas.SUMMIT
-	prop(k, "Court", Vector2.ZERO, 0., 0., 1.261, 1., 169.)
+	var dais = prop(k, "Court", Vector2.ZERO, 0., 0., 1.261, 1., 169.)
+	dais.find_child("Paving", true, false).material_override = frontier.inlay(self, k, 9.94 / 15.66)
 	for j in 12:
 		var a = j * TAU / 12.
 		var d = Vector2.from_angle(a)
-		prop(k, "Pillar", d * 17.617, -.821, a, 1.11 if j % 3 else 1.647, 1., 158.)
+		if j != 9:
+			prop(k, "Pillar", d * 17.617, -.821, a, 1.11 if j % 3 else 1.647, 1., 158.)
 		prop(k, "Ridge" if j % 2 else "Peak", d * 11., -30.4, a, 1.49, 1.106, 169.)
 	for j in 3:
 		prop(k, "Peak", Vector2.from_angle(j * TAU / 3.) * 3., -28., j * 1.56, 1.82, .864, 164.)
 	for j in range(-2, 3):
-		var p = Vector2(j * 14., -37. + abs(j) * 2.)
+		if j == 0:
+			continue
+		var p = Vector2(j * 19., -41. + abs(j) * 2.)
 		prop(k, "Peak", p, -26., j * .71, 2.516, 1.11 + .19 * (2 - abs(j)), 179.)
 
 
@@ -485,6 +498,7 @@ func hour(night: float):
 
 func quality(q: int):
 	detail = q
+	botany.quality(q)
 	for mat in stalks:
 		mat.set_shader_parameter("clip_distance", [23., 37., 46.][q])
 	for row in layers:
@@ -496,6 +510,7 @@ func quality(q: int):
 
 func update_camera(p: Vector3, hero: Vector3):
 	posts.roofs(self, p, hero)
+	botany.tint.set_shader_parameter("traveler", hero)
 	for k in range(1, zones.size()):
 		var dist = zones[k].global_position.distance_to(p)
 		zones[k].visible = dist < [117., 179., 217.][detail]

@@ -316,6 +316,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, ch
 
 
 func clean_world():
+	land.tracks.reset()
 	land.rain.clear_wake()
 	land.rain.dragon.reset()
 	game.settle()
@@ -412,20 +413,36 @@ func install(g, save, report):
 	autosave = .0
 
 
-func storm_trial(site: int):
+func scenic_step(delta: int):
+	if mode != "play" or not campaign.get("scenic", false):
+		return
+	var idx = Atlas.SCENIC.find(game.zone)
+	var auto_mode = game.auto_hunt if game.zone != Atlas.TOWN else campaign.get("resume", false)
+	var target = Atlas.SCENIC[posmod(idx + delta, Atlas.SCENIC.size())]
+	campaign["resume"] = auto_mode
+	start(auto_mode, target)
+
+
+func storm_trial(site: int, scenic = false):
 	if mode == "home":
-		campaign = {"game": game, "profile": profile, "ledger": ledger}
+		campaign = {"game": game, "profile": profile, "ledger": ledger, "scenic": scenic}
 		var guest = Album.new()
 		guest.allow = false
 		guest.options = profile.options.duplicate()
 		var visitor = Trial.new()
-		visitor.level = 48
+		visitor.level = 90 if scenic else 48
+		if scenic:
+			for district in Atlas.CAMPAIGN:
+				visitor.journal.wins[district] = 1
+			visitor.realm_mask = 32767
 		visitor.realm = 4
 		visitor.relics = 7
 		visitor.wild.finds[Atlas.FOREST] |= 1 << Atlas.Country.KING
 		visitor.wild.silk = Trial.Fashion.COSTS[3]
 		visitor.fashion.wear(visitor, 3, Trial.Fashion.FRESH)
 		hud.schools.visitor(visitor, site)
+		if scenic:
+			visitor.awakening.load_build(visitor, 2)
 		install(visitor, guest, Ledger.new())
 	elif mode != "play" or campaign.is_empty() or game.zone == site:
 		return
@@ -651,6 +668,11 @@ func tap(id: String):
 		hud.queue_redraw()
 		return
 	match id:
+		"scenic":
+			if mode == "home":
+				storm_trial(Atlas.SCENIC[0], true)
+		"prevview", "nextview":
+			scenic_step(-1 if id == "prevview" else 1)
 		"stormfield", "stormvault":
 			storm_trial(7 if id == "stormfield" else 12)
 		"volumes":
@@ -850,11 +872,14 @@ func _input(e):
 		if mode == "photo" and studio.KEYS.has(key):
 			tap(studio.KEYS[key])
 			return
-		if mode == "home" and key in [KEY_1, KEY_2]:
-			tap("stormfield" if key == KEY_1 else "stormvault")
+		if mode == "home" and key in [KEY_1, KEY_2, KEY_3]:
+			tap(["stormfield", "stormvault", "scenic"][key - KEY_1])
 			return
 		if mode == "play" and not campaign.is_empty() and key in [KEY_LEFT, KEY_RIGHT]:
-			tap("stormfield" if key == KEY_LEFT else "stormvault")
+			if campaign.get("scenic", false):
+				scenic_step(-1 if key == KEY_LEFT else 1)
+			else:
+				tap("stormfield" if key == KEY_LEFT else "stormvault")
 			return
 		if mode == "schools" and key not in [KEY_F3, KEY_F11]:
 			hud.schools.key(self, key)
@@ -1193,6 +1218,7 @@ func hero_pose(dt: float):
 
 
 func sync(dt: float):
+	land.tracks.advance(game.zone, game.pos, game.running and game.clip == "Run", age)
 	land.regions.posts.sync(game)
 	if game.zone == 12:
 		land.rain.dragon.pose(game, dt)

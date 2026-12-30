@@ -7,6 +7,7 @@ fox's ears get pivots of their own to articulate independently of its gaze.
 from math import sin, cos, tau, pi
 from forge import BOTH, X, Y, Z, V, GLASS, GOLD, LIGHT, colors, shade, polar
 from roster import RECIPES
+from ornaments import Regalia
 from terrace import GILT, EDGE, BRONZE
 
 INLAY = 15
@@ -501,4 +502,6 @@ def finish(name, build):
     if recipe and name not in ("ThunderGeneral", "LeiShou"):
         rig, form, coat, dark, light = recipe
         DETAILS[rig]({m.name: m for m in meshes}, form, coat, dark, light)
+    if recipe:
+        Regalia(meshes, name, *recipe)
     return meshes
