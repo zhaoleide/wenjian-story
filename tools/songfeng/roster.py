@@ -18,3 +18,8 @@ PLAIN = json.loads(STOCK.with_name("StormSpirits.json").read_text())
 assert len({row[0] for row in PLAIN}) == len({row[1] for row in PLAIN}) == 12
 assert all(row[1] not in RECIPES and len(row) == 8 for row in PLAIN)
 RECIPES.update({row[1]: (row[2], row[3], *(int(h, 16) for h in row[4:7])) for row in PLAIN})
+
+HEAVEN = json.loads(STOCK.with_name("SkyHosts.json").read_text())
+SKY = {r[0]: (z + 15, i) for z, group in enumerate(HEAVEN) for i, r in enumerate(group)}
+assert len(SKY) == 33 and not SKY.keys() & RECIPES.keys()
+RECIPES.update({r[0]: (r[1], r[2], *(int(h, 16) for h in r[3:])) for group in HEAVEN for r in group})

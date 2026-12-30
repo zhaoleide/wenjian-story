@@ -8,7 +8,7 @@ motion in Godot. Part names stay consistent across species for animation.
 from math import tau, sin, cos, pi
 from forge import Carving, V, X, Y, Z, GOLD, LIGHT, GLASS, BOTH, shade, colors
 from terrace import BRONZE, GILT, EDGE
-from roster import ROWS, PLAIN
+from roster import ROWS, PLAIN, SKY
 
 # Only the creature branch of lacquer reads this brush as fired enamel.
 ENAMEL = 8
@@ -18,6 +18,7 @@ COOL = 0x90BCCE
 DARK = 0x312537
 LOCAL = {recipe[0]: (k, index) for k, zone in enumerate(ROWS) for index, recipe in enumerate(zone)}
 LOCAL.update({row[1]: (7, row[-1]) for row in PLAIN})
+LOCAL.update(SKY)
 
 
 def ribbon(m, controls, width, axis, base, end, border=EDGE, paint=ENAMEL, stripe=False, fold=0.32):
@@ -566,9 +567,9 @@ class Regalia:
     def __init__(self, meshes, name, rig, form, coat, dark, light):
         self.host = {m.name: m for m in meshes}
         self.zone, role = LOCAL[name]
-        self.boss = role == 2
+        self.boss = role in (2, 5)
         self.form, self.coat, self.dark, self.light = form, coat, dark, light
-        self.metal = GILT if self.zone in (0, 2, 5, 6, 9, 10, 11, 14) else COOL
+        self.metal = GILT if self.zone in (0, 2, 5, 6, 9, 10, 11, 14, 15, 20) else COOL
         self.metal = colors(self.metal, EDGE, 0.38) if self.boss else self.metal
         for s in BOTH:
             part = Carving("FinL" if s == 1 else "FinR")

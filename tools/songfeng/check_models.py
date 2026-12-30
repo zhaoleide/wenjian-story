@@ -4,9 +4,9 @@ import argparse
 import json
 from pathlib import Path
 from struct import iter_unpack, unpack_from
-from roster import RECIPES, ROWS, PLAIN
+from roster import RECIPES, ROWS, PLAIN, SKY
 
-BESTIARY = {row[0] for zone in ROWS for row in zone} | {row[1] for row in PLAIN}
+BESTIARY = {row[0] for zone in ROWS for row in zone} | {row[1] for row in PLAIN} | set(SKY)
 
 ROOT = Path(__file__).resolve().parents[2]
 LANDMARKS = {
@@ -371,6 +371,9 @@ def inspect(path):
     if path.stem in BESTIARY:
         assert {"FinL", "FinR"} <= found, (path.stem, "missing paired attachments")
         assert facets >= 64, (path.stem, "missing fine carving")
+        if path.stem in SKY:
+            z, role = SKY[path.stem]
+            assert role != 5 and (z < 18 or role != 2) or {"Mandala", "Ephemeris"} <= found
         if path.stem in ("MistFox", "SnowQueen", "IceFox", "PeachFox", "CinderFox", "NineTails"):
             assert {"EarL", "EarR"} <= found
     assert not doc.get("images"), "Keep reusable map textures separate from mesh data"
@@ -396,6 +399,6 @@ if __name__ == "__main__":
         sources.append(art / "Finery.glb")
         sources.extend(art / "Silk" / f"Look{j}.glb" for j in range(8))
         sources.append(art / "Travellers.glb")
-        sources.extend(art / "Robes" / f"Set{j}.glb" for j in range(1, 10))
+        sources.extend(art / "Robes" / f"Set{j}.glb" for j in range(1, 13))
     for file in sources:
         inspect(file)

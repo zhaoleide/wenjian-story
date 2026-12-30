@@ -59,6 +59,8 @@ func model_for(spirit) -> String:
 		return "Keeper"
 	if spirit.vessel:
 		return "SealedWish"
+	if Atlas.celestial(spirit.district):
+		return Atlas.Isles.hosts[spirit.district - 15][5 if spirit.area_boss else spirit.species][0]
 	if spirit.local_kind >= 0:
 		return Atlas.storm_models[spirit.local_kind][1]
 	return Atlas.models[spirit.skin()][spirit.appearance()][0]
@@ -118,7 +120,11 @@ func setup(spirit, land, art):
 	if species == 2 or spirit.affix:
 		var flame = species == 2 or spirit.affix == Pressure.FLAME
 		var color = Color(1.962, .149, .021) if species == 2 else Pressure.TONES[spirit.affix]
-		if spirit.area_boss:
+		if Atlas.celestial(spirit.district) and species == 2:
+			var light = Atlas.Isles.hosts[spirit.district - 15][5 if spirit.area_boss else species][5]
+			color = Color(light).srgb_to_linear() * 1.54
+			mat.set_shader_parameter("spirit_light", Vector3(color.r, color.g, color.b) * .74)
+		elif spirit.area_boss:
 			color = preload("res://scripts/field_fights.gd").HUES[spirit.district].srgb_to_linear() * 1.81
 			mat.set_shader_parameter("spirit_light", Vector3(color.r, color.g, color.b) * .71)
 		mantle = art.extras.ribbon(art, self, Color(color, .73 if flame else .496), flame)
@@ -255,6 +261,12 @@ func advance(dt: float, s):
 	if s.dummy:
 		joints.WindingArms.rotation.y = stagger * .81
 		return
+	if joints.has("Mandala"):
+		var orbit = (1. + duck * 1.62 + .54 * jump) * (.49 if not s.phase_two else -.93)
+		joints.Mandala.rotation.z += dt * orbit
+		joints.Ephemeris.rotation.z -= dt * orbit * 1.56
+		joints.Ephemeris.rotation.x = .26 * sin(creature_time * .436)
+		joints.Mandala.scale = Vector3.ONE * (.977 + .033 * sin(creature_time) + .112 * duck - .18 * jump)
 	if joints.has("StormWheel"):
 		var speed = [.43, -.68, .86][s.local_kind - 9]
 		joints.StormWheel.rotation.z += speed * dt * (1. + .93 * duck + .41 * roar)

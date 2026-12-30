@@ -151,7 +151,7 @@ class Spirit:
 		if vessel:
 			return "wisp"
 		if Atlas.celestial(district):
-			return "titan" if area_boss else Isles.RIGS[district - 15][species]
+			return Isles.hosts[district - 15][5 if area_boss else species][1]
 		if local_kind != -1:
 			return Atlas.storm_models[local_kind][2]
 		return Atlas.models[skin()][appearance()][1]
