@@ -1422,6 +1422,7 @@ func sync(dt: float):
 	land.tracks.advance(game.zone, game.pos, game.running and game.clip == "Run", age)
 	land.regions.posts.sync(game)
 	land.regions.plain.sync(game)
+	land.regions.outlands.sync(game)
 	if game.zone == 12:
 		land.rain.dragon.pose(game, dt)
 	companion.equip(self)

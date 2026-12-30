@@ -413,12 +413,12 @@ func handle(e: Dictionary):
 			var tip = "按 Y 作答" if e.step == 3 else "按 Y 追踪下一盏灯"
 			announce(title + "    %d / 3" % e.step, survey.line(g) + "    ·    " + tip, 3.86, true)
 		"stone":
-			var n = g.wild.plain.total()
+			var n = g.wild.book(g.zone).total()
 			var more = "按 Y 可传送至此"
 			if n == 3:
-				more = "震霄古殿已开启"
-			elif n == 6 and g.wild.plain.wins[0]:
-				more = "问天祭坛已开启"
+				more = Atlas.Country.name_of(g.zone, Atlas.Storm.TEMPLE) + "已开启"
+			elif n == 6 and g.wild.book(g.zone).wins[0]:
+				more = Atlas.Country.name_of(g.zone, Atlas.Storm.ALTAR) + "已开启"
 			elif n == 12:
 				more = "十二路石已齐"
 			announce(
@@ -430,11 +430,15 @@ func handle(e: Dictionary):
 		"summit":
 			var name0 = Atlas.Country.name_of(g.zone, e.place)
 			var more = "锦缎 +%d   印记 +%d   灵玉 +%d" % [e.silk, e.seals, e.jade]
-			if e.place == Atlas.Storm.TEMPLE and e.first and g.wild.plain.total() >= 6:
-				more = "问天祭坛已开启    ·    锦缎 +%d" % e.silk
+			if e.place == Atlas.Storm.TEMPLE and e.first and g.wild.book(g.zone).total() >= 6:
+				more = Atlas.Country.name_of(g.zone, Atlas.Storm.ALTAR) + "已开启    ·    锦缎 +%d" % e.silk
 			announce(name0 + ("  ·  首胜仙品" if e.first else "  ·  告捷"), more, 3.32, true)
 		"tempest":
-			notice("雷暴降临    ·    噬雷蛟现身    按 Y 追踪", 3.53)
+			var creature = Atlas.P.GUARDIANS[g.zone][2] if g.zone in Atlas.P.WILD else "噬雷蛟"
+			notice(
+				Atlas.Country.name_of(g.zone, Atlas.Storm.EYE) + "    ·    " + creature + "现身    按 Y 追踪",
+				3.53
+			)
 		"wander":
 			var bonus = "锦缎 +%d    印记 +%d    灵玉 +%d" % [e.silk, e.seals, e.jade]
 			var name0 = Atlas.Country.name_of(g.zone, e.place)
@@ -1102,7 +1106,7 @@ func compass():
 				+ "  %.0f 米" % g.pos.distance_to(g.wild.route[-1])
 			)
 		elif g.wild.cleared:
-			goal = "已平定    Y 选址" if g.zone == Atlas.Storm.ZONE else "已平定    U 返回"
+			goal = "已平定    Y 选址"
 		elif g.wild.camp < 0:
 			goal = "Y 查看本地地图"
 	words(goal, x, 112, 17, WHITE, TEXT, 1)
@@ -1192,7 +1196,11 @@ func target_bar():
 							else (
 								Atlas.Storm.SPELLS[s.local_kind - 9]
 								if s.local_kind >= 9
-								else g.INVOCATIONS[s.skin()]
+								else (
+									Atlas.P.SKILLS[g.zone][g.wild.camp - 18]
+									if s.area_boss
+									else g.INVOCATIONS[s.skin()]
+								)
 							)
 						)
 					)

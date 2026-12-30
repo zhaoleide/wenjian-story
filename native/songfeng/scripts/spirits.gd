@@ -59,7 +59,7 @@ func model_for(spirit) -> String:
 		return "SealedWish"
 	if spirit.local_kind >= 0:
 		return Atlas.storm_models[spirit.local_kind][1]
-	return Atlas.models[spirit.skin()][spirit.species][0]
+	return Atlas.models[spirit.skin()][spirit.appearance()][0]
 
 
 func setup(spirit, land, art):
@@ -116,6 +116,9 @@ func setup(spirit, land, art):
 	if species == 2 or spirit.affix:
 		var flame = species == 2 or spirit.affix == Pressure.FLAME
 		var color = Color(1.962, .149, .021) if species == 2 else Pressure.TONES[spirit.affix]
+		if spirit.area_boss:
+			color = preload("res://scripts/field_fights.gd").HUES[spirit.district].srgb_to_linear() * 1.81
+			mat.set_shader_parameter("spirit_light", Vector3(color.r, color.g, color.b) * .71)
 		mantle = art.extras.ribbon(art, self, Color(color, .73 if flame else .496), flame)
 	last = spirit.pos
 	phase = spirit.id * 2.399

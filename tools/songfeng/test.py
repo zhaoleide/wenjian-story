@@ -34,6 +34,8 @@ SUITES = {
     "outskirts": "OUTSKIRTS 0 failures",
     "stormcoast": "STORMCOAST 0 failures",
     "stormroad": "STORMROAD 0 failures",
+    "fieldbook": "FIELDBOOK 0 failures",
+    "fieldforms": "FIELDFORMS 0 failures",
     "stormterrain": "STORMTERRAIN 0 failures",
     "stormhills": "STORMHILLS 0 failures",
     "stormgates": "STORMGATES 0 failures",

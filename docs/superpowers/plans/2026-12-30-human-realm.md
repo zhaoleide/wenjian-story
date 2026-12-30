@@ -40,9 +40,9 @@
 
 ### 3. 野外猎场和新进度
 
-- [ ] 在 fieldbook.gd 测试每个野外 `w.guide(g,i)` 后 `w.camp == i and g.auto_hunt`、地图间独立保存与首领刷新。确认第九号地点原先仅在惊雷原有效。
-- [ ] 在 exploration.gd、trial.gd、stormbook.gd、main.gd 接通每个区域的站点和挑战。由 `snapshot() -> Dictionary` 和 `read(data:Dictionary,g) -> bool` 加载并校验独立记录。
-- [ ] 复测 fieldbook、stormroad、journey、profiletest 和旧版存档，提交玩法。
+- [x] 在 fieldbook.gd 测试每个野外 `w.guide(g,i)` 后 `w.camp == i and g.auto_hunt`、地图间独立保存与首领刷新。确认第九号地点原先仅在惊雷原有效。
+- [x] 在 exploration.gd、trial.gd、stormbook.gd、main.gd 接通每个区域的站点和挑战。由 `snapshot() -> Dictionary` 和 `read(data:Dictionary,g) -> bool` 加载并校验独立记录。
+- [x] 复测 fieldbook、stormroad、journey、profiletest 和旧版存档，提交玩法。
 
 ### 4. 城市、全图与试玩
 

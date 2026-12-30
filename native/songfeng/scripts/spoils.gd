@@ -41,7 +41,7 @@ static func grade(g, species: int) -> int:
 			return 4 if roll < .218 else 3
 		if g.wild.camp in Atlas.Storm.CHALLENGES:
 			var index = g.wild.camp - Atlas.Storm.TEMPLE
-			return 4 if not g.wild.plain.wins[index] or roll < [.251, .391, .443][index] else 3
+			return 4 if not g.wild.book(g.zone).wins[index] or roll < [.251, .391, .443][index] else 3
 		if g.wild.camp == Atlas.Country.KING:
 			return 4 if roll < .35 else 3
 		var clears = g.journal.ordeals if g.journal.ordeal else g.journal.wins

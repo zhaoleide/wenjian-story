@@ -35,7 +35,10 @@ func snapshot() -> Dictionary:
 func read(d: Dictionary, g) -> bool:
 	if not d.has("plain"):
 		return true
-	var data = d.plain
+	return restore(d.plain, g)
+
+
+func restore(data, g) -> bool:
 	if not data is Dictionary or not g.table(data, "wins", 3, 999999999):
 		return false
 	for pair in [
@@ -73,7 +76,7 @@ func tick(g, dt: float):
 	if timer <= .0:
 		# The event stays on the map until defeated, even after a save.
 		eye = (eye + g.random.randi_range(1, 2)) % 3 if wins[2] else g.random.randi_range(0, 2)
-		g.events.append({"kind": "tempest", "at": Storm.CENTRES[eye]})
+		g.events.append({"kind": "tempest", "at": g.wild.location(g.zone, Storm.EYE)})
 
 
 func win(g, site: int):
@@ -83,6 +86,8 @@ func win(g, site: int):
 	if site == Storm.EYE:
 		timer = g.random.randi_range(120, 180)
 	var amount = [8, 12, 10][k] if first else [2, 3, 4][k]
+	if g.zone in [1, 2, 5]:
+		amount = ceili(amount * .62)
 	g.wild.silk = mini(999999999, g.wild.silk + amount)
 	g.grant("summit", amount, amount * 2, amount * 80)
 	g.events.back().place = site
@@ -110,7 +115,7 @@ func mark(g, site: int):
 	if site not in Storm.CAMPS or done(site):
 		return
 	cleared |= 1 << Storm.CAMPS.find(site)
-	var amount = 6 if total() == Storm.CAMPS.size() else 2
+	var amount = 6 if total() == Storm.CAMPS.size() else (1 if g.zone in [1, 2, 5] else 2)
 	g.wild.silk = mini(999999999, g.wild.silk + amount)
 	g.grant("stone", amount, amount * 2, amount * 60)
 	g.events.back().place = site

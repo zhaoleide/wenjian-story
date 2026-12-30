@@ -3,6 +3,7 @@ extends "res://scripts/progress.gd"
 ## Coordinates are metres on the X/Z plane. Every action uses simulation time.
 
 const Atlas = preload("res://scripts/atlas.gd")
+const FieldFights = preload("res://scripts/field_fights.gd")
 const LIMIT = Atlas.LIMITS[0]
 const DURATION = 90.
 const FOX = 0
@@ -56,6 +57,8 @@ class Spirit:
 	var district = 0
 	var disguise = -1
 	var local_kind = -1
+	var form = FieldFights.LOCAL
+	var area_boss = false
 	var vessel = false
 	var keeper = false
 	var guardian = -1
@@ -64,7 +67,12 @@ class Spirit:
 	var veiled = false
 
 	func skin() -> int:
+		if form != FieldFights.LOCAL:
+			return form.x
 		return disguise if disguise >= 0 else district
+
+	func appearance() -> int:
+		return form.y if form != FieldFights.LOCAL else species
 
 	var hp: int
 	var maximum: int
@@ -116,6 +124,8 @@ class Spirit:
 			return 1.293
 		if local_kind >= 9:
 			return [1.81, 1.43, 1.55][local_kind - 9]
+		if area_boss:
+			return 1.79 if appearance() == 2 else 2.27
 		if species == 2:
 			return [
 				1.91, 1.73, 1.54, 1.61, 1., 1.661, 1.53, 1.635, 1.7, 1.31, 1.741, 1.75, 1.661, 1.721, 1.553
@@ -133,7 +143,7 @@ class Spirit:
 			return "wisp"
 		if local_kind != -1:
 			return Atlas.storm_models[local_kind][2]
-		return Atlas.models[skin()][species][1]
+		return Atlas.models[skin()][appearance()][1]
 
 	func chest_height() -> float:
 		if mirror >= 0:
@@ -285,9 +295,16 @@ func title(kind: int) -> String:
 		return rite.BOSS if kind == QUEEN else rite.CELL
 	if kind == QUEEN and wild.camp == Atlas.Country.KING:
 		return Atlas.Country.name_of(zone, wild.camp) + " · 游灵"
-	var local = wild.plain.variant(wild.camp, kind)
-	if local >= 0:
-		return Atlas.storm_models[local][0]
+	if zone == Atlas.Storm.ZONE:
+		var local = wild.plain.variant(wild.camp, kind)
+		if local >= 0:
+			return Atlas.storm_models[local][0]
+	elif zone in Atlas.P.WILD and wild.camp >= 9:
+		if kind == QUEEN and wild.camp in Atlas.Storm.CHALLENGES:
+			return Atlas.P.GUARDIANS[zone][wild.camp - 18]
+		var form = FieldFights.model(zone, wild.camp, kind)
+		if form != FieldFights.LOCAL:
+			return Atlas.OPPONENTS[form.x][form.y]
 	return Atlas.OPPONENTS[zone][kind]
 
 
@@ -614,7 +631,11 @@ func spawn(slot: int):
 		s.species = RARE
 	else:
 		s.species = WICK if (slot + wave) % 3 == 0 else FOX
-	s.local_kind = wild.plain.variant(wild.camp, s.species)
+	if zone == Atlas.Storm.ZONE:
+		s.local_kind = wild.plain.variant(wild.camp, s.species)
+	elif zone in Atlas.P.WILD:
+		s.form = FieldFights.model(zone, wild.camp, s.species)
+		s.area_boss = big and wild.camp in Atlas.Storm.CHALLENGES
 	var outdoors = zone in Atlas.FIELDS
 	var spots = Atlas.WILD_ORIGINS if outdoors else HOMES
 	var center = Vector2(0., -5.) if big else spots[slot % spots.size()]
@@ -1139,6 +1160,8 @@ func fell(s: Spirit):
 	sessions += 1
 	if s.local_kind >= 0:
 		wild.plain.seen |= 1 << s.local_kind
+	elif s.form != FieldFights.LOCAL:
+		wild.book(zone).seen |= 1 << (wild.camp - 9)
 	elif not isolated() and not s.keeper and not (big and wild.special()):
 		journal.encounters[zone * 5 + s.species] += 1
 	var gain = Spoils.experience(self, s.species)
@@ -1190,8 +1213,8 @@ func fell(s: Spirit):
 			returns.append({"slot": -1, "after": 1.21})
 		return
 	if big:
-		if zone == Atlas.Storm.ZONE:
-			wild.plain.mark(self, wild.camp)
+		if zone in Atlas.FIELDS and not isolated():
+			wild.book(zone).mark(self, wild.camp)
 		if not dungeon():
 			reward_first(0)
 		if zone == 0:
@@ -1316,6 +1339,9 @@ func invocation(s: Spirit):
 		return
 	var front = s.face
 	var side = front.orthogonal()
+	if s.area_boss:
+		FieldFights.warning(self, s)
+		return
 	if s.species == QUEEN and wild.camp in Atlas.Storm.CHALLENGES:
 		# Preserve a dodge lane between successive telegraphs. A storm eye
 		# advances down the player's previous heading instead of tracking.

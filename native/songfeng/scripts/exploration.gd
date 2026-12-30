@@ -4,7 +4,10 @@ extends RefCounted
 const Atlas = preload("res://scripts/atlas.gd")
 const C = Atlas.Country
 const Storm = Atlas.Storm
-var plain = preload("res://scripts/stormbook.gd").new()
+const Book = preload("res://scripts/stormbook.gd")
+# 1.6 used the key "plain" for one independent journal. Never renumber its bits.
+var plain = Book.new()
+var books = {}
 const Footpaths = preload("res://scripts/footpaths.gd")
 const FREE = -1
 const START = [0, 15, 24, 0, 0, 18, 30, 22, 34, 41]
@@ -25,8 +28,21 @@ var target = FREE
 var stalled = .0
 
 
+func _init():
+	for z in Atlas.P.WILD:
+		books[z] = Book.new()
+
+
+func book(z: int):
+	return plain if z == Storm.ZONE else books[z]
+
+
 func snapshot() -> Dictionary:
+	var entries = {}
+	for z in Atlas.P.WILD:
+		entries[str(z)] = book(z).snapshot()
 	return {
+		"provinces": entries,
 		"finds": finds.duplicate(),
 		"waits": waits.map(func(t): return ceili(t)),
 		"spots": spots.duplicate(),
@@ -59,6 +75,13 @@ func read(data: Dictionary, g) -> bool:
 		var done = bool(int(d.finds[z]) & (1 << C.TALE))
 		if done != (d.choices[z] > 0) or (done and d.steps[z] != 3):
 			return false
+	if d.has("provinces"):
+		var entries = d.provinces
+		if not entries is Dictionary or entries.size() != Atlas.P.WILD.size():
+			return false
+		for z in Atlas.P.WILD:
+			if not book(z).restore(entries.get(str(z)), g):
+				return false
 	finds = g.unpack(d.finds)
 	waits = g.unpack(d.waits)
 	spots = g.unpack(d.spots)
@@ -109,8 +132,8 @@ func ready(z: int) -> bool:
 
 func tick(g, dt: float):
 	var z = g.zone
-	if z == Storm.ZONE:
-		plain.tick(g, dt)
+	if z in Atlas.FIELDS:
+		book(z).tick(g, dt)
 	if waits[z] <= .0:
 		return
 	waits[z] = maxf(.0, waits[z] - dt)
@@ -120,8 +143,8 @@ func tick(g, dt: float):
 
 
 func location(z: int, i: int) -> Vector2:
-	if z == Storm.ZONE and i == Storm.EYE:
-		return Storm.CENTRES[plain.eye]
+	if i == Storm.EYE:
+		return Storm.CENTRES[plain.eye] if z == Storm.ZONE else Atlas.P.site(z, i, book(z).eye)
 	if i == C.SECRET:
 		return Atlas.SECRETS[z]
 	if i == C.TALE:
@@ -134,7 +157,7 @@ func available(g, i: int) -> bool:
 	if g.zone not in Atlas.FIELDS or g.isolated() or i < 0 or g.revive > 0.:
 		return false
 	if i > C.SECRET:
-		return g.zone == Storm.ZONE and plain.open(i)
+		return book(g.zone).open(i)
 	if i == C.KING:
 		return ready(g.zone)
 	if i == C.SECRET:
@@ -239,9 +262,9 @@ func landing(g):
 func near(g) -> int:
 	if g.pos.length() < 25.:
 		return 0
-	if g.zone == Storm.ZONE:
+	if g.zone in Atlas.FIELDS:
 		for i in Storm.CHALLENGES:
-			if plain.open(i) and g.pos.distance_squared_to(location(g.zone, i)) <= 11.5 * 11.5:
+			if book(g.zone).open(i) and g.pos.distance_squared_to(location(g.zone, i)) <= 11.5 * 11.5:
 				return i
 		for i in range(9, Storm.TEMPLE):
 			if g.pos.distance_squared_to(location(g.zone, i)) <= 26. * 26.:
@@ -258,7 +281,7 @@ func resume(g):
 	if camp != FREE and not cleared and g.pos.distance_to(anchor(g)) <= reach():
 		return
 	var closest = 0
-	for i in Storm.CAMPS if g.zone == Storm.ZONE else [1, 2]:
+	for i in Storm.CAMPS:
 		if g.pos.distance_to(location(g.zone, i)) < g.pos.distance_to(location(g.zone, closest)):
 			closest = i
 	if camp != FREE and not cleared:
@@ -268,7 +291,7 @@ func resume(g):
 
 
 func warp(g, i: int) -> bool:
-	if g.zone != Storm.ZONE or i == camp or not available(g, i) or not plain.linked(i):
+	if g.zone not in Atlas.FIELDS or i == camp or not available(g, i) or not book(g.zone).linked(i):
 		return false
 	g.set_auto(false)
 	g.force = Vector2.ZERO
@@ -331,7 +354,7 @@ func look(g):
 	if walking():
 		# Seed an outlying pack while it is still ahead on the road. Retain
 		# the same residents when navigation hands over to combat.
-		if z == Storm.ZONE and target >= 9 and target < Storm.TEMPLE:
+		if target >= 9 and target < Storm.TEMPLE:
 			if g.pos.distance_squared_to(location(z, target)) <= 30. * 30.:
 				activate(g, target)
 				return
@@ -389,7 +412,7 @@ func activate(g, i: int):
 
 func finish(g):
 	if camp in Storm.CHALLENGES:
-		plain.win(g, camp)
+		book(g.zone).win(g, camp)
 	else:
 		acquire(g, camp)
 	g.boss = null

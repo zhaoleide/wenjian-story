@@ -48,7 +48,8 @@ func routes():
 	check(size.size.x > 351 and size.size.y > 264, "hunts use the full width and depth")
 	check(not w.guide(g, 21), "invalid site rejected")
 	g.start(false, 6)
-	check(not w.guide(g, 9), "no phantom hunts outside the plain")
+	check(w.guide(g, 9) and w.route[-1] == Atlas.P.site(6, 9), "a local blossom hunt")
+	check(w.route[-1] != C.site(7, 9) and not w.guide(g, 21), "no phantom storm site in the blossom valley")
 
 
 func hunting():
