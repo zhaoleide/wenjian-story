@@ -11,6 +11,21 @@ func spoil(at, txt):
 	fd.close()
 
 
+# Before the first landing, the pilot can already see every region.
+func lights(phase: String):
+	var regions = app.land.regions
+	var w = app.game.wild
+	var district = regions.outlands
+	for i in district.floating.size():
+		check(district.floating[i].visible == w.town.done(i), phase + " lamp " + str(i))
+	for z in app.Atlas.FIELDS:
+		var posts = regions.plain.posts if z == app.Atlas.Storm.ZONE else district.beacons[z]
+		var correct = true
+		for i in app.Atlas.Storm.CAMPS:
+			correct = correct and posts[i].visible == w.book(z).done(i)
+		check(correct, phase + " field " + str(z))
+
+
 func checks():
 	var g = app.game
 	var a = app.archives
@@ -46,6 +61,7 @@ func checks():
 	click("switch")
 	await refresh()
 	check(app.mode == "home" and a.current == 1 and app.profile.primary_valid, "new profile")
+	lights("fresh slot")
 	check(
 		(
 			app.game.level == 1
@@ -74,6 +90,7 @@ func checks():
 	key(KEY_ENTER)
 	await refresh()
 	check(a.current == 0 and app.game.snapshot() == before, "switch back to legacy progress")
+	lights("previous slot")
 	check(
 		not app.land.regions.posts.lamps[1].visible, "old character sees claimed lamps on distant islands"
 	)
@@ -158,7 +175,11 @@ func run():
 	base = "user://qa-volumes-%d-" % Time.get_ticks_usec()
 	app = load("res://scene/Songfeng.tscn").instantiate()
 	app.rehearsal = true
+	app.game.wild.town.lanterns = 1 << 3
+	for z in app.Atlas.FIELDS:
+		app.game.wild.book(z).cleared = 1 << z
 	root.add_child(app)
+	lights("boot")
 	app.set_process(false)
 	await refresh()
 	if "archives" in app:

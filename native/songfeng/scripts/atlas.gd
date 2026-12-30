@@ -6,6 +6,7 @@ const Storm = preload("res://scripts/stormland.gd")
 const Groves = preload("res://scripts/stormgroves.gd")
 const P = preload("res://scripts/provinces.gd")
 const District = preload("res://scripts/district.gd")
+const TAKEOFF_HINT = "请走到空地再御剑"
 const COURT = 0
 const FOREST = 1
 const LAKE = 2
@@ -269,6 +270,23 @@ static func seek(point: Vector2) -> int:
 	return -1
 
 
+static func market_lights(p: Vector2) -> bool:
+	return absf(p.x) < 7.22 and absf(absf(p.y) - 6.45) < 1.72
+
+
+static func open_sky(zone: int, p: Vector2) -> bool:
+	if zone == TOWN and market_lights(p):
+		return false
+	if zone in FIELDS and p.distance_squared_to(Country.site(zone, Country.VAULT)) < 13.85 * 13.85:
+		return false
+	return zone not in P.AREAS or District.at(zone).open_sky(p)
+
+
+static func can_land(zone: int, p: Vector2) -> bool:
+	return suitable(zone, p) and open_sky(zone, p)
+
+
+# Ground clearance is also used when baking the walking grid.
 static func suitable(zone: int, p: Vector2) -> bool:
 	if zone < 0:
 		return false

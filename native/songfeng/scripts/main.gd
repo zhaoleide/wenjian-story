@@ -122,9 +122,7 @@ func _ready():
 	get_window().title = "问剑山海 · 松风台"
 	Engine.max_fps = 60
 	add_child(land)
-	land.regions.update_signs(game.relics)
-	land.regions.frontier.show_caches(game.journal.secrets)
-	land.regions.posts.restore(game)
+	land.regions.restore(game)
 	add_child(ride)
 	ride.setup(land)
 	add_child(actors)
@@ -303,6 +301,7 @@ func start(
 		return
 	clean_world()
 	game.start(automatic, site, arrival, touring, challenge, hunt, mirror)
+	land.regions.restore(game)
 	actors.position = Atlas.ORIGINS[site]
 	blades.position = actors.position
 	blades.district = site
@@ -389,6 +388,7 @@ func home():
 	game.result = 0
 	game.again = .0
 	game.wild.reset()
+	land.regions.restore(game)
 	game.mode = -1
 	game.pos = Vector2.ZERO
 	actors.position = Vector3.ZERO
@@ -434,9 +434,7 @@ func install(g, save, report):
 	hud.folio = preload("res://scripts/folio.gd").new()
 	hud.can_rise = g.ready()
 	ledger = report
-	land.regions.update_signs(g.relics)
-	land.regions.frontier.show_caches(g.journal.secrets)
-	land.regions.posts.restore(g)
+	# start() or home() restores all world markers with the new zone and visit state.
 	next_port = Atlas.next_stop(g)
 	dirty = false
 	autosave = .0
@@ -607,6 +605,7 @@ func open_panel(panel: String, tab = "gear"):
 				decal.visible = false
 			show_animation("Fly", 1., true)
 			if panel == "soar":
+				land.regions.posts.hide_trail(game.zone)
 				sky.begin(self, next_port)
 			else:
 				ride.begin()
@@ -683,6 +682,9 @@ func lift(port = -1, instant = false):
 			arrive(Atlas.DISTRICTS[port], Atlas.STOPS[port], true)
 		return
 	if mode not in ["play", "home"]:
+		return
+	if mode == "play" and not instant and not Atlas.open_sky(game.zone, game.pos):
+		hud.notice(Atlas.TAKEOFF_HINT)
 		return
 	if mode == "play" and game.revive > .0:
 		hud.notice("凝神回气后方可御剑")
@@ -781,9 +783,11 @@ func look_around(angle: float):
 
 
 func smith() -> bool:
+	# Keep the original workshop's Y shortcut where its radius overlaps
+	# 问道碑, and accept the same approaches as both E service prompts.
 	return (
 		game.zone == Atlas.TOWN
-		and (game.pos.distance_to(Atlas.STOPS[8]) <= 3.71 or game.wild.town.near(game) == 8)
+		and (game.wild.town.near(game) in [2, 8] or game.pos.distance_to(Atlas.STOPS[8]) <= 3.71)
 	)
 
 

@@ -3,6 +3,76 @@ const A = preload("res://scripts/atlas.gd")
 const W = A.District.Wards
 
 
+func clear_routes(g):
+	var posts = app.land.regions.posts
+	check(g.wild.guide(g, 14), "start a cross-country walk")
+	app.simulate(.04)
+	check(posts.trails[1].visible, "walking trail in the first area")
+	key(KEY_F)
+	check(app.mode == "soar" and not posts.trails[1].visible, "suspend walking trail in flight")
+	key(KEY_ESCAPE)
+	app.simulate(.04)
+	check(posts.trails[1].visible and g.wild.walking(), "resume route after cancelling flight")
+	key(KEY_RIGHT)
+	check(g.zone == 5 and not posts.trails[1].visible, "no abandoned walking trail")
+	key(KEY_LEFT)
+	key(KEY_F)
+	check(app.mode == "soar" and not posts.trails[5].visible, "fly over the departed area")
+	key(KEY_ESCAPE)
+
+
+func covered_launch(g):
+	for row in A.District.at(A.TOWN).props:
+		if row[0] not in ["RiverGate", "LanternArch"]:
+			continue
+		app.start(false, A.TOWN, row[1])
+		key(KEY_F)
+		check(app.mode == "play" and "空地" in app.hud.alert, "no takeoff under " + str(row[1]))
+		if app.mode == "soar":
+			key(KEY_ESCAPE)
+		key(KEY_TAB)
+		app.hud.survey.select(g, g.wild.town.START)
+		await refresh()
+		var buttons_here = app.hud.zones.filter(func(b): return b.mode == "explore")
+		check(buttons_here.any(func(b): return b.id == "recall"), "lantern recall stays available")
+		check(not buttons_here.any(func(b): return b.id == "overland"), "hide blocked flight")
+		key(KEY_F)
+		check(app.mode == "explore", "no city map departure under " + str(row[1]))
+		if app.mode != "play":
+			key(KEY_ESCAPE)
+	app.start(false, A.TOWN, W.STOPS[0])
+	key(KEY_F)
+	check(app.mode == "soar", "launch in open plaza")
+	key(KEY_ESCAPE)
+
+
+func forge_range(g):
+	var town = g.wild.town
+	for i in [2, 8]:
+		for distance in [.0, 4., 4.24, 4.26]:
+			var p = W.STOPS[i] + Vector2.DOWN * distance
+			g.pos = g.border(p)
+			var inside = distance < 4.25
+			var label = W.NAMES[i] + " at " + str(distance)
+			check(g.pos.distance_to(p) < .001, "free approach to " + label)
+			check((town.near(g) == i) == inside and app.smith() == inside, "forge prompt " + label)
+			if not inside:
+				continue
+			for code in [KEY_E, KEY_Y]:
+				key(code)
+				await refresh()
+				check(app.mode == "gear" and app.hud.book.page == "shelf", "crafting panel " + label)
+				check(
+					not app.hud.zones.any(func(b): return b.mode == "gear" and b.id == "workshop"),
+					"do not ask to travel to " + label
+				)
+				key(KEY_ESCAPE)
+				await refresh()
+	# The old Y shortcut also worked in the small overlap with the shrine.
+	g.pos = Vector2(2.57, 2.68)
+	check(town.near(g) == 1 and app.smith(), "retain old forge access beside the shrine")
+
+
 func run():
 	app = load("res://scene/Songfeng.tscn").instantiate()
 	app.rehearsal = true
@@ -141,7 +211,13 @@ func run():
 		check(copy.restore(saved) and copy.wild.town.total() == 16, "persist city visits")
 		saved.wild.lanterns = 65536
 		check(not copy.restore(saved), "reject unknown addresses")
+		await forge_range(g)
+		await covered_launch(g)
+		check(w.warp(g, town.START + town.YARD), "return to the yard")
+		key(KEY_E)
+		check(town.drill > .0 and not lamps[town.YARD].visible, "lamp hides during practice")
 		key(KEY_RIGHT)
+		check(town.drill == .0 and lamps[town.YARD].visible, "restore the yard lamp on departure")
 		check("Y" in app.hud.alert and "Tab" in app.hud.alert, "teach both chart and tab keys")
 		await refresh()
 		check(g.zone == 1, "fast preview of all hunting fields")
@@ -152,6 +228,7 @@ func run():
 		check(app.mode == "explore" and app.hud.survey.pick == 18, "first challenge with Y and Tab")
 		key(KEY_Y)
 		await refresh()
+		clear_routes(g)
 		key(KEY_ESCAPE)
 		await refresh()
 		click("home")
@@ -160,6 +237,14 @@ func run():
 			app.game == hero and app.profile == save and hero.snapshot() == old,
 			"end rehearsal without saving"
 		)
+		key(KEY_F)
+		app.simulate(.04)
+		check(app.mode == "soar" and lamps.all(func(n): return not n.visible), "clear trial lanterns")
+		var r = app.land.regions
+		for zone in A.FIELDS:
+			var signals = r.plain.posts if zone == 7 else r.outlands.beacons[zone]
+			check(signals.values().all(func(n): return not n.visible), "clear guest stones " + str(zone))
+		key(KEY_ESCAPE)
 	print("CITYLIFE ", failures.size(), " failures")
 	await app.song.release_audio()
 	app.queue_free()

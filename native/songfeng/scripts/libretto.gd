@@ -2,7 +2,7 @@ extends RefCounted
 ## Text and camera cues for the human realm. A closed scene can be replayed
 ## at any point. Rebuild its callbacks using the decisions in this save.
 const Atlas = preload("res://scripts/atlas.gd")
-const NAMES = ["云行舟", "沈照夜", "唐梨", "灯下", "无名", "旧河", "照夜的信", "桥头的孩子", "照水城众人"]
+const NAMES = ["云行舟", "沈照夜", "唐梨", "灯下", "无名", "旧河", "照夜的信", "桥头的孩子", "照水镇众人"]
 const TITLES = [
 	"两枚手印",
 	"雪里红线",
@@ -66,7 +66,7 @@ const ECHOES = {
 const DEFAULT_SHOT = [0, 1, 2, 3, 4, 6, 1, 2, 5]
 const SCENES = [
 	[
-		[3, "上元夜。照水城的最后一班渡船，刚刚靠岸。"],
+		[3, "上元夜。照水镇的最后一班渡船，刚刚靠岸。"],
 		[2, "行舟？两盏灯，等了你一晚上了。怎么一个人来？"],
 		[0, "师姐先到的呀。沈照夜，去年替你看了半宿摊子。"],
 		[2, "沈……我没听过这名字。怪了，这里明明有两枚手印。", 2],
@@ -186,7 +186,7 @@ const SCENES = [
 	[
 		[1, "我把灯留下。堤不会塌。你明早醒来，应该就不记得我了。"],
 		[0, "那我多记一会儿。你坐近点。", 5],
-		[3, "第二年上元，照水城安然如旧。桥头开了家没招牌的面摊。"],
+		[3, "第二年上元，照水镇安然如旧。桥头开了家没招牌的面摊。"],
 		[0, "老板，我们见过吗？"],
 		[1, "面一碗，少盐，两个煎蛋。都给你。", 7],
 		[0, "明明头一回来。怎么一拿起筷子，就想说……我回来了。", 0],

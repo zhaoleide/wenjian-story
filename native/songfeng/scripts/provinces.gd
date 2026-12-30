@@ -276,7 +276,9 @@ static func bank(z: int, p: Vector2, gap := .0) -> Vector2:
 		return p + normal0.rotated(POOL_ANGLE[z]) * out
 	var swapped = z in SWAP
 	var q = Vector2(p.y, p.x) if swapped else p
-	if absf(q.y) > end_of_water(z) + gap or absf(q.x) < 60.:
+	var end = end_of_water(z) + gap
+	var cap = end - absf(q.y)
+	if cap <= .0 or absf(q.x) < 60.:
 		return p
 	var dx = (absf(q.x) - 96.) * signf(q.x) if z == CITY else q.x - river(z, q.y)
 	var push = WIDTH + gap - absf(dx)
@@ -286,7 +288,11 @@ static func bank(z: int, p: Vector2, gap := .0) -> Vector2:
 	var along = absf(crossing) - (3.2 - gap)
 	if along <= .0:
 		return p
-	if along < minf(4.2, push):
+	# The walkable boundary includes the two ends of each watercourse.
+	# A step from dry ground should meet the closest edge, not a side bank.
+	if cap < minf(push, along):
+		q.y = signf(q.y) * end
+	elif along < minf(4.2, push):
 		q.y -= signf(crossing) * along
 	else:
 		q.x += push * (-1. if dx < .0 else 1.)

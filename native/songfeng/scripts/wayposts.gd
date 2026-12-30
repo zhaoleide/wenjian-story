@@ -86,6 +86,11 @@ func put(node, z: int, p: Vector2, y: float):
 	node.position = Vector3(p.x, Atlas.level(z, p) + y, p.y)
 
 
+func hide_trail(zone: int):
+	if trails.has(zone):
+		trails[zone].hide()
+
+
 func restore(g):
 	for area in Atlas.FIELDS:
 		sync(g, area)
@@ -102,7 +107,7 @@ func sync(g, area = -1):
 	if lamps[z].visible:
 		put(lamps[z], z, w.location(z, Country.TALE), 1.16 + sin(g.clock * 1.773) * .147)
 		lamps[z].rotation.y = g.clock * .392
-	kings[z].visible = w.ready(z) and w.camp != Country.KING
+	kings[z].visible = w.ready(z) and (z != g.zone or w.camp != Country.KING)
 	if kings[z].visible:
 		put(kings[z], z, w.location(z, Country.KING), .0)
 	trails[z].visible = z == g.zone and w.walking()

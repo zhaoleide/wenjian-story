@@ -117,7 +117,7 @@ func can_fly(g, survey) -> bool:
 	if survey.can_answer(g) or not g.wild.available(g, i):
 		return false
 	var p = approach(g, i)
-	return g.pos.distance_to(p) > 3.1 and Atlas.suitable(g.zone, p)
+	return g.pos.distance_to(p) > 3.1 and Atlas.open_sky(g.zone, g.pos) and Atlas.can_land(g.zone, p)
 
 
 func compass(h, c: Vector2, yaw: float):
@@ -602,13 +602,21 @@ func detail(h, survey, x, y):
 			h.DIM,
 			h.TEXT
 		)
+	transport(h, x, y, fly, warp, "路石传送")
+
+
+func transport(h, x: float, y: float, fly: bool, warp: bool, label: String):
+	var covered = not fly and not Atlas.open_sky(h.g.zone, h.g.pos)
 	if fly:
 		h.button("overland", "御剑前往", Rect2(x, y + 689, 200 if warp else 408, 46), false, "F", 18)
+	elif covered:
+		h.words(Atlas.TAKEOFF_HINT, x + (100 if warp else 204), y + 712, 17, h.DIM, h.TEXT)
 	if warp:
+		var split = fly or covered
 		h.button(
 			"recall",
-			"路石传送",
-			Rect2(x + (208 if fly else 0), y + 689, 200 if fly else 408, 46),
+			label,
+			Rect2(x + (208 if split else 0), y + 689, 200 if split else 408, 46),
 			false,
 			"R",
 			18

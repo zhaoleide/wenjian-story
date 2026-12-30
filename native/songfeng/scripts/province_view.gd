@@ -217,8 +217,9 @@ func stones(r, z):
 		r.beacon(z, P.site(z, i), Vector3(1.337, .331, .065), .71)
 
 
-func sync(g):
-	if g.zone == P.CITY and lit != g.wild.town.lanterns:
+func sync(g, all_areas := false):
+	var city = all_areas or g.zone == P.CITY
+	if city and lit != g.wild.town.lanterns:
 		lit = g.wild.town.lanterns
 		for i in floating.size():
 			var visited = g.wild.town.done(i)
@@ -226,13 +227,19 @@ func sync(g):
 			marks[i].set_shader_parameter(
 				"tint", Vector3(.087, .753, .586) if visited else Vector3(1.56, .896, .334)
 			)
-	if g.zone == P.CITY:
+	if city:
 		var t = g.wild.town
 		floating[t.YARD].visible = t.done(t.YARD) and t.drill <= .0
-	if beacons.has(g.zone):
-		var book = g.wild.book(g.zone)
-		for i in beacons[g.zone]:
-			beacons[g.zone][i].visible = book.done(i)
+	if all_areas:
+		for z in beacons:
+			sync_field(z, g.wild.book(z))
+	elif beacons.has(g.zone):
+		sync_field(g.zone, g.wild.book(g.zone))
+
+
+func sync_field(z: int, book):
+	for i in beacons[z]:
+		beacons[z][i].visible = book.done(i)
 
 
 func quality(q):

@@ -148,14 +148,4 @@ func draw(h, survey):
 		h.button("go", "步行前往", Rect2(x, y + 625, 408, 49), true, "Enter", 19)
 	var fly = chart.can_fly(g, survey)
 	var recall = picked == 0 or t.done(picked)
-	if fly:
-		h.button("overland", "御剑前往", Rect2(x, y + 689, 200 if recall else 408, 46), false, "F", 18)
-	if recall:
-		h.button(
-			"recall",
-			"灯火传送",
-			Rect2(x + (208 if fly else 0), y + 689, 200 if fly else 408, 46),
-			false,
-			"R",
-			18
-		)
+	chart.transport(h, x, y, fly, recall, "灯火传送")

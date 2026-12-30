@@ -88,7 +88,7 @@ func possible(game) -> int:
 	if region < 0 or not Atlas.can_enter(region, game):
 		return -1
 	var offset = Atlas.local_point(region, at)
-	if not Atlas.suitable(region, offset):
+	if not Atlas.can_land(region, offset):
 		return -1
 	return region
 

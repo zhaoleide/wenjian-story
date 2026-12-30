@@ -228,8 +228,8 @@ func channel(r):
 		)
 
 
-func sync(g):
-	if g.zone == K:
+func sync(g, all_areas := false):
+	if all_areas or g.zone == K:
 		for i in posts:
 			posts[i].visible = g.wild.plain.done(i)
 

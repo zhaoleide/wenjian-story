@@ -91,7 +91,7 @@ const LETTERS = {
 		"温一壶茶",
 		"续一盏灯",
 		"茶烟升起，师姐的座位仍空着。",
-		"那夜，照水城又多亮了一扇窗。"
+		"那夜，照水镇又多亮了一扇窗。"
 	]
 }
 var chart = preload("res://scripts/stormchart.gd").new()

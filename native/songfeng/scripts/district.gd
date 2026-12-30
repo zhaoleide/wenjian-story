@@ -4,6 +4,13 @@ extends RefCounted
 const P = preload("res://scripts/provinces.gd")
 const Wards = preload("res://scripts/wards.gd")
 const CELL = 12.
+# Horizontal half extents of spans in watertown.py. The space underneath
+# stays walkable, so these must stay out of the navigation mask.
+const CANOPIES = {
+	"RiverGate": Vector2(10., 4.9),
+	"LanternArch": Vector2(7.35, 1.9),
+	"LightRope": Vector2(17.1, .42),
+}
 const FLORA = {
 	1: ["Bamboo", "Bamboo", "Bamboo", "Pine", "Maple"],
 	2: ["Wisteria", "Wisteria", "Maple", "Blossom", "MistCedar"],
@@ -123,6 +130,7 @@ var roads = []
 var paths = {}
 var obstacles = {}
 var boxes = {}
+var overhead = []
 var reserve_cells = {}
 var props = []
 var landmarks = {}
@@ -191,6 +199,15 @@ func room(p: Vector2, gap: float) -> bool:
 		if p.distance_squared_to(Vector2(row.x, row.y)) < (row.z + gap) * (row.z + gap):
 			return false
 	return free_ground(p, gap)
+
+
+func open_sky(p: Vector2) -> bool:
+	for row in overhead:
+		var local = (p - row[1]).rotated(row[3]).abs()
+		var delta = local - CANOPIES[row[0]] * row[2]
+		if maxf(delta.x, delta.y) < .85:
+			return false
+	return true
 
 
 func free_ground(p: Vector2, gap: float) -> bool:
@@ -275,6 +292,8 @@ func piece(model: String, p: Vector2, size := 1., yaw := .0, r := .0, drop := .0
 		index(terraces, p - span, p + span, Vector4(p.x, p.y, pad, base))
 		drop = -.13 if model != "Quay" else -.24
 	props.append([model, p, size, yaw, drop, tall])
+	if model in CANOPIES:
+		overhead.append(props.back())
 	if r > 0.:
 		block(p, r)
 

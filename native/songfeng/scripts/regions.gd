@@ -148,7 +148,7 @@ func register(place: Vector3, r: float, h: float):
 func clearance(p: Vector2) -> float:
 	var id = Vector2i((p / 12.).floor())
 	var span = p - Atlas.xz(Atlas.ORIGINS[Atlas.TOWN])
-	var top = 5.45 if absf(span.x) < 7.22 and absf(absf(span.y) - 6.45) < 1.72 else -.12
+	var top = 5.45 if Atlas.market_lights(span) else -.12
 	for item in levels.get(id, []):
 		var delta = p - Vector2(item.x, item.y)
 		var dist = delta.length() - item.z
@@ -503,6 +503,16 @@ func beacon(k: int, p: Vector2, tint: Vector3, scale0: float):
 			node.position.y = 5. * scale0
 		node.set_instance_shader_parameter("beam", float(i))
 	return parent
+
+
+# A pilot sees other districts before landing. Restore every persistent marker
+# on boot and character changes, then only update the local area each frame.
+func restore(g):
+	update_signs(g.relics)
+	frontier.show_caches(g.journal.secrets)
+	posts.restore(g)
+	plain.sync(g, true)
+	outlands.sync(g, true)
 
 
 func update_signs(mask: int):
