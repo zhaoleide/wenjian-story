@@ -9,6 +9,8 @@ TOOLS = Path(__file__).resolve().parent
 GAME = TOOLS.parents[1] / "native" / "songfeng"
 SUITES = {
     "sky_clearance": "SKY_CLEARANCE 0 failures",
+    "sky_codex": "SKY_CODEX 0 failures",
+    "sky_input": "SKY_INPUT 0 failures",
     "sky_world": "SKY_WORLD 0 failures",
     "sky_hosts": "SKY_HOSTS 0 failures",
     "mandate": "MANDATE 0 failures",

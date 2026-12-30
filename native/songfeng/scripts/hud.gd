@@ -15,6 +15,7 @@ var starboard = preload("res://scripts/starboard.gd").new()
 var schools = preload("res://scripts/schools.gd").new()
 var folio = preload("res://scripts/folio.gd").new()
 var survey = preload("res://scripts/survey.gd").new()
+var voyage = preload("res://scripts/sky_chart.gd").new()
 var travel = preload("res://scripts/travel_ui.gd").new()
 const TRIAL = preload("res://scripts/trial.gd")
 const WHITE = Color("#fff8e7")
@@ -839,6 +840,8 @@ func _draw():
 			combat()
 		"map":
 			travel.chart(self)
+		"heaven", "islands":
+			voyage.draw(self)
 		"soar":
 			travel.air(self)
 		"gear":
@@ -914,28 +917,30 @@ func home():
 		draw_circle(Vector2(center + 151, middle + 280), 5.1, ROSE)
 	var y = middle + 406.
 	slot(Rect2(center - 302, y - 54, 604, 109), Color("#071c2bda"), Color(CHARGE, .45), 11)
-	words("1.7  人间万灯", center - 282, y - 26, 20, CHARGE, BRUSH, -1)
+	words("1.8  九霄仙途", center - 282, y - 26, 20, CHARGE, BRUSH, -1)
 	words("独立试玩   ·   不写存档", center + 282, y - 26, 16, WHITE, TEXT, 1)
-	for n in 7:
-		var x = center - 292 + n * 84
-		var box = Rect2(x, y - 3, 79, 45)
+	for n in 8:
+		var x = center - 292 + n * 73.6
+		var box = Rect2(x, y - 3, 69, 45)
 		var hot = zone(
-			["stormfield", "stormvault", "scenic", "disaster", "mirrors", "plain", "journey"][n], box
+			["stormfield", "stormvault", "scenic", "disaster", "mirrors", "plain", "journey", "celestial"][n],
+			box
 		)
 		slot(
 			box,
-			Color("#31587a") if hot else Color("#133b4a") if n == 6 else Color("#102841"),
-			GOLD if hot or n == 6 else Color(CHARGE, .731)
+			Color("#31587a") if hot else Color("#133b4a") if n == 7 else Color("#102841"),
+			GOLD if hot or n == 7 else Color(CHARGE, .731)
 		)
 		words(
-			["雷台", "地宫", "游历", "星灾", "问心", "雷原", "全境"][n],
+			["雷台", "地宫", "游历", "星灾", "问心", "雷原", "全境", "仙界"][n],
 			x + 23,
 			y + 19.5,
 			17,
-			GOLD if n == 6 else WHITE,
+			GOLD if n == 7 else WHITE,
 			BRUSH
 		)
-		keycap(str(n + 1), x + 59, y + 19.5, hot)
+		keycap(str(n + 1), x + 54, y + 19.5, hot)
+	shortcut("heaven", "仙界", "F6", width - 1032, 51, 112)
 	shortcut("hunts", "星灾", "F5", width - 909, 51, 112)
 	shortcut("volumes", "存档" + app.archives.NAMES[app.archives.current], "F2", 430, height - 49, 137)
 	shortcut("flight", "巡游", "P", 302, height - 49, 113.)
@@ -1028,8 +1033,11 @@ func compass():
 	var north = c + Vector2.UP.rotated(yaw) * r
 	draw_circle(north, 10., VOID)
 	words("北", north.x, north.y, 13, GOLD, HEAVY)
+	var scale0 = 3.443
+	if g.zone in Atlas.Isles.FIELDS:
+		scale0 = voyage.compass(self,c,yaw)
 	for s in g.foes:
-		var p = c + ((s.pos - g.pos).rotated(yaw) * 3.443).limit_length(55.32)
+		var p = c + ((s.pos - g.pos).rotated(yaw) * scale0).limit_length(55.32)
 		if s.species == 2:
 			diamond(p.x, p.y, 8., GOLD)
 			diamond(p.x, p.y, 4., Color("#e24539"))
@@ -1043,7 +1051,7 @@ func compass():
 		slot(Rect2(mark - Vector2(7., 5.), Vector2(14, 10)), VOID, JADE, 2.)
 		stroke(mark.x - 6., mark.y - 1., mark.x + 6., mark.y - 1., JADE)
 		diamond(mark.x, mark.y, 2.58, GOLD, 1.14)
-	if Atlas.expanded(g.zone):
+	if Atlas.expanded(g.zone) and not Atlas.celestial(g.zone):
 		survey.compass(self, c, yaw)
 	var ahead = g.face.rotated(yaw)
 	var side = ahead.orthogonal()
@@ -1079,6 +1087,9 @@ func compass():
 		)
 		return
 	words(g.rite.title() if g.rite.active() else Atlas.name_of(g.zone), x, 47, 26, WHITE, BRUSH, 1)
+	if Atlas.celestial(g.zone):
+		voyage.tracker(self, x, c, yaw)
+		return
 	if g.incursion.active():
 		var f = g.incursion
 		var best = g.hunts.best[f.index]
@@ -1426,25 +1437,37 @@ func icons():
 	shortcut("gear", "装备", "B", 36, y, 112)
 	shortcut("photo", "赏鉴", "T", 158, y, 112)
 	shortcut("pause", "设置", "Esc", 280, y, 137)
-	shortcut("soar", "御剑", "F", 427, y, 112)
+	shortcut("soar", "落剑" if g.cloud.flying else "御剑", "F", 427, y, 112)
 	shortcut("map", "地图", "M", 170, 182, 112)
 	shortcut("arts", "修行", "N", 294, 182, 112)
 	shortcut("report", "战报", "C", width - 402, 194, 112)
 	shortcut("journal", "妖录", "O", width - 278, 194, 112)
-	shortcut("flight", "巡游", "P", width - 154, 194, 112)
-	shortcut("story", "结局" if g.rite.active() and g.result == 1 else "归灯", "/", width - 402, 241, 112)
-	if folio.pending(g):
+	if g.zone in Atlas.Isles.HALLS:
+		shortcut("heaven", "仙界", "F6", width - 154, 194, 112)
+	else:
+		shortcut("flight", "巡天" if g.zone in Atlas.Isles.FIELDS else "巡游", "P", width - 154, 194, 112)
+	shortcut(
+		"story",
+		"天书" if Atlas.celestial(g.zone) else "结局" if g.rite.active() and g.result == 1 else "归灯",
+		"/",
+		width - 402,
+		241,
+		112
+	)
+	if not Atlas.celestial(g.zone) and folio.pending(g):
 		draw_circle(Vector2(width - 303, 225), 4.7, ROSE)
 	shortcut("fashion", "时装", "9", width - 278, 241, 112)
 	shortcut(
 		"hunts",
 		"星灾",
 		"F5",
-		width - 154 if g.zone not in Atlas.FIELDS or g.isolated() else width - 402,
-		241 if g.zone not in Atlas.FIELDS or g.isolated() else 288,
+		width - 154 if not Atlas.roaming(g.zone) or g.isolated() else width - 402,
+		241 if not Atlas.roaming(g.zone) or g.isolated() else 288,
 		112
 	)
-	if g.zone in Atlas.FIELDS and not g.isolated():
+	if g.zone in Atlas.Isles.FIELDS:
+		shortcut("visit", "岛图", "Y", width - 154, 241, 112)
+	elif g.zone in Atlas.FIELDS and not g.isolated():
 		shortcut("visit", "寻踪", "Y", width - 154, 241, 112)
 		if g.wild.ready(g.zone):
 			draw_circle(Vector2(width - 56, 225), 4.7, ROSE)
@@ -1457,6 +1480,9 @@ func icons():
 
 
 func mission():
+	if Atlas.celestial(g.zone):
+		voyage.mission(self)
+		return
 	if g.duel.active():
 		var i = g.duel.index
 		var task = "问心试剑" if app.campaign.is_empty() else "独立试玩  ·  不存档"
@@ -1597,7 +1623,15 @@ func hunt_button(y: float):
 	draw_arc(Vector2(sigil, y), 10., time, TAU - .832 + time, 36, JADE if active else GOLD, 1.72, true)
 	diamond(sigil, y, 4.628, JADE if active else GOLD)
 	words(
-		"停止寻路" if g.wild.walking() else "巡猎中" if g.patrol.active() else "自动修行中" if active else "自动修行",
+		(
+			"巡天中"
+			if g.cloud.cruising
+			else (
+				"停止寻路"
+				if g.wild.walking()
+				else "巡猎中" if g.patrol.active() else "自动修行中" if active else "自动修行"
+			)
+		),
 		cx - 2,
 		y,
 		20,

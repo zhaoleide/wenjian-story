@@ -23,6 +23,7 @@ const KINDS = {
 	"judgment": 13
 }
 
+const I = Atlas.Isles
 var sky = preload("res://scripts/soar.gd").new()
 var map_return = "home"
 var next_port = 0
@@ -435,6 +436,7 @@ func install(g, save, report):
 	hud.book = preload("res://scripts/collection.gd").new()
 	hud.survey = preload("res://scripts/survey.gd").new()
 	hud.travel = preload("res://scripts/travel_ui.gd").new()
+	hud.voyage = preload("res://scripts/sky_chart.gd").new()
 	hud.folio = preload("res://scripts/folio.gd").new()
 	hud.can_rise = g.ready()
 	ledger = report
@@ -560,6 +562,63 @@ func challenge(i: int, automatic: bool):
 	introduction.begin(self)
 
 
+func visit_sky():
+	if mode != "home":
+		return
+	campaign = {"game": game, "profile": profile, "ledger": ledger, "celestial": true}
+	var guest = Album.new()
+	guest.allow = false
+	guest.options = profile.options.duplicate(true)
+	var visitor = Trial.new()
+	visitor.level = 95
+	visitor.realm = 4
+	visitor.relics = 7
+	visitor.immortal.guest = true
+	visitor.wild.silk = 60
+	visitor.fashion.wear(visitor, 5, Trial.Fashion.FRESH)
+	visitor.arts.training.fill(4)
+	visitor.funds = 2000
+	for family in [10, 11, 12]:
+		visitor.funds += visitor.price(4, family) * 4
+		visitor.seals[family] = 60
+		for part in 4:
+			visitor.craft(part, 4, family)
+	visitor.wear_set(12, 4)
+	install(visitor, guest, Ledger.new())
+	start(false, 15)
+	hud.notice("仙界试玩    ·    Y 选岛    P 自动巡天    M 换地图", 4.)
+
+
+func sky_chart(site = -1, local = false):
+	if mode == "gear":
+		resume_game()
+	if mode == "explore":
+		resume_game()
+	if (
+		mode not in ["home", "play", "map", "heaven", "islands"]
+		or mode == "map" and (map_return == "soar" or hud.travel.editor.shown)
+	):
+		return
+	hud.voyage.open(self, site, local)
+
+
+func navigate_sky(site: int, auto: bool):
+	if site not in I.ZONES or not Atlas.can_enter(site, game):
+		return
+	if game.revive > .0:
+		return
+	if game.wild.town.drill > .0:
+		game.end_drill()
+		sync(.0)
+	if mode == "heaven":
+		game.set_ordeal(hud.voyage.hard)
+	start(auto, site)
+	if site in I.FIELDS:
+		hud.notice("F 御剑    ·    Y 选岛    ·    P 自动巡天", 3.54)
+	else:
+		hud.notice("限时三关    ·    首领半血时进入金色法阵", 3.54)
+
+
 func open_panel(panel: String, tab = "gear"):
 	if mode != "home" and mode != "play":
 		return
@@ -598,7 +657,12 @@ func open_panel(panel: String, tab = "gear"):
 		hero.scale = Vector3.ONE
 		hero.rotation.x = 0.
 		hero.rotation.z = 0.
-		hero.position.y = Atlas.world(game.zone, game.pos, .002).y
+		hero.position.y = Atlas.world(game.zone, game.pos, .002 + game.cloud.lift).y
+		if land.aerie.visible:
+			land.aerie.sword.hide()
+			land.aerie.tail.hide()
+			land.aerie.seal.hide()
+			land.aerie.symbol.hide()
 		art_pick = 0
 		show_animation("Idle", 1., true)
 		anim.advance(.472)
@@ -620,6 +684,9 @@ func open_panel(panel: String, tab = "gear"):
 
 
 func resume_game():
+	if mode in ["heaven", "islands"]:
+		hud.voyage.close(self)
+		return
 	if mode == "hunts":
 		hud.starboard.close()
 	if mode == "photo" and studio.leave(self):
@@ -643,6 +710,8 @@ func resume_game():
 		actors.visible = true
 		blades.visible = true
 		hero.transform = initial_pose
+		if land.aerie.visible:
+			land.aerie.wave(game, hero)
 		camera.recover()
 		if anim.has_animation(saved_clip):
 			show_animation(saved_clip, saved_speed if saved_speed > .0 else 1., true)
@@ -656,6 +725,9 @@ func resume_game():
 
 
 func chart(port = -1):
+	if port < 0 and Atlas.celestial(game.zone):
+		sky_chart()
+		return
 	if mode == "gear":
 		resume_game()
 	if mode not in ["home", "play", "soar"]:
@@ -671,6 +743,14 @@ func chart(port = -1):
 
 
 func lift(port = -1, instant = false):
+	if Atlas.celestial(game.zone):
+		if mode == "map" and Atlas.open(port, game) and game.revive <= .0:
+			game.journal.ordeal = pending_ordeal
+			start(false, Atlas.DISTRICTS[port], Atlas.STOPS[port])
+		elif mode == "play":
+			if not game.cloud.toggle(game):
+				hud.notice("请在岛上或桥面落剑" if game.cloud.flying else "暂时无法御剑", 1.76)
+		return
 	if port >= 0 and not Atlas.open(port, game):
 		return
 	if instant and (port < 0 or not game.realm_mask & (1 << Atlas.DISTRICTS[port])):
@@ -707,6 +787,10 @@ func at_stone(i: int):
 	if mode != "explore" or not game.wild.warp(game, i):
 		return
 	resume_game()
+	recalled()
+
+
+func recalled():
 	game.lineage.pending.clear()
 	blades.wipe()
 	echo.wipe()
@@ -804,6 +888,10 @@ func tap(id: String):
 		return
 	if not KINDS.has(id):
 		song.play("tap", .207)
+	if mode in ["heaven", "islands"] and id not in ["stats", "window"]:
+		hud.voyage.tap(self, id)
+		hud.queue_redraw()
+		return
 	if mode == "photo" and studio.receive(self, id):
 		hud.queue_redraw()
 		return
@@ -844,6 +932,10 @@ func tap(id: String):
 			hud.book.receive("form" + str(rank))
 		return
 	match id:
+		"celestial":
+			visit_sky()
+		"heaven":
+			sky_chart()
 		"claim":
 			if game.duel.active() and game.result:
 				open_panel("gear", "realm")
@@ -883,7 +975,10 @@ func tap(id: String):
 				open_panel("archives")
 				archives.open(self)
 		"story":
-			open_panel("story")
+			if Atlas.celestial(game.zone):
+				sky_chart()
+			else:
+				open_panel("story")
 		"enter":
 			start(false)
 		"farm":
@@ -915,7 +1010,13 @@ func tap(id: String):
 		"photo":
 			open_panel("photo")
 		"flight":
-			open_panel("flight")
+			if game.zone in I.FIELDS:
+				if game.cloud.sweep(game):
+					hud.notice("正在御剑巡天    U 停止" if game.cloud.cruising else "巡天结束", 1.86)
+			elif game.zone in I.HALLS:
+				tap("auto")
+			else:
+				open_panel("flight")
 		"soar":
 			lift()
 		"land":
@@ -942,7 +1043,9 @@ func tap(id: String):
 					open_panel("explore")
 					hud.survey.open(game)
 		"visit":
-			if mode == "play" and game.zone in Atlas.FIELDS and not game.isolated():
+			if mode == "play" and game.zone in I.FIELDS:
+				sky_chart(game.zone, true)
+			elif mode == "play" and game.zone in Atlas.FIELDS and not game.isolated():
 				open_panel("explore")
 				hud.survey.open(game)
 			elif mode == "play" and smith():
@@ -1114,8 +1217,17 @@ func _input(e):
 		if mode == "hunts" and key not in [KEY_F3, KEY_F11]:
 			hud.starboard.key(self, key)
 			return
+		if mode in ["heaven", "islands"] and key not in [KEY_F3, KEY_F11]:
+			hud.voyage.key(self, key)
+			return
+		if key == KEY_F6 and mode in ["home", "play", "map", "gear", "explore"]:
+			sky_chart()
+			return
 		if key == KEY_F5 and mode in ["home", "play", "map"]:
 			tap("hunts")
+			return
+		if mode == "home" and key == KEY_8:
+			tap("celestial")
 			return
 		if mode == "home" and key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7]:
 			tap(
@@ -1125,7 +1237,14 @@ func _input(e):
 			)
 			return
 		if mode == "play" and not campaign.is_empty() and key in [KEY_LEFT, KEY_RIGHT]:
-			if campaign.get("plain", false):
+			if game.immortal.guest and Atlas.celestial(game.zone):
+				navigate_sky(
+					I.ZONES[posmod(
+						I.ZONES.find(game.zone) + (1 if key == KEY_RIGHT else -1), I.ZONES.size()
+					)],
+					false
+				)
+			elif campaign.get("plain", false):
 				tap("visit")
 			elif campaign.get("mirrors", false):
 				tap("realm")
@@ -1631,7 +1750,7 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 	var step = camera.cinema.step(dt) if mode == "play" else dt
 	if mode == "hunts":
 		hud.starboard.advance(dt)
-	if mode not in ["pause", "map", "report", "explore", "story", "schools", "hunts"]:
+	if mode not in ["pause", "map", "report", "explore", "story", "schools", "hunts", "heaven", "islands"]:
 		age += step
 		land.wind(age)
 		if (

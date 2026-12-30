@@ -23,7 +23,8 @@ func chart(h):
 	var target = app.next_port
 	var site = Atlas.DISTRICTS[target]
 	var guide = Atlas.next_stop(g)
-	var here = origin + project(app.hero.position)
+	var from_sky = Atlas.celestial(g.zone)
+	var here = origin + project(Atlas.origin(Atlas.TOWN) if from_sky else app.hero.position)
 	var where = origin + project(Atlas.destination(target))
 	var hard = app.pending_ordeal
 	var clears = g.journal.ordeals if hard else g.journal.wins
@@ -36,14 +37,19 @@ func chart(h):
 	if app.map_return != "soar":
 		h.shortcut("patrol", "巡猎", "R", left + 149, top + 24, 110.)
 		if not editor.shown:
-			h.shortcut("hunts", "星灾", "F5", left + 555, top + 24, 110.)
+			h.shortcut("hunts", "星灾", "F5", left + 539, top + 24, 99.)
+			h.shortcut("heaven", "仙界", "F6", left + 648, top + 24, 107.)
 	h.studs(left + 407, top + 23, 135, 111)
 	h.words("人 间 山 海 图", left + 407, top + 23, 30, h.GOLD, h.BRUSH)
 	h.words(
-		("天劫" if hard else "人间") + "印   %d / 14" % g.journal.total(hard),
-		left + 815,
+		(
+			("%d/14 印" % g.journal.total(hard))
+			if app.map_return != "soar"
+			else ("天劫" if hard else "人间") + "印   %d / 14" % g.journal.total(hard)
+		),
+		left + 829,
 		top + 26,
-		17,
+		16,
 		h.JADE,
 		h.HEAVY,
 		1
@@ -131,7 +137,7 @@ func chart(h):
 	var visited = g.realm_mask & (1 << site) != 0
 	h.stroke(x, top + 470, right, top + 470, Color(h.GOLD, .42))
 	h.words(Atlas.ROUTES[target], x, top + 499, 24, h.GOLD, h.BRUSH, -1)
-	var hint = "%d 米" % distance if unlocked else Atlas.gate(site, g)
+	var hint = ("跨界传送" if from_sky else "%d 米" % distance) if unlocked else Atlas.gate(site, g)
 	h.words(hint, right, top + 499, 17, h.DIM if unlocked else h.ROSE, h.HEAVY, 1)
 	h.words(Atlas.GUIDES[target], x, top + 534, 17, h.WHITE, h.TEXT, -1)
 	var line = "抵达后按 Y 进入铸剑坊" if target == 8 else "城内休战，可在铸剑坊消耗灵玉和印记定制装备"
@@ -154,7 +160,9 @@ func chart(h):
 	elif site == 0:
 		trail = "当前最高层数   %d" % g.best
 	h.words(trail, x, top + 599, 16, h.DIM, h.TEXT, -1)
-	if unlocked:
+	if unlocked and from_sky:
+		h.button("engage", "返回人间", Rect2(x, top + 636, 257, 57), true, "Enter", 19)
+	elif unlocked:
 		h.button("engage", "御剑", Rect2(x, top + 636, 164, 57), true, "Enter", 19)
 		if visited:
 			h.button("warp", "传送", Rect2(x + 174, top + 636, 104, 57), false, "", 19)
@@ -162,13 +170,16 @@ func chart(h):
 			h.words("初访御剑", x + 226, top + 665, 16, h.DIM)
 	else:
 		h.words("尚未开放", x + 135, top + 665, 20, h.ROSE, h.BRUSH)
-	h.button("soar", "自由飞行", Rect2(right - 126, top + 636, 126, 57), false, "F", 17)
+	if from_sky:
+		h.button("back", "取消", Rect2(right - 126, top + 636, 126, 57), false, "", 17)
+	else:
+		h.button("soar", "自由飞行", Rect2(right - 126, top + 636, 126, 57), false, "F", 17)
 	var wish = g.journal.target(site)
 	if wish >= 0:
 		var msg = "定向寻%s    ·    再胜 %d 次必得，品质随机" % [g.EQUIPMENT[wish], g.journal.remaining(site, hard)]
 		h.words(msg, x + 207, top + 724, 16, h.GOLD, h.HEAVY)
 	else:
-		h.words("飞行中按 WASD 接手，Esc 返回起点", x + 207, top + 724, 15, h.DIM)
+		h.words("先返回人间，再自由御剑飞行" if from_sky else "飞行中按 WASD 接手，Esc 返回起点", x + 207, top + 724, 15, h.DIM)
 
 
 func labels(h, air: bool, occupied: Array = []):
