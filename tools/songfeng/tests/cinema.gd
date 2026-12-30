@@ -33,9 +33,18 @@ func transitions(g, lens, track):
 		not track.lockout.has("quake") and track.collision_until <= track.phase,
 		"arrival resets sound gates"
 	)
+	var playing = track.players.filter(func(p): return p.playing)
+	check(
+		(
+			playing.all(func(p): return p.stream in [track.library.gust, track.library.jade])
+			and playing.filter(func(p): return p.stream == track.library.jade).size() == 1
+		),
+		"first arrival silences combat and rings one lantern"
+	)
+	app.start(false, 4)
 	check(
 		track.players.all(func(p): return not p.playing or p.stream == track.library.gust),
-		"arrival silences the last encounter"
+		"lit streets silence the last encounter without ringing again"
 	)
 	check(
 		track.day.playing and track.air.playing and "gust" in track.lockout, "keep music, wind and arrival"
@@ -157,10 +166,8 @@ func run():
 		for i in 20:
 			track.contact(e)
 		check(track.lockout.has("clash"), "metallic resonator")
-		check(
-			track.players.filter(func(n): return n.stream == track.library.get("clash")).size() <= 1,
-			"mass event cap"
-		)
+		var clashes = track.players.filter(func(n): return n.playing and n.stream == track.library.clash)
+		check(clashes.size() == 1, "mass event cap")
 		track.sounds = false
 		track.lockout.clear()
 		track.contact(e)

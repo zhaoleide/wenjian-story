@@ -67,7 +67,41 @@ func crossings():
 			check(pilot.landing == z, "far landing " + str(z))
 
 
+func sandstone():
+	# Coming to rest between two adjacent stone spires must leave an
+	# immediate way back out, whichever side we approached from.
+	var g = veteran()
+	g.start(false, 9)
+	var w = g.wild
+	var layout = A.District.at(9)
+	for s in [-1., 1.]:
+		for j in 3:
+			var rock = Vector2(s * (13. + j * 7.6), -70. + j * 5.121)
+			var spacing = Vector2(s * 7.6, 5.121)
+			for side in [-1., 1.]:
+				var normal0 = spacing.orthogonal().normalized() * side
+				var contact = rock + spacing * .5
+				g.pos = g.border(contact + normal0 * .32)
+				var label = str([s, j, side])
+				check(layout.free_ground(g.pos, -.00015), "both spires clear " + label)
+				check((g.pos - contact).dot(normal0) >= .32, "same side of spires " + label)
+				var ok = w.guide(g, 14)
+				check(ok, "leave the cleft " + label)
+				if ok:
+					for frame in 2150:
+						w.move(g, .04)
+						if not w.walking():
+							break
+					check(
+						w.camp == 14 and not w.walking() and g.pos.distance_to(w.location(9, 14)) < .15,
+						"reach the fort " + label
+					)
+					g.foes.clear()
+					g.events.clear()
+
+
 func _initialize():
+	sandstone()
 	bounds()
 	crossings()
 	print("GEOGRAPHY ", failures.size(), " failures")

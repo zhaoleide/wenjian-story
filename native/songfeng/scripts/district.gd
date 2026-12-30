@@ -157,13 +157,34 @@ func free_ground(p: Vector2, gap: float) -> bool:
 	return true
 
 
+# A radial push from one crag can end inside its neighbour. Resolve the two
+# contacts at their nearer intersection so the next path can start at once.
+static func slide_circle(p: Vector2, center: Vector2, radius: float, nearby: Array) -> Vector2:
+	var delta = p - center
+	var result = center + (Vector2.DOWN if delta.is_zero_approx() else delta.normalized()) * radius
+	for other in nearby:
+		var point = Vector2(other.x, other.y)
+		if point == center or result.distance_squared_to(point) >= other.z * other.z:
+			continue
+		var span = point.distance_to(center)
+		if span <= absf(radius - other.z) or span >= radius + other.z:
+			continue
+		var axis = (point - center) / span
+		var depth = (radius * radius - other.z * other.z + span * span) / (2. * span)
+		var side = axis.orthogonal()
+		if delta.dot(side) < 0.:
+			side = -side
+		return center + axis * depth + side * sqrt(maxf(.0, radius * radius - depth * depth))
+	return result
+
+
 func slide(p: Vector2) -> Vector2:
 	var id = key(p)
-	for row in obstacles.get(id, []):
+	var nearby = obstacles.get(id, [])
+	for row in nearby:
 		var center = Vector2(row.x, row.y)
-		var delta = p - center
-		if delta.length_squared() < row.z * row.z:
-			p = center + (Vector2.DOWN if delta.is_zero_approx() else delta.normalized()) * row.z
+		if p.distance_squared_to(center) < row.z * row.z:
+			p = slide_circle(p, center, row.z, nearby)
 	for row in boxes.get(id, []):
 		var delta = p - row[0]
 		var depth = row[1] - delta.abs()
