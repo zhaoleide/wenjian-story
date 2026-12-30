@@ -117,6 +117,8 @@ func sow(regions, k: int):
 	for x in range(-65, 66):
 		for z in range(-42, 66):
 			var p = Vector2(x + rng.randf_range(-.43, .43), z + rng.randf_range(-.43, .43)) * 1.191
+			if k in Atlas.P.POOLS and Atlas.P.pool_distance(k, p) < 10.23:
+				continue
 			var margin = Atlas.edge(k, p) - p.length()
 			if margin < .14 or (p.y > 37 and p.distance_to(Atlas.Country.site(k, 3)) < 12.):
 				continue

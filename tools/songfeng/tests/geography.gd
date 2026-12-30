@@ -100,7 +100,35 @@ func sandstone():
 					g.events.clear()
 
 
+func crossings_in_townships():
+	var g = veteran()
+	for z in [2, 6]:
+		var at = Vector2(.73, -39.806) if z == 2 else Vector2(0, -46)
+		check(A.P.shore(z, at) < .1, "water beneath the original " + ("barge" if z == 2 else "arch"))
+		check(not A.suitable(z, at + Vector2.DOWN * 6.), "no landing in pool " + str(z))
+		g.start(false, z)
+		var u = Vector2.from_angle(.147)
+		var a = at - u * 22.
+		var b = at + u * 22.
+		var line = g.wild.path.plan(z, a, b)
+		check(not line.is_empty() and line[-1].distance_to(b) < .01, "path around water " + str(z))
+		if z == 2:
+			check(line.size() > 1, "detour around barge")
+			continue
+		check(line.size() == 1, "uninterrupted path across moon bridge")
+		var before = A.level(z, a)
+		var pt = a
+		for j in 221:
+			pt = g.border(a.lerp(b, j / 220.))
+			var h = A.level(z, pt)
+			check(pt.distance_to(a.lerp(b, j / 220.)) < .015, "on moon bridge")
+			check(absf(h - before) < .159, "smooth deck rise")
+			before = h
+		check(A.level(z, at) > A.level(z, a) + 4., "stand atop the arch")
+
+
 func _initialize():
+	crossings_in_townships()
 	sandstone()
 	bounds()
 	crossings()

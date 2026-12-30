@@ -117,6 +117,30 @@ func run():
 			dir * 24. + Vector3.UP * 4.7,
 			58.
 		)
+	# Additional views show the expanded riverbanks in the context of
+	# each area's original centre.
+	for z in A.P.WILD:
+		var p = A.P.channel(z, A.P.spacing(z) * (-1 if z % 2 == 0 else 1))
+		var across = Vector2.DOWN if z in A.P.SWAP else Vector2.RIGHT
+		var axis = Vector3(across.x, 0., across.y)
+		app.start(false, z, p - across * 11.2)
+		step(18)
+		await view(
+			"river%d" % z,
+			axis * (-8.) + axis.cross(Vector3.UP) * 5. + Vector3.UP * 6.2,
+			axis * 23. + Vector3.UP * 2.9,
+			61.
+		)
+		if z in [1, 5, 6]:
+			app.start(false, z, Vector2(0., -21.))
+			step(17)
+			await view("front%d" % z, Vector3(9., 6., 10.), Vector3(0., 4., -20.), 56.)
+	app.start(false, 6, Vector2(0., -46.))
+	step(6)
+	await view("crown", Vector3(-8.5, 4.85, -3.1), Vector3(9., -.7, 1.4), 63.)
+	app.start(false, 2, Vector2(4., -29.))
+	step(5)
+	await view("hull", Vector3(11., 3.9, 4.1), Vector3(-4., 1.7, -10.), 61.)
 	await app.song.release_audio()
 	app.queue_free()
 	for i in 3:

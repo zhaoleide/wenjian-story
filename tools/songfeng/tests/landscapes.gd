@@ -35,7 +35,19 @@ func run():
 			check(matched, "navigation matches all placed scenery " + str(z))
 			Paths.grids[z] = baked
 		var bridges = 0
+		var arches = 0
 		for node in region.find_children("*", "Node3D", true, false):
+			if node.scene_file_path.ends_with("/MoonBridge.glb"):
+				arches += 1
+				var span = node.find_children("*", "MeshInstance3D", true, false)
+				check(
+					not span.is_empty() and span.all(func(n): return n.material_override == app.land.deck),
+					"walkable MoonBridge"
+				)
+				for x in range(-12, 13):
+					var from_model = node.to_global(Vector3(x, sqrt(324. - x * x) - 13.09, 0))
+					var feet = Atlas.world(z, Atlas.local_point(z, from_model))
+					check(feet.distance_to(from_model) < .02, "footing on arch " + str(x))
 			if node.scene_file_path.ends_with("/RainSpan.glb"):
 				bridges += 1
 				var surface = node.find_child("Causeway", true, false)
@@ -47,6 +59,7 @@ func run():
 					"unbroken deck"
 				)
 				check(not app.land.lacquer.get_shader_parameter("walkable"), "roofs can still fade")
+		check(arches == (1 if z == 6 else 0), "arched crossing in the cherry valley")
 		check(bridges == (6 if z == 4 else 3), "river crossings on " + str(z))
 		for quality in 3:
 			app.land.quality(quality)

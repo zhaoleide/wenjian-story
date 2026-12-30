@@ -7,6 +7,14 @@ const WILD = [1, 2, 5, 6, 8, 9]
 const CITY = 4
 const HALF = Vector2(250, 200)
 const WIDTH = 9.5
+# Local backwaters below the painted barge and arched footbridge.
+const POOLS = {2: Vector2(.73, -39.806), 6: Vector2(0, -46)}
+const POOL_ANGLE = {2: .181, 6: .147}
+const POOL_HALF = {2: 10.8, 6: 10.4}
+const ARCH_SCALE = 1.674
+const ARCH_HEIGHT = .60
+const ARCH_LANE = 2.52
+const WATERLINE = -1.34
 const NAMES = {
 	1: ["听雨亭", "竹海径", "萤石滩", "鸣泉坞", "观瀑台", "碧篁岭", "卧虎坡", "青竹渡", "白鹭洲", "栖霞观", "问松峰", "竹涛惊梦"],
 	2: ["露华亭", "水镜湾", "沙鸥渚", "映星渡", "霞光岛", "飞花汀", "双月坡", "眠荷浦", "拾贝滩", "潮音阁", "望月崖", "蜃影浮光"],
@@ -218,13 +226,54 @@ static func channel(z: int, t: float, side: float = 1.) -> Vector2:
 	return Vector2(t, x) if z in SWAP else Vector2(x, t)
 
 
+static func pool_local(z: int, p: Vector2) -> Vector2:
+	return (p - POOLS[z]).rotated(-POOL_ANGLE[z])
+
+
+static func pool_offset(z: int, q: Vector2) -> Vector2:
+	return Vector2(q.x - clampf(q.x, -POOL_HALF[z], POOL_HALF[z]), q.y)
+
+
+static func pool_distance(z: int, p: Vector2) -> float:
+	return pool_offset(z, pool_local(z, p)).length()
+
+
+# MoonBridge has 24 straight planks cut from an 18 m radius circle.
+# Interpolate the plank ends just like the mesh in landscapes.py.
+static func arch_rise(x: float) -> float:
+	var u = minf(absf(x) / ARCH_SCALE, 12.)
+	var a = floorf(u)
+	var b = a + 1.
+	var rise = lerpf(sqrt(324. - a * a), sqrt(324. - b * b), u - a) - sqrt(180.)
+	return rise * ARCH_SCALE * ARCH_HEIGHT
+
+
 static func shore(z: int, p: Vector2) -> float:
 	var q = Vector2(p.y, p.x) if z in SWAP else p
 	var delta = absf(absf(q.x) - 96.) if z == CITY else absf(q.x - river(z, q.y))
-	return maxf(delta, absf(q.y) - end_of_water(z) + WIDTH)
+	var dist = maxf(delta, absf(q.y) - end_of_water(z) + WIDTH)
+	if z in POOLS and absf(p.x) < 56. and p.y < -15.:
+		dist = minf(dist, pool_distance(z, p))
+	return dist
 
 
 static func bank(z: int, p: Vector2, gap := .0) -> Vector2:
+	if z in POOLS and absf(p.x) < 30. and p.y < -23.:
+		var local = pool_local(z, p)
+		var off = pool_offset(z, local)
+		var distance0 = off.length()
+		var out = WIDTH + gap - distance0
+		if out <= .0:
+			return p
+		if z == 6:
+			var rail = absf(local.y) - ARCH_LANE + gap
+			if rail <= .0:
+				return p
+			if rail < out:
+				local.y -= signf(local.y) * rail
+				return POOLS[z] + local.rotated(POOL_ANGLE[z])
+		var normal0 = off / distance0 if distance0 > .0001 else Vector2.DOWN
+		return p + normal0.rotated(POOL_ANGLE[z]) * out
 	var swapped = z in SWAP
 	var q = Vector2(p.y, p.x) if swapped else p
 	if absf(q.y) > end_of_water(z) + gap or absf(q.x) < 60.:
@@ -248,6 +297,15 @@ static func height(z: int, p: Vector2, base: float) -> float:
 	if z == CITY:
 		return .0
 	var dist = p.length()
+	if z in POOLS and p.y < -2. and absf(p.x) < 48.:
+		var q0 = pool_local(z, p)
+		var r = pool_offset(z, q0).length()
+		if z == 6 and absf(q0.y) <= 3.25 and absf(q0.x) <= 12. * ARCH_SCALE:
+			return DECK[z] + arch_rise(q0.x)
+		if r <= 14.:
+			return DECK[z]
+		if dist < 50.:
+			return lerpf(DECK[z], base, smoothstep(15., 34., r))
 	if dist < 50.:
 		return base
 	var q = p * AXES[z]

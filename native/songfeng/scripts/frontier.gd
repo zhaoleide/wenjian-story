@@ -176,9 +176,20 @@ func valley(k: int):
 					put(k, "Tower", Vector2(s * 18.6, -45.), -1.476, -s * .216, 1.14)
 				put(k, "Pine", Vector2(s * 23., -41.7), -.76, -s * .17, 2.26)
 		6:
-			put(k, "MoonBridge", Vector2(2.21, -45.69), -1.14, -.147, 1.917)
+			var p0 = Atlas.P
+			var bridge = put(
+				k,
+				"MoonBridge",
+				p0.POOLS[k],
+				-4.91 * p0.ARCH_SCALE * p0.ARCH_HEIGHT,
+				-p0.POOL_ANGLE[k],
+				p0.ARCH_SCALE,
+				p0.ARCH_HEIGHT
+			)
+			for part in bridge.find_children("*", "MeshInstance3D", true, false):
+				part.material_override = regions.land.deck
 			for s in [-1, 1]:
-				var p = Vector2(s * 25., -46. + s * 3.3)
+				var p = Vector2(s * 30., -46. + s * 4.42)
 				put(k, "Quay", p, -1.15, 0., 2.32)
 				put(k, "Tower", p, -1.12, -s * .38, 1.413)
 				put(k, "Hall", p + Vector2(s * 11., 5.), -1.25, -s * .28, 1.372)
@@ -225,7 +236,7 @@ func valley(k: int):
 					rng.randf_range(.98, 2.141)
 				)
 		9:
-			put(k, "Crucible", Vector2(0, -52.), -1.4, 0., 2.29)
+			put(k, "Crucible", Vector2(0, -42.), -1.4, 0., 2.29)
 			for s in [-1, 1]:
 				for i in 4:
 					put(

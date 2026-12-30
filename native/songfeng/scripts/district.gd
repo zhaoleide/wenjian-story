@@ -294,25 +294,20 @@ func generate(zone: int):
 	# Tall skyline immediately behind the original central encampment.
 	match z:
 		1:
-			block(Vector2(.4, -40.), 6.1)
-			for s in [-1., 1.]:
-				block(Vector2(21. * s, -36.), 5.4)
+			# The waterfall, wheel and cliff share one plinth.
+			box(Vector2(0, -57.2), Vector2(26.2, 24.8))
 		2:
-			block(Vector2(0., -39.), 6.8)
 			block(Vector2(-23, -37), 2.5)
 		5:
-			block(Vector2(0, -44), 6.1)
-			for s in [-1., 1.]:
-				for j in 3:
-					block(Vector2(s * (10.67 + 9.76 * j), -41.82 + 3.68 * j), 3.98)
+			box(Vector2(0, -43.8), Vector2(34.7, 10.92))
 		6:
 			for s in [-1., 1.]:
-				block(Vector2(s * 25., -46. + s * 3.3), 5.4)
-				block(Vector2(s * 36., -41. + s * 3.3), 6.)
+				block(Vector2(s * 30., -46. + s * 4.42), 5.4)
+				block(Vector2(s * 41., -41. + s * 4.42), 5.35)
 		8:
-			block(Vector2(.32, -56.49), 14.8)
+			box(Vector2(.32, -56.49), Vector2(15.05, 9.46))
 		9:
-			block(Vector2(0, -52), 8.)
+			box(Vector2(0, -42.), Vector2(31.25, 9.45))
 			for s in [-1., 1.]:
 				for j in 4:
 					block(Vector2(s * (13. + j * 7.6), -70. + j * 5.121), 4.6)

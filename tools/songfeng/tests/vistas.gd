@@ -66,8 +66,23 @@ func run():
 					check(app.camera.transform.is_finite(), "camera")
 					frames += 1
 			if k in Atlas.FIELDS and k != 6:
+				# On the enlarged fields the old skyline now sits inside the
+				# coast. No footpath or landing can pass through its footprint.
 				var p = Atlas.xz(n.position)
-				check(p.length() >= Atlas.edge(k, p.normalized()) - .36, "off the play surface " + key)
+				if k == Atlas.Storm.ZONE:
+					check(p.length() >= Atlas.edge(k, p.normalized()) - .36, "off the play surface " + key)
+				else:
+					check(not Atlas.suitable(k, p), "no landing inside " + key)
+					check(Atlas.bound(k, p).distance_to(p) > 2., "no walking inside " + key)
+					check(
+						not g.wild.path.is_open(k, p + Vector2.UP * 19., p + Vector2.DOWN * 19.),
+						"detour " + key
+					)
+					if k == 2:
+						check(r.zones[k].has_node("Pool"), "pond beneath " + key)
+			if k == 6:
+				check(r.zones[k].has_node("Pool"), "water under arched bridge")
+				check(Atlas.level(k, Vector2(0, -46)) > 5., "walk to bridge crown")
 			if k in [0, 7, 12]:
 				var second = v.echoes[k].find_child(row[8], true, false)
 				var still = second.transform

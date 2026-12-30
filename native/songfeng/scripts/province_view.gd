@@ -5,7 +5,7 @@ const Atlas = preload("res://scripts/atlas.gd")
 const P = Atlas.P
 const Paths = preload("res://scripts/footpaths.gd")
 const FLOW = preload("res://shaders/river.gdshader")
-const WATERLINE = -1.34
+const WATERLINE = P.WATERLINE
 var water = {}
 var wheels = []
 var boats = []
@@ -40,6 +40,8 @@ func build(r):
 		water[z].set_shader_parameter("district", z)
 		for side in [-1., 1.] if z == P.CITY else [1.]:
 			channel(r, z, side)
+		if z in P.POOLS:
+			pool(r, z)
 		for row in plan.props:
 			var model = row[0]
 			var size = row[2]
@@ -83,6 +85,56 @@ func foliage(r, z, plan):
 			var q = p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(.0, 1.761)
 			var b = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(.74, 1.579))
 			r.plain.batch(r, model, q, Transform3D(b, Vector3(q.x, Atlas.level(z, q) - .036, q.y)), 43.)
+
+
+func pool(r, z):
+	# The baked basin clips this surface around the ends of the cove.
+	var water_mesh = MeshInstance3D.new()
+	water_mesh.name = "Pool"
+	var surface = PlaneMesh.new()
+	surface.size = Vector2((P.POOL_HALF[z] + P.WIDTH + .4) * 2., 2. * P.WIDTH + .8)
+	var data = surface.get_mesh_arrays()
+	var uv = PackedVector2Array()
+	for p in data[Mesh.ARRAY_VERTEX]:
+		uv.append(Vector2(p.z / 10., p.x))
+	data[Mesh.ARRAY_TEX_UV] = uv
+	water_mesh.mesh = ArrayMesh.new()
+	water_mesh.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+	water_mesh.material_override = water[z]
+	water_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water_mesh.position = Vector3(P.POOLS[z].x, P.DECK[z] + WATERLINE, P.POOLS[z].y)
+	water_mesh.rotation.y = -P.POOL_ANGLE[z]
+	r.zones[z].add_child(water_mesh)
+	# Vary the banks in patches. Reserve clear water along the hull and
+	# leave both ends of the bridge open for foot traffic.
+	var plants = RandomNumberGenerator.new()
+	plants.seed = 733 + z
+	var centre = P.POOLS[z]
+	for i in 38:
+		var a = TAU * (i + plants.randf_range(-.36, .36)) / 38.
+		var point = Vector2.from_angle(a) * Vector2(P.POOL_HALF[z] + P.WIDTH, P.WIDTH)
+		var edge = P.pool_offset(z, point)
+		var normal0 = edge.normalized()
+		var local = point - edge
+		if z == 6 and absf(normal0.y) < .52:
+			continue
+		for j in plants.randi_range(1, 4):
+			var kind = "Shoal" if j == 0 else "SilkLotus" if j == 1 and i % 3 == 0 else "GoldenReed"
+			var radius = plants.randf_range(8.2, 9.07)
+			var h = WATERLINE + .29
+			var size = plants.randf_range(.47, .84)
+			if kind == "SilkLotus":
+				radius = plants.randf_range(5.8, 7.57)
+				h = WATERLINE - .11
+				size = plants.randf_range(1.15, 1.73)
+			elif kind == "GoldenReed":
+				radius = plants.randf_range(8.76, 9.44)
+				h = -.69
+				size = plants.randf_range(1.4, 2.5)
+			var place = local + normal0 * radius + normal0.orthogonal() * plants.randf_range(-.93, .93)
+			var p = centre + place.rotated(P.POOL_ANGLE[z])
+			var b = Basis(Vector3.UP, plants.randf() * TAU).scaled(Vector3.ONE * size)
+			r.plain.batch(r, kind, p, Transform3D(b, Vector3(p.x, P.DECK[z] + h, p.y)), 46.)
 
 
 func channel(r, z, side):

@@ -254,6 +254,8 @@ func populate(k: int, model: String, full: int, cutoff: float, height: float):
 		if patch < -.37 and model != "Grass":
 			continue
 		var size = rng.randf_range(.55, 1.367) * height * (1. + .283 * patch)
+		if k in Atlas.P.POOLS and Atlas.P.pool_distance(k, p) < 10.16:
+			continue
 		var pivot = Vector3(p.x, ground(k, p) - .021, p.y)
 		var basis0 = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size)
 		var id = Vector2i((p / 18.).floor())

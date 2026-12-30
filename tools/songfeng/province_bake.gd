@@ -31,7 +31,8 @@ func plot(parent, center: Vector2):
 			var border = P.coast(z, p) - p.length()
 			var shore = P.shore(z, p)
 			var cutoff = smoothstep(.0, 8.3, -border)
-			var top = Atlas.level(z, p)
+			# Keep the stream bed below the raised wooden bridge.
+			var top = P.DECK[z] if z == 6 and P.pool_distance(z, p) <= 14. else Atlas.level(z, p)
 			var cut = 4.24 * (1. - smoothstep(6.7, 9.47, shore))
 			var h = top - cut - cutoff * (6.7 + maxf(.0, top))
 			vertices.append(Vector3(p.x, h, p.y))
