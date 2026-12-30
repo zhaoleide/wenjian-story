@@ -3,6 +3,8 @@ extends "res://scripts/progress.gd"
 ## Coordinates are metres on the X/Z plane. Every action uses simulation time.
 
 const Atlas = preload("res://scripts/atlas.gd")
+const Isles = Atlas.Isles
+const Rider = preload("res://scripts/skyrider.gd")
 const FieldFights = preload("res://scripts/field_fights.gd")
 const LIMIT = Atlas.LIMITS[0]
 const DURATION = 90.
@@ -125,6 +127,8 @@ class Spirit:
 			return 1.754
 		if vessel:
 			return 1.293
+		if Atlas.celestial(district) and species == 2:
+			return 2.01 if area_boss else 1.776 if district in Isles.HALLS else 1.547
 		if local_kind >= 9:
 			return [1.81, 1.43, 1.55][local_kind - 9]
 		if area_boss:
@@ -146,6 +150,8 @@ class Spirit:
 			return "keeper"
 		if vessel:
 			return "wisp"
+		if Atlas.celestial(district):
+			return "titan" if area_boss else Isles.RIGS[district - 15][species]
 		if local_kind != -1:
 			return Atlas.storm_models[local_kind][2]
 		return Atlas.models[skin()][appearance()][1]
@@ -193,6 +199,8 @@ var foes: Array[Spirit] = []
 var returns: Array[Dictionary] = []
 var cooldowns = []
 var thunder = Thunder.new()
+var cloud = Rider.new()
+var mandate = preload("res://scripts/mandate.gd").new()
 var vault = preload("res://scripts/vault.gd").new()
 var lineage = preload("res://scripts/lineage.gd").new()
 var duel = preload("res://scripts/duel.gd").new()
@@ -300,6 +308,8 @@ func title(kind: int) -> String:
 		)
 	if rite.active() and zone == 14:
 		return rite.BOSS if kind == QUEEN else rite.CELL
+	if zone in Isles.FIELDS and kind == QUEEN and wild.camp == Isles.LORD:
+		return Isles.LORDS[zone - 15]
 	if kind == QUEEN and wild.camp == Atlas.Country.KING:
 		return Atlas.Country.name_of(zone, wild.camp) + " · 游灵"
 	if zone == Atlas.Storm.ZONE:
@@ -318,7 +328,7 @@ func title(kind: int) -> String:
 func population() -> int:
 	if wild.special():
 		return 4 if wild.camp in [Atlas.Country.VAULT, Atlas.Storm.TEMPLE] else 1
-	return 14 if zone in Atlas.FIELDS else 10 if zone == 0 else 4
+	return 14 if Atlas.roaming(zone) else 10 if zone == 0 else 4
 
 
 func threshold() -> int:
@@ -391,7 +401,12 @@ func start(
 	hunts.reset()
 	lineage.reset()
 	wild.reset()
-	realm_mask |= 1 << zone
+	cloud = Rider.new()
+	mandate.reset()
+	if zone in Isles.FIELDS:
+		immortal.visit(zone, 0)
+	elif not Atlas.celestial(zone):
+		realm_mask |= 1 << zone
 	time_left = time_limit()
 	result = 0
 	attempt = 1
@@ -439,7 +454,7 @@ func start(
 	if zone == 4:
 		find_marks()
 		return true
-	if zone in Atlas.FIELDS and not isolated():
+	if Atlas.roaming(zone) and not isolated():
 		find_marks()
 		if arrival != Vector2.INF:
 			wild.landing(self)
@@ -518,6 +533,7 @@ func retry():
 	awakening.reset()
 	hunts.reset()
 	lineage.reset()
+	mandate.reset()
 	attempt += 1
 	wave += 1
 	time_left = time_limit()
@@ -543,6 +559,7 @@ func conclude(won: bool):
 		return
 	thunder.reset()
 	lineage.reset()
+	mandate.reset()
 	result = 1 if won else -1
 	if vault.stage >= 0:
 		vault.stage = 3
@@ -564,7 +581,8 @@ func conclude(won: bool):
 			story.score(rite.stage, elapsed0)
 			funds += jade
 	elif won:
-		dungeon_wins += 1
+		if not Atlas.celestial(zone):
+			dungeon_wins += 1
 		funds += jade
 		reward_first(elapsed0)
 		if zone == Atlas.SUMMIT and not journal.ordeal:
@@ -593,6 +611,8 @@ func conclude(won: bool):
 
 
 func border(p: Vector2) -> Vector2:
+	if zone in Isles.FIELDS and cloud.flying:
+		return Isles.air(p)
 	if isolated() and zone in Atlas.FIELDS:
 		p = p.limit_length(19.8)
 	return p.limit_length(LIMIT) if zone == 0 else Atlas.bound(zone, p)
@@ -640,12 +660,16 @@ func spawn(slot: int):
 		s.species = RARE
 	else:
 		s.species = WICK if (slot + wave) % 3 == 0 else FOX
+	if zone == 20 and count >= 4 and not big:
+		s.species = ELITE
 	if zone == Atlas.Storm.ZONE:
 		s.local_kind = wild.plain.variant(wild.camp, s.species)
 	elif zone in Atlas.P.WILD:
 		s.form = FieldFights.model(zone, wild.camp, s.species)
 		s.area_boss = big and wild.camp in Atlas.Storm.CHALLENGES
-	var outdoors = zone in Atlas.FIELDS
+	elif zone in Isles.FIELDS:
+		s.area_boss = big and wild.camp == Isles.LORD
+	var outdoors = Atlas.roaming(zone)
 	var spots = Atlas.WILD_ORIGINS if outdoors else HOMES
 	var center = Vector2(0., -5.) if big else spots[slot % spots.size()]
 	if not big and not dungeon() and slot >= spots.size():
@@ -752,6 +776,7 @@ func focus(s: Spirit, chase: bool):
 	selected = nearest() if s and s.veiled else s
 	pursuing = chase and selected != null
 	if chase:
+		cloud.cancel()
 		wild.cancel()
 		patrol.stop()
 		auto_hunt = false
@@ -770,10 +795,11 @@ func lock_next():
 
 
 func set_auto(value: bool):
+	cloud.cancel()
 	wild.cancel()
 	awakening.current = -1
 	auto_hunt = value and zone != 4
-	if auto_hunt and zone in Atlas.FIELDS and not isolated():
+	if auto_hunt and Atlas.roaming(zone) and not isolated():
 		wild.resume(self)
 	if not auto_hunt:
 		patrol.stop()
@@ -880,6 +906,8 @@ func end_drill():
 
 
 func press(action: int, heading = Vector2.ZERO):
+	if wild.walking():
+		cloud.cancel()
 	wild.cancel()
 	if (
 		result
@@ -1008,6 +1036,7 @@ func can_hit(s: Spirit) -> bool:
 	return (
 		s.hp > 0
 		and not s.veiled
+		and not mandate.sealed(s)
 		and (s.guardian < 0 or s.hp > incursion.floor_hp(s))
 		and (s.mirror < 0 or s.hp > duel.floor_hp(s))
 		and (not s.keeper or s.hp > rite.floor_hp(s))
@@ -1037,7 +1066,7 @@ func hit(
 			mult *= 1.28
 		elif complete(11):
 			mult *= 1.36
-	if source >= Thunder.BOLT and complete(12):
+	if (source >= Thunder.BOLT or source == mandate.SOURCE) and complete(12):
 		mult *= 1.36
 	if source > 0 and complete(8):
 		mult *= 1.2
@@ -1053,13 +1082,20 @@ func hit(
 		amount = mini(amount, spirit.hp - rite.floor_hp(spirit))
 		if amount <= 0:
 			return {}
+	var gate = mandate.threshold(self, spirit)
+	if gate:
+		amount = mini(amount, spirit.hp - gate)
 	var dealt = mini(spirit.hp, amount)
 	spirit.hurt = .161
 	if spirit.dummy:
 		wild.town.damage += dealt
 	else:
 		spirit.hp = maxi(0, spirit.hp - amount)
-	if source not in [3, 8, Thunder.SKY]:
+	if gate and spirit.hp == gate:
+		mandate.bind(self, spirit)
+	if source >= Thunder.BOLT:
+		mandate.call_storm(self, spirit)
+	if source not in [3, 8, Thunder.SKY, mandate.SOURCE]:
 		power = minf(100., power + 5.)
 	if not spirit.dummy and spirit.species != QUEEN and spirit.warning == 0.:
 		spirit.dazed = maxf(spirit.dazed, (.244 if chain == 3 else .126) if source == 0 else .093)
@@ -1243,7 +1279,7 @@ func fell(s: Spirit):
 		arts.insight += 2
 	if kills % 9 == 0:
 		arts.insight += 1
-	if s.species in [ELITE, RARE] or (zone in Atlas.FIELDS and kills % 7 == 0):
+	if s.species in [ELITE, RARE] or (Atlas.roaming(zone) and kills % 7 == 0):
 		arts.herbs += 1
 	var jade = Spoils.FUNDS[s.species]
 	funds += jade
@@ -1286,6 +1322,8 @@ func fell(s: Spirit):
 	if big:
 		if zone in Atlas.FIELDS and not isolated():
 			wild.book(zone).mark(self, wild.camp)
+		elif zone in Isles.FIELDS:
+			cloud.clear(self)
 		if not dungeon():
 			reward_first(0)
 		if zone == 0:
@@ -1367,6 +1405,7 @@ func hurt(amount: int):
 		runes.on_wound(self)
 	if hp == 0:
 		lineage.pending.clear()
+		mandate.beats = 0
 		incursion.pursuit = .0
 		thunder.reset()
 		revive = 1.776
@@ -1410,6 +1449,9 @@ func invocation(s: Spirit):
 		return
 	var front = s.face
 	var side = front.orthogonal()
+	if Atlas.celestial(zone):
+		mandate.invoke(self, s)
+		return
 	if s.area_boss:
 		FieldFights.warning(self, s)
 		return
@@ -1552,7 +1594,13 @@ func resolve_hazards(dt: float):
 										91.,
 										99.,
 										111.,
-										122.
+										122.,
+										102.,
+										111.,
+										117.,
+										114.,
+										122.,
+										129.
 									][zone]
 									* (1. + minf(.114 * (tier() - 1), 12.))
 								)
@@ -1585,7 +1633,7 @@ func enemy_ai(s: Spirit, dt: float):
 	if s.vessel or s.beacon or s.dummy:
 		s.pos = s.home
 		return
-	if s.veiled:
+	if s.veiled or mandate.sealed(s):
 		s.face = s.pos.direction_to(pos)
 		return
 	if s.frost > 0.:
@@ -1838,6 +1886,7 @@ func approach(dt: float, move: Vector2, holding: bool) -> bool:
 func act(dt: float, move: Vector2, holding: bool):
 	if wild.walking():
 		if move.length_squared() > .021 or holding:
+			cloud.cancel()
 			wild.cancel()
 		elif mode < 0:
 			wild.move(self, dt)
@@ -1847,6 +1896,9 @@ func act(dt: float, move: Vector2, holding: bool):
 			set_auto(false)
 		pursuing = false
 		engaged = true
+	if auto_hunt and mode < 0 and mandate.active():
+		mandate.pilot(self, dt)
+		return
 	if approach(dt, move, holding):
 		return
 	var decision = decide_automatic() if auto_hunt else -1
@@ -1871,12 +1923,14 @@ func act(dt: float, move: Vector2, holding: bool):
 		if move.length_squared() > .001:
 			face = move.normalized()
 			running = true
-			pos += move.limit_length(1.) * 6.448 * dt
+			pos += move.limit_length(1.) * (cloud.speed(self, face) if cloud.flying else 6.448) * dt
 			clip = "Run"
 		else:
 			running = false
 			clip = "Idle"
 		return
+	if cloud.flying and mode != 4 and mode != Thunder.DASH and move.length_squared() > .02:
+		pos += move.limit_length(1.) * 6.85 * dt
 	elapsed += dt
 	var f = elapsed / span
 	if mode == 4:
@@ -1926,8 +1980,16 @@ func tick(dt: float, move: Vector2, holding: bool):
 				settle()
 				return
 	clock += dt
+	if Atlas.celestial(zone):
+		cloud.tick(self, dt)
 	# The story's final duels use a separate clock and leave the world on hold.
-	if zone != 4 and not rite.active() and not duel.active() and (not result or auto_hunt):
+	if (
+		zone != 4
+		and not Atlas.celestial(zone)
+		and not rite.active()
+		and not duel.active()
+		and (not result or auto_hunt)
+	):
 		hunts.advance(self, dt)
 	if zone in Atlas.FIELDS and not isolated():
 		wild.tick(self, dt)
@@ -1980,6 +2042,7 @@ func tick(dt: float, move: Vector2, holding: bool):
 			awakening.switch_for(self)
 		act(dt, move, holding)
 		thunder.tick(self)
+		mandate.tick(self, dt)
 		if awakening.style:
 			awakening.tick(self, dt)
 		runes.tick(self)
@@ -1988,13 +2051,13 @@ func tick(dt: float, move: Vector2, holding: bool):
 		if realm >= 5:
 			lineage.tick(self, dt)
 		companion(dt)
-		if zone in Atlas.FIELDS and not isolated():
+		if Atlas.roaming(zone) and not isolated():
 			pos = border(wild.constrain(self, pos + force * dt))
 		else:
 			pos = border(pos + force * dt)
 		if not isolated() and (zone in Atlas.FIELDS or zone == 4):
 			find_marks()
-		if zone in Atlas.FIELDS and not isolated():
+		if Atlas.roaming(zone) and not isolated():
 			wild.look(self)
 		force = force.lerp(Vector2.ZERO, minf(dt * 10.446, 1.))
 	if wild.town.drill > .0:

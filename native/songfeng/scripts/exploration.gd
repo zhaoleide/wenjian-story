@@ -4,6 +4,7 @@ extends RefCounted
 const Atlas = preload("res://scripts/atlas.gd")
 const C = Atlas.Country
 const Storm = Atlas.Storm
+const I = Atlas.Isles
 const Book = preload("res://scripts/stormbook.gd")
 # 1.6 used the key "plain" for one independent journal. Never renumber its bits.
 var town = preload("res://scripts/town.gd").new()
@@ -149,12 +150,16 @@ func tick(g, dt: float):
 
 
 func label(z: int, i: int) -> String:
+	if z in I.FIELDS:
+		return I.title(z, i) if i in I.COURTS else "云海"
 	if z == Atlas.TOWN and town.valid(i):
 		return town.W.NAMES[i - town.START]
 	return C.name_of(z, i)
 
 
 func location(z: int, i: int) -> Vector2:
+	if z in I.FIELDS:
+		return I.site(z, i) if i in I.COURTS else Atlas.stop(z)
 	if z == Atlas.TOWN:
 		return town.W.STOPS[i - town.START] if town.valid(i) else Atlas.stop(z)
 	if i == Storm.EYE:
@@ -168,6 +173,8 @@ func location(z: int, i: int) -> Vector2:
 
 
 func available(g, i: int) -> bool:
+	if g.zone in I.FIELDS:
+		return g.revive <= 0. and (i in I.CAMPS or (i == I.LORD and g.immortal.ready(g.zone)))
 	if g.zone == Atlas.TOWN:
 		return town.valid(i)
 	if g.zone not in Atlas.FIELDS or g.isolated() or i < 0 or g.revive > 0.:
@@ -184,6 +191,8 @@ func available(g, i: int) -> bool:
 
 
 func guide(g, i: int) -> bool:
+	if g.zone in I.FIELDS:
+		return g.cloud.guide(g, i, g.cloud.flying)
 	if not available(g, i):
 		return false
 	var line = path.plan(g.zone, g.pos, location(g.zone, i))
@@ -201,14 +210,18 @@ func guide(g, i: int) -> bool:
 
 func move(g, dt: float):
 	var p = route[0]
-	var step = g.pos.move_toward(p, dt * 7.83)
+	var speed = g.cloud.speed(g, g.pos.direction_to(p)) if g.cloud.flying else 7.83
+	var step = g.pos.move_toward(p, dt * speed)
 	var at = g.border(step)
 	if g.pos.distance_squared_to(at) < .00001 and at.distance_to(p) > .15:
 		stalled += dt
 	else:
 		stalled = .0
 	if stalled > .225:
-		route = path.plan(g.zone, at, location(g.zone, target))
+		if g.zone in I.FIELDS:
+			route = PackedVector2Array(I.route(g.zone, at, target))
+		else:
+			route = path.plan(g.zone, at, location(g.zone, target))
 		stalled = .0
 		if route.is_empty():
 			cancel()
@@ -268,7 +281,7 @@ func constrain(g, p: Vector2) -> Vector2:
 
 func landing(g):
 	cancel()
-	if g.zone not in Atlas.FIELDS:
+	if not Atlas.roaming(g.zone):
 		return
 	var nearest = near(g)
 	if nearest != camp:
@@ -277,6 +290,8 @@ func landing(g):
 
 
 func near(g) -> int:
+	if g.zone in I.FIELDS:
+		return g.cloud.nearby(g)
 	if g.pos.length() < 25.:
 		return 0
 	if g.zone in Atlas.FIELDS:
@@ -312,6 +327,12 @@ func warp(g, i: int) -> bool:
 		if not town.valid(i) or (i != town.START and not town.done(i - town.START)):
 			return false
 		g.end_drill()
+	elif g.zone in I.FIELDS:
+		if not available(g, i) or not g.immortal.lit(g.zone, i):
+			return false
+		g.cloud.flying = false
+		g.cloud.wind = false
+		g.cloud.lift = 0.
 	elif g.zone not in Atlas.FIELDS or i == camp or not available(g, i) or not book(g.zone).linked(i):
 		return false
 	g.set_auto(false)
@@ -375,6 +396,9 @@ func exit_radius() -> float:
 
 func look(g):
 	var z = g.zone
+	if z in I.FIELDS:
+		g.cloud.look(g)
+		return
 	if walking():
 		# Seed an outlying pack while it is still ahead on the road. Retain
 		# the same residents when navigation hands over to combat.
@@ -409,6 +433,8 @@ func activate(g, i: int):
 	if camp == i and not cleared:
 		return
 	g.thunder.reset()
+	g.mandate.left = 0
+	g.mandate.beats = 0
 	g.settle()
 	for s in g.foes:
 		if s.hp > 0:
@@ -426,6 +452,8 @@ func activate(g, i: int):
 	cleared = false
 	if i == FREE:
 		return
+	if g.zone in I.FIELDS:
+		g.immortal.visit(g.zone, i)
 	g.prepare_wave()
 	g.events.append({"kind": "arrival", "place": i, "at": g.pos})
 	if i in [C.KING, Storm.ALTAR, Storm.EYE]:
@@ -435,7 +463,9 @@ func activate(g, i: int):
 
 
 func finish(g):
-	if camp in Storm.CHALLENGES:
+	if g.zone in I.FIELDS:
+		g.cloud.clear(g)
+	elif camp in Storm.CHALLENGES:
 		book(g.zone).win(g, camp)
 	else:
 		acquire(g, camp)
@@ -444,6 +474,7 @@ func finish(g):
 	g.next_gate = .0
 	g.hazards.clear()
 	g.returns.clear()
-	g.set_auto(false)
+	if g.zone not in I.FIELDS:
+		g.set_auto(false)
 	g.engaged = false
 	cleared = true

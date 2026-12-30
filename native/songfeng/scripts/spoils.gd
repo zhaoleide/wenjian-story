@@ -39,6 +39,8 @@ static func grade(g, species: int) -> int:
 			if g.incursion.complete() and (g.incursion.index >= 3 or g.hunts.wins[g.incursion.index] == 0):
 				return 4
 			return 4 if roll < .218 else 3
+		if g.zone in Atlas.Isles.FIELDS and g.wild.camp == Atlas.Isles.LORD:
+			return 4 if not g.immortal.won(g.zone, g.wild.camp) or roll < .33 else 3
 		if g.wild.camp in Atlas.Storm.CHALLENGES:
 			var index = g.wild.camp - Atlas.Storm.TEMPLE
 			return 4 if not g.wild.book(g.zone).wins[index] or roll < [.251, .391, .443][index] else 3

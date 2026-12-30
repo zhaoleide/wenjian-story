@@ -23,7 +23,7 @@ var runes = 0
 var shattered = 0
 var silk = 0
 var damage = 0
-var sources = Items.blanks(25)
+var sources = Items.blanks(26)
 var jackpots = []
 var detail = false
 var history = false
@@ -79,7 +79,7 @@ func account(e: Dictionary, z: int):
 		"lampvisit":
 			silk += e.silk
 			jade += e.jade
-		"resource", "first", "cache", "wander", "stone", "summit":
+		"resource", "first", "cache", "wander", "stone", "summit", "sky_seal", "sky_repeat", "sky_camp":
 			silk += e.get("silk", 0)
 			jade += e.get("jade", 0)
 			seals += e.seals
@@ -181,7 +181,7 @@ func draw(h):
 
 func draw_damage(h, x, y):
 	var rows = []
-	var extra = ["灵宠", "雷纹", "万雷流", "雷龙流", "御剑流", "冰雷流", "星珏"] + h.g.Ascent.ARTS
+	var extra = ["灵宠", "雷纹", "万雷流", "雷龙流", "御剑流", "冰雷流", "星珏"] + h.g.Ascent.ARTS + [h.g.mandate.ART]
 	for i in sources.size():
 		if sources[i]:
 			rows.append([i, sources[i]])
@@ -205,12 +205,16 @@ func draw_damage(h, x, y):
 		var mid = y + 329 + j % 13 * 22
 		var label = h.g.SKILLS[id] if id < 14 else extra[id - 14]
 		var c = (
-			h.g.Ascent.TONES[id - 21]
-			if id >= 21
+			Color("#cea5ff")
+			if id == 25
 			else (
-				h.GOLD
-				if id == 20
-				else h.g.Awakening.TONES[id - 15] if id >= 16 else h.CHARGE if id >= 9 else h.GOLD
+				h.g.Ascent.TONES[id - 21]
+				if id >= 21
+				else (
+					h.GOLD
+					if id == 20
+					else h.g.Awakening.TONES[id - 15] if id >= 16 else h.CHARGE if id >= 9 else h.GOLD
+				)
 			)
 		)
 		var fraction = rows[j][1] / float(damage)

@@ -7,6 +7,14 @@ const HALLS = [18, 19, 20]
 const NAMES = ["太虚仙宫", "万剑天域", "风雷天海", "悬天剑阁", "九霄雷狱", "封仙台"]
 const LORDS = ["太虚仙尊", "万剑道君", "九天雷帝"]
 const LORD = 18
+const RIGS = [
+	["knight", "bird", "knight", "beast", "knight"],
+	["knight", "wisp", "knight", "titan", "knight"],
+	["knight", "bird", "knight", "beast", "titan"],
+	["knight", "wisp", "knight", "beast", "knight"],
+	["knight", "wisp", "titan", "wyrm", "titan"],
+	["knight", "wisp", "knight", "beast", "knight"]
+]
 const CAMPS = [0, 1, 2, 9, 10, 11, 12, 13, 14, 15, 16, 17]
 const COURTS = [0, 1, 2, 9, 10, 11, 12, 13, 14, 15, 16, 17, LORD]
 const TITLES = [
