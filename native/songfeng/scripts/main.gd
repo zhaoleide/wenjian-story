@@ -445,6 +445,10 @@ func install(g, save, report):
 func scenic_step(delta: int):
 	if mode != "play" or not campaign.get("scenic", false):
 		return
+	if campaign.get("journey", false):
+		var index = Atlas.JOURNEY.find(game.zone)
+		visit_district(Atlas.JOURNEY[posmod(maxi(0, index) + delta, Atlas.JOURNEY.size())])
+		return
 	var idx = Atlas.SCENIC.find(game.zone)
 	var auto_mode = game.auto_hunt if game.zone != Atlas.TOWN else campaign.get("resume", false)
 	var target = Atlas.SCENIC[posmod(idx + delta, Atlas.SCENIC.size())]
@@ -452,13 +456,35 @@ func scenic_step(delta: int):
 	start(auto_mode, target)
 
 
-func storm_trial(site: int, scenic = false, disaster = false, mirrors = false, plain = false):
+func visit_district(site: int):
+	if site == Atlas.TOWN:
+		start(false, site, game.wild.town.W.STOPS[10])
+		game.face = Vector2.LEFT
+		camera.yaw = 1.393
+		camera.pitch = .117
+		if profile.options.distance <= .0:
+			camera.desired = 10.167
+			camera.radius = camera.desired
+		camera.vista = .0
+		camera.aim(.0, "play", hero, game)
+		hero_pose(.016)
+		land.eye(camera.position, hero.position)
+		hud.notice("照水灯桥    ·    按 Y 打开坊市图，按左右键切换地图", 3.8)
+	else:
+		start(true, site, game.wild.location(site, 9))
+		hud.notice("按 Y 切换猎场、挑战或寻宝    ·    U 停止自动修行", 2.7)
+
+
+func storm_trial(
+	site: int, scenic = false, disaster = false, mirrors = false, plain = false, journey = false
+):
 	if mode == "home":
 		campaign = {
 			"game": game,
 			"profile": profile,
 			"ledger": ledger,
-			"scenic": scenic,
+			"scenic": scenic or journey,
+			"journey": journey,
 			"disaster": disaster,
 			"mirrors": mirrors,
 			"plain": plain
@@ -467,11 +493,13 @@ func storm_trial(site: int, scenic = false, disaster = false, mirrors = false, p
 		guest.allow = false
 		guest.options = profile.options.duplicate()
 		var visitor = Trial.new()
-		visitor.level = 99 if mirrors else 96 if disaster else 90 if scenic else 72 if plain else 48
+		visitor.level = (
+			99 if mirrors else 96 if disaster else 90 if scenic or journey else 72 if plain else 48
+		)
 		if disaster:
 			visitor.hunts.clock = visitor.Hunts.STEP
 			visitor.hunts.exhibition = true
-		if scenic or disaster or mirrors or plain:
+		if scenic or disaster or mirrors or plain or journey:
 			for district in Atlas.CAMPAIGN:
 				visitor.journal.wins[district] = 1
 			visitor.realm_mask = 32767
@@ -480,7 +508,7 @@ func storm_trial(site: int, scenic = false, disaster = false, mirrors = false, p
 		visitor.wild.finds[Atlas.FOREST] |= 1 << Atlas.Country.KING
 		visitor.wild.silk = Trial.Fashion.COSTS[3]
 		visitor.fashion.wear(visitor, 3, Trial.Fashion.FRESH)
-		hud.schools.visitor(visitor, site, 396 if mirrors or disaster else 221 if plain else 174)
+		hud.schools.visitor(visitor, site, 396 if mirrors or disaster else 221 if plain or journey else 174)
 		if plain:
 			# Readied only on the temporary profile: visit the ancient hall
 			# immediately, or light three more return points for the summit.
@@ -497,12 +525,17 @@ func storm_trial(site: int, scenic = false, disaster = false, mirrors = false, p
 		elif disaster:
 			visitor.awakening.load_build(visitor, 1)
 			visitor.awakening.order.clear()
-		elif scenic:
+		elif scenic or journey:
 			visitor.awakening.load_build(visitor, 2)
+			if journey:
+				for z in Atlas.FIELDS:
+					visitor.wild.book(z).cleared = 7
 		install(visitor, guest, Ledger.new())
 	elif mode != "play" or campaign.is_empty() or game.zone == site:
 		return
-	if plain:
+	if journey:
+		visit_district(site)
+	elif plain:
 		start(false, site, Vector2(-82, 0))
 		game.wild.guide(game, 10)
 		camera.yaw = PI * .5
@@ -654,6 +687,9 @@ func lift(port = -1, instant = false):
 	if mode == "play" and game.revive > .0:
 		hud.notice("凝神回气后方可御剑")
 		return
+	if game.wild.town.drill > .0:
+		game.end_drill()
+		sync(.0)
 	next_port = port
 	song.play("gust", .39)
 	open_panel("soar")
@@ -692,7 +728,7 @@ func arrive(site: int, p: Vector2, instant = false):
 	resume_game()
 	game.set_ordeal(travel_ordeal)
 	if same:
-		var local = sky.waypoint if not instant and sky.landing == Atlas.Storm.ZONE else -1
+		var local = sky.waypoint if not instant and sky.landing == site and Atlas.expanded(site) else -1
 		if local >= 0:
 			game.set_auto(false)
 		game.thunder.reset()
@@ -745,7 +781,10 @@ func look_around(angle: float):
 
 
 func smith() -> bool:
-	return game.zone == 4 and game.pos.distance_to(Atlas.STOPS[8]) <= 3.71
+	return (
+		game.zone == Atlas.TOWN
+		and (game.pos.distance_to(Atlas.STOPS[8]) <= 3.71 or game.wild.town.near(game) == 8)
+	)
 
 
 func tap(id: String):
@@ -823,6 +862,9 @@ func tap(id: String):
 				storm_trial(Atlas.SCENIC[0], true)
 		"prevview", "nextview":
 			scenic_step(-1 if id == "prevview" else 1)
+		"journey":
+			if mode == "home":
+				storm_trial(Atlas.TOWN, false, false, false, false, true)
 		"plain":
 			if mode == "home":
 				storm_trial(7, false, false, false, true)
@@ -884,12 +926,21 @@ func tap(id: String):
 		"engage":
 			if mode == "map" and Atlas.open(next_port, game):
 				lift(next_port)
+		"street", "service":
+			if mode == "play" and game.zone == Atlas.TOWN:
+				if id == "service":
+					game.wild.town.service(self)
+				else:
+					open_panel("explore")
+					hud.survey.open(game)
 		"visit":
 			if mode == "play" and game.zone in Atlas.FIELDS and not game.isolated():
 				open_panel("explore")
 				hud.survey.open(game)
 			elif mode == "play" and smith():
 				open_panel("gear", "shelf")
+			elif mode == "play" and game.zone == Atlas.TOWN:
+				tap("street")
 			elif mode == "play" and game.result and not game.patrol.leaving():
 				game.retry()
 		"mission":
@@ -929,10 +980,12 @@ func tap(id: String):
 			camera.yaw = hero.rotation.y + .026
 			camera.pitch = .014
 		"auto":
-			if mode == "play" and game.zone != 4:
+			if mode == "play":
 				if game.wild.walking():
 					game.set_auto(false)
 					hud.notice("已停止寻路", 1.5)
+					return
+				if game.zone == Atlas.TOWN:
 					return
 				game.set_auto(not game.auto_hunt)
 				hud.notice("自动修行已开启" if game.auto_hunt else "切换为手动", 1.4)
@@ -957,8 +1010,8 @@ func tap(id: String):
 			)
 		_:
 			if mode == "play" and KINDS.has(id):
-				if game.zone == 4 and id != "dodge":
-					hud.notice("镇内休战，按 M 前往野外", 1.38)
+				if game.zone == Atlas.TOWN and id != "dodge" and game.wild.town.drill == .0:
+					hud.notice("城内休战   ·   打开坊市图前往演武场试招", 1.38)
 				elif not game.unlocked(KINDS[id]):
 					hud.notice(
 						Trial.REALMS[Trial.Cultivation.GATES[KINDS[id]]] + " 后习得" + Trial.SKILLS[KINDS[id]],
@@ -1056,8 +1109,12 @@ func _input(e):
 		if key == KEY_F5 and mode in ["home", "play", "map"]:
 			tap("hunts")
 			return
-		if mode == "home" and key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
-			tap(["stormfield", "stormvault", "scenic", "disaster", "mirrors", "plain"][key - KEY_1])
+		if mode == "home" and key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7]:
+			tap(
+				["stormfield", "stormvault", "scenic", "disaster", "mirrors", "plain", "journey"][
+					key - KEY_1
+				]
+			)
 			return
 		if mode == "play" and not campaign.is_empty() and key in [KEY_LEFT, KEY_RIGHT]:
 			if campaign.get("plain", false):
@@ -1120,7 +1177,7 @@ func _input(e):
 				KEY_Y:
 					tap("back")
 				KEY_TAB:
-					tap("pageNext")
+					tap("back" if game.zone == Atlas.TOWN else "pageNext")
 				KEY_F:
 					tap("overland")
 				KEY_R:
@@ -1156,6 +1213,9 @@ func _input(e):
 				next_port = Atlas.ITINERARY[posmod(
 					index + (1 if key == KEY_DOWN else -1), Atlas.ITINERARY.size()
 				)]
+			return
+		if mode == "play" and game.zone == Atlas.TOWN and key in [KEY_TAB, KEY_E]:
+			tap("street" if key == KEY_TAB else "service")
 			return
 		if key == KEY_Y and mode == "play":
 			tap("visit")
@@ -1429,7 +1489,8 @@ func sync(dt: float):
 	if game.zone != Atlas.TOWN:
 		ledger.seconds += dt
 	for event in game.events:
-		ledger.account(event, game.zone)
+		if game.zone != Atlas.TOWN or event.kind == "lampvisit":
+			ledger.account(event, game.zone)
 		if game.zone == 12:
 			land.rain.dragon.handle(event, blades)
 		camera.cue(event, game.auto_hunt)
@@ -1465,7 +1526,7 @@ func sync(dt: float):
 					)
 				else:
 					song.play("gather", .312, .689)
-			"bell", "wander", "light", "stone", "summit", "tempest":
+			"bell", "wander", "light", "stone", "summit", "tempest", "lampvisit":
 				dirty = true
 				song.play("jade", .431)
 				if event.kind not in ["bell", "tempest"]:

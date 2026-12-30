@@ -111,11 +111,15 @@ func linked(site: int) -> bool:
 	return site == 0 or done(site)
 
 
+func next_reward(zone: int) -> int:
+	return 6 if total() == Storm.CAMPS.size() - 1 else (1 if zone in [1, 2, 5] else 2)
+
+
 func mark(g, site: int):
 	if site not in Storm.CAMPS or done(site):
 		return
+	var amount = next_reward(g.zone)
 	cleared |= 1 << Storm.CAMPS.find(site)
-	var amount = 6 if total() == Storm.CAMPS.size() else (1 if g.zone in [1, 2, 5] else 2)
 	g.wild.silk = mini(999999999, g.wild.silk + amount)
 	g.grant("stone", amount, amount * 2, amount * 60)
 	g.events.back().place = site

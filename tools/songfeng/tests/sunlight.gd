@@ -13,6 +13,19 @@ func run():
 	g.realm = 4
 	g.journal.wins.fill(3)
 	app.start(false, 1)
+	var coast = land.regions.zones[7].find_child("Land_180_-186", true, false)
+	var distant = atlas.world(6, atlas.P.site(6, 19), 6.)
+	land.eye(distant, distant)
+	var pink = land.water.get_shader_parameter("horizon")
+	check(
+		pink is Vector3 and coast.material_override.get_shader_parameter("horizon") == pink,
+		"near sea and adjoining coast share weather"
+	)
+	for surface in [land.lacquer, land.deck, land.regions.outlands.water[4], land.regions.plain.water]:
+		check(surface.get_shader_parameter("horizon") == pink, "rivers and distant roofs fade together")
+	var rain = atlas.world(7, atlas.Storm.SUMMIT, 5.)
+	land.eye(rain, rain)
+	check(land.water.get_shader_parameter("horizon") != pink, "horizon follows the observer on crossing")
 	var stalk = land.regions.stalks[0]
 	land.wind(3.717)
 	var moment = stalk.get_shader_parameter("breeze")

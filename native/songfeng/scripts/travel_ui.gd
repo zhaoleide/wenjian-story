@@ -224,12 +224,46 @@ func labels(h, air: bool, occupied: Array = []):
 		occupied.append(Rect2(p.x - 78., p.y - 19., 156., 43.))
 		var tone = h.GOLD if active else h.JADE
 		h.slot(Rect2(p.x - 76, p.y - 17, 152, 34), Color(h.VOID, .811), Color(tone, .516), 6.)
-		var dest = Atlas.Country.name_of(g.zone, app.sky.waypoint) if local else Atlas.ROUTES[i]
+		var dest = g.wild.label(g.zone, app.sky.waypoint) if local else Atlas.ROUTES[i]
 		var name0 = dest + "   " + str(roundi(dist)) + " 米"
 		if not air and i == 8 and app.smith():
 			name0 = "铸剑师 · 阿砚"
 		h.words(name0, p.x, p.y, 16, tone, h.HEAVY)
 		h.diamond(p.x, p.y + 19, 4., tone, 1.38)
+
+	if not air and g.zone == Atlas.TOWN and g.wild.town.drill == .0:
+		place_names(h, occupied)
+
+
+func place_names(h, occupied):
+	var g = h.g
+	var t = g.wild.town
+	var camera = h.app.camera
+	for i in t.W.STOPS.size():
+		# These two original quest pins already carry their own labels.
+		if i in [1, 2]:
+			continue
+		var at = t.W.STOPS[i]
+		var meters = at.distance_to(g.pos)
+		var active = g.wild.target == i + t.START
+		if meters < 4.2 or meters > (85. if active else 39.):
+			continue
+		var aim = Atlas.world(Atlas.TOWN, at, 5.31 if t.done(i) else 3.86)
+		if camera.is_position_behind(aim):
+			continue
+		var point = camera.unproject_position(aim)
+		var box = Rect2(point - Vector2(82, 17), Vector2(164, 34))
+		if not Rect2(20., 132., h.width - 40., h.height - 261.).encloses(box):
+			continue
+		if (point.x < 443. or point.x > h.width - 462.) and point.y < 329.:
+			continue
+		if occupied.any(func(other): return box.grow(5.).intersects(other)):
+			continue
+		occupied.append(box)
+		var tint = h.JADE if t.done(i) else h.GOLD
+		h.slot(box, Color(h.VOID, .84), Color(tint, .83 if active else .45), 6.)
+		h.words("%s   %d 米" % [t.W.NAMES[i], roundi(meters)], point.x, point.y, 16, tint, h.HEAVY)
+		h.diamond(point.x, point.y + 19., 4.27, tint, 1.31)
 
 
 func air(h):
@@ -244,7 +278,7 @@ func air(h):
 	var under = Atlas.name_of(zone) if zone >= 0 else "云海"
 	var topic = "御剑  ·  " + under
 	if sky.waypoint >= 0:
-		topic = ("引路" if dest >= 0 else "落剑") + "  ·  " + Atlas.Country.name_of(7, sky.waypoint)
+		topic = ("引路" if dest >= 0 else "落剑") + "  ·  " + game.wild.label(game.zone, sky.waypoint)
 	elif dest >= 0:
 		topic = "引路  ·  " + Atlas.ROUTES[dest]
 	elif sky.landing >= 0:

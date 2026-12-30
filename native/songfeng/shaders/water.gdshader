@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled,depth_draw_always,fog_disabled;
 uniform vec3 local_tint=vec3(1.);
+uniform vec3 horizon=vec3(.422,.601,.666);
 uniform sampler2D range_map : source_color, filter_linear_mipmap, repeat_disable;
 #include "res://shaders/mirrors.gdshaderinc"
 uniform float dusk=0.;
@@ -46,6 +47,6 @@ void fragment() {
     surface+=moon*(flicker*(1.-r.a*.84)+.316*sparkle);
     surface+=vec3(.279,.476,.415)*pigment*shore*shallow*.44;
     vec3 mist=mix(vec3(.422,.601,.666),vec3(.036,.086,.149),dusk)*local_tint;
-    ALBEDO=mix(surface,mist,smoothstep(43.,122.,dist));
+    ALBEDO=mix(mix(surface,mist,smoothstep(43.,122.,dist)),horizon,smoothstep(84.,169.,dist));
     ALPHA=1.;
 }

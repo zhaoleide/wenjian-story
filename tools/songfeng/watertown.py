@@ -581,3 +581,44 @@ def rack():
 
 
 KIT.update({"WaterRow": row, "QuayRail": revetment, "LightRope": light_rope, "JianStand": rack})
+
+
+def target():
+    """A banded training post. The crossed arms and target rotate about a pin."""
+    base = Carving("PracticePost")
+    base.lathe(
+        (0, 0, 0),
+        [(0, 0.592), (0.128, 0.613), (0.238, 0.432), (0.337, 0.493), (0.389, 0.316)],
+        [BLACK, PEARL, SLATE, BEVEL, BEAM],
+        STONE,
+        12,
+        smooth=False,
+    )
+    base.lathe((0, 0, 0), [(0.385, 0.236), (0.773, 0.199), (1.276, 0.172), (2.087, 0.163)], BEAM, TIMBER)
+    base.ring((0, 0.541, 0), 0.211, 0.037, GILT)
+    body = Carving("WindingArms", (0, 1.32, 0))
+    body.lathe(
+        (0, 0, 0),
+        [(0.71, 0.22), (0.79, 0.36), (1.39, 0.381), (1.82, 0.327), (1.94, 0.188)],
+        [BEAM, RED, 0xA5532F, BEAM, BLACK],
+        TIMBER,
+    )
+    for y in [0.793, 1.734, 1.821]:
+        body.ring((0, y, 0), 0.351, 0.037, BEVEL)
+    for s in BOTH:
+        body.beam((s * 0.16, 1.53, 0), (s * 0.873, 1.231, 0.171), 0.151, BEAM)
+        body.oval((s * 0.826, 1.228, 0.159), (0.14, 0.162, 0.142), GILT, GOLD, 8, 4)
+        with body.at(yaw=pi if s < 0 else 0):
+            plaque(body, (0, 1.313, 0.421), 0.452, RED, MINT, 8)
+    body.oval((0, 2.066, 0), (0.233, 0.262, 0.233), 0xA06A47, TIMBER, 12, 6)
+    body.lathe(
+        (0, 2.141, 0),
+        [(0, 0.263), (0.03, 0.507), (0.12, 0.371), (0.281, 0.109), (0.35, 0.069)],
+        JADE,
+        TILE,
+    )
+    body.oval((0, 2.49, 0), 0.091, GILT, GOLD, 7, 4)
+    return [base, body]
+
+
+KIT["WillowPost"] = target

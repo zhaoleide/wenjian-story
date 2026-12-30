@@ -10,6 +10,7 @@ uniform int zone;
 uniform float dusk;
 uniform vec3 aura;
 uniform vec3 origin;
+uniform vec3 horizon=vec3(.422,.601,.666);
 varying vec3 world;
 varying vec2 p;
 void vertex(){
@@ -26,7 +27,13 @@ float noise(vec2 seed){
 	return mix(mix(hash(v),hash(v+vec2(1.,0.)),f.x),mix(hash(v+vec2(0.,1.)),hash(v+1.),f.x),f.y);
 }
 void fragment(){
-	float d=haze_distance(length(world-CAMERA_POSITION_WORLD));
+	float eye_range=length(world-CAMERA_POSITION_WORLD);
+	float d=haze_distance(eye_range);
+	// Dissolve into the sky before the far clip plane can bisect a summit.
+	if(eye_range>147.){
+		float grain=fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711,.005837))));
+		if(grain<smoothstep(147.,196.,eye_range)) discard;
+	}
 	float border=UV.x;
 	float small=noise(p*2.64);
 	float cloud=noise(p*.141);
@@ -162,7 +169,9 @@ void fragment(){
     float ridge=smoothstep(.144,.591,grain+small*.096);
     c*=.917+ridge*.156;
 	c=mix(c,ground*vec3(.717,.916,1.337),1.-smoothstep(-5.,.1,border));
-	float fog=clamp(1.-exp(-max(.0,d-7.)*(.0041+.0093*smoothstep(12.,73.,d))),.0,.971);
+	// From above, retain enough contrast to follow the road to the next block.
+	float overhead=smoothstep(8.,21.,CAMERA_POSITION_WORLD.y-world.y);
+	float fog=clamp(1.-exp(-max(.0,d-7.)*(.0041+mix(.0093,.0038,overhead)*smoothstep(12.,73.,d))),.0,.971);
 	vec3 glow=vec3(.611,.943,1.24)*sparkle;
 	if(zone==4){
 		vec2 tile=vec2(abs(p.x)-4.,abs(p.y)-8.);
@@ -188,9 +197,11 @@ void fragment(){
         glow+=vec3(.127,.243,.298)*(rim+step(.97,z)*.387)*inner;
     }
 	glow+=aura*.115*max(0.,1.-dot(origin-world,origin-world)/19.);
-	ALBEDO=c*(1.-fog);
+	float far_bank=smoothstep(97.,174.,eye_range);
+	ALBEDO=c*(1.-fog)*(1.-far_bank);
 	vec3 haze=zone==7?vec3(.103,.204,.353):vec3(.395,.59,.716);
 	EMISSION=mix(c*mix(vec3(.391,.435,.581),vec3(.087,.136,.271),dusk)+glow,mix(haze,vec3(.036,.086,.154),dusk),fog);
+	EMISSION=mix(EMISSION,horizon,far_bank);
 }
 void light(){
 	float ndl=dot(normalize(NORMAL),LIGHT);

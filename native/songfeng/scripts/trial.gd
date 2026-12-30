@@ -60,6 +60,7 @@ class Spirit:
 	var form = FieldFights.LOCAL
 	var area_boss = false
 	var vessel = false
+	var dummy = false
 	var keeper = false
 	var guardian = -1
 	var mirror = -1
@@ -114,6 +115,8 @@ class Spirit:
 		return 4. * f * (1. - f) * (.74 if species == 3 else .947)
 
 	func size() -> float:
+		if dummy:
+			return 1.13
 		if mirror >= 0:
 			return 1.119
 		if guardian >= 0:
@@ -133,6 +136,8 @@ class Spirit:
 		return [.781 if district == 2 else .842, .914, 1., 1.118, 1.096][species]
 
 	func rig() -> String:
+		if dummy:
+			return "target"
 		if mirror >= 0:
 			return "mirror"
 		if guardian >= 0:
@@ -153,7 +158,7 @@ class Spirit:
 		match rig():
 			"crawler":
 				return .738 * size()
-			"knight", "titan", "wyrm", "keeper":
+			"knight", "titan", "wyrm", "keeper", "target":
 				return 1.37 * size()
 			"wisp", "moth", "bird":
 				return 1.221 * size()
@@ -169,7 +174,7 @@ class Spirit:
 		match rig():
 			"crawler":
 				return 1.72 * size()
-			"knight", "titan", "wyrm", "keeper":
+			"knight", "titan", "wyrm", "keeper", "target":
 				return 2.611 * size()
 			"wisp", "moth", "bird":
 				return 2.329 * size()
@@ -285,6 +290,8 @@ func dungeon() -> bool:
 
 
 func title(kind: int) -> String:
+	if zone == Atlas.TOWN:
+		return "演武木人"
 	if duel.active():
 		return Ascent.TITLES[duel.index]
 	if incursion.active():
@@ -494,8 +501,10 @@ func find_marks():
 	):
 		journal.secrets |= 1 << zone
 		grant("cache", 3, 5, 125)
-	if zone == 4 and pos.length() <= 4.:
-		discover(0)
+	if zone == 4:
+		wild.town.visit(self)
+		if pos.length() <= 4.:
+			discover(0)
 	elif zone == 2:
 		for i in [1, 2]:
 			if pos.distance_squared_to(Atlas.LANDMARKS[i]) <= 6.25:
@@ -816,11 +825,65 @@ func unlocked(action: int) -> bool:
 	return arts.unlocked(action, 0, self)
 
 
+func start_drill() -> bool:
+	var town = wild.town
+	if town.drill > .0 or town.near(self) != town.YARD or not foes.is_empty():
+		return false
+	set_auto(false)
+	var s = Spirit.new()
+	serial += 1
+	s.id = serial
+	s.dummy = true
+	s.district = zone
+	s.home = town.W.STOPS[town.YARD] + Vector2.UP * 5.
+	s.pos = s.home
+	s.face = s.pos.direction_to(pos)
+	s.maximum = 1000000000
+	s.hp = s.maximum
+	foes.append(s)
+	face = -s.face
+	selected = s
+	power = 100.
+	cooldowns.fill(.0)
+	town.drill = town.SESSION
+	town.damage = 0
+	return true
+
+
+func end_drill():
+	var town = wild.town
+	if town.drill <= .0:
+		return
+	for s in foes:
+		events.append({"kind": "retire", "id": s.id, "at": s.pos})
+	foes.clear()
+	events.append({"kind": "practiceend", "damage": town.damage, "seconds": town.SESSION - town.drill})
+	town.drill = .0
+	thunder.reset()
+	awakening.reset_attack()
+	runes.reset()
+	hunts.reset()
+	lineage.reset()
+	mode = -1
+	clip = "Idle"
+	selected = null
+	pending = -1
+	chain = 0
+	chain_time = .0
+	charge = 0
+	power = 66.
+	pursuing = false
+	closing_in = false
+	engaged = false
+	force = Vector2.ZERO
+	cooldowns.fill(.0)
+
+
 func press(action: int, heading = Vector2.ZERO):
 	wild.cancel()
 	if (
 		result
-		or (zone == 4 and action != 4)
+		or (zone == 4 and wild.town.drill == .0 and action != 4)
 		or not unlocked(action)
 		or revive > 0
 		or cooldowns[action] > .14
@@ -987,10 +1050,13 @@ func hit(
 			return {}
 	var dealt = mini(spirit.hp, amount)
 	spirit.hurt = .161
-	spirit.hp = maxi(0, spirit.hp - amount)
+	if spirit.dummy:
+		wild.town.damage += dealt
+	else:
+		spirit.hp = maxi(0, spirit.hp - amount)
 	if source not in [3, 8, Thunder.SKY]:
 		power = minf(100., power + 5.)
-	if spirit.species != QUEEN and spirit.warning == 0.:
+	if not spirit.dummy and spirit.species != QUEEN and spirit.warning == 0.:
 		spirit.dazed = maxf(spirit.dazed, (.244 if chain == 3 else .126) if source == 0 else .093)
 		var n = incoming if not incoming.is_zero_approx() else (spirit.pos - pos).normalized()
 		var push = .315 if source == 2 else (.436 if source == 0 and chain == 3 else .141)
@@ -1031,7 +1097,7 @@ func hit(
 		vault.contact(self, contact)
 	if spirit.hp <= 0:
 		fell(spirit)
-	else:
+	elif not spirit.dummy:
 		Pressure.apply(self, spirit, source, beat, discharge, contact.direction)
 	if source >= 0:
 		runes.on_contact(self, spirit, source, discharge)
@@ -1509,7 +1575,9 @@ func enemy_ai(s: Spirit, dt: float):
 			hit(s, .388, 6, -1)
 			if s.hp <= 0:
 				return
-	if s.vessel or s.beacon:
+	if s.dummy:
+		s.frost = maxf(.0, s.frost - dt)
+	if s.vessel or s.beacon or s.dummy:
 		s.pos = s.home
 		return
 	if s.veiled:
@@ -1626,7 +1694,7 @@ func enemy_ai(s: Spirit, dt: float):
 func avoid(dt: float):
 	for i in foes.size():
 		var a = foes[i]
-		if a.hp <= 0:
+		if a.hp <= 0 or a.dummy:
 			continue
 		for j in range(i):
 			var b = foes[j]
@@ -1734,7 +1802,7 @@ func decide_automatic() -> int:
 func approach(dt: float, move: Vector2, holding: bool) -> bool:
 	# Only commit to a short run. WASD, dodge and any new skill take
 	# precedence, and distant enemies never pull a tap across the map.
-	if mode >= 0 or auto_hunt or pursuing or pending > 0 or zone == 4:
+	if mode >= 0 or auto_hunt or pursuing or pending > 0 or (zone == 4 and wild.town.drill == .0):
 		closing_in = false
 		return false
 	if move.length_squared() > .021:
@@ -1788,7 +1856,9 @@ func act(dt: float, move: Vector2, holding: bool):
 			cast(decision)
 		elif chase and pos.distance_to(selected.pos) < 1.91 + selected.body():
 			cast(0)
-		elif holding and not chase and zone != 4 and move.length_squared() <= .021:
+		elif (
+			holding and not chase and (zone != 4 or wild.town.drill > .0) and move.length_squared() <= .021
+		):
 			cast(0)
 		elif chase:
 			move = steer(pos, selected.pos)
@@ -1922,6 +1992,11 @@ func tick(dt: float, move: Vector2, holding: bool):
 		if zone in Atlas.FIELDS and not isolated():
 			wild.look(self)
 		force = force.lerp(Vector2.ZERO, minf(dt * 10.446, 1.))
+	if wild.town.drill > .0:
+		if wild.town.drill <= dt or pos.distance_squared_to(wild.town.W.STOPS[wild.town.YARD]) > 16. * 16.:
+			end_drill()
+		else:
+			wild.town.drill -= dt
 	if zone == 12:
 		vault.advance(self, dt)
 	if not hazards.is_empty():

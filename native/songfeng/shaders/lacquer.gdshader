@@ -33,7 +33,9 @@ varying vec3 pos;
 varying vec3 world_n;
 varying flat float brush;
 varying float occ;
+uniform vec3 horizon=vec3(.422,.601,.666);
 varying float haze;
+varying float skyline;
 varying float metal;
 varying float skin;
 varying vec3 view_dir;
@@ -59,10 +61,12 @@ void vertex(){
     }
     view_dir=CAMERA_POSITION_WORLD-pos;
     float dist=haze_distance(length(view_dir));
+    skyline=smoothstep(85.,171.,length(view_dir));
     float height=VERTEX.y;
     float boundary=1.-smoothstep(1.6,17.,height);
     float low=(.687+.283*sin(pos.x*.25+pos.z*.139+breeze*.077))*boundary;
     haze=clamp(1.-exp(-max(0.,dist-6.)*(.0031+.0059*smoothstep(17.,81.,dist)+.0052*low*smoothstep(16.,61.,dist))),0.,.959);
+    haze=mix(haze,1.,skyline);
     metal=brush==1.?1.:brush==6.?.78:brush==4.?.32:0.;
     skin=(brush==0. || brush==12.)?1.:0.;
 }
@@ -287,6 +291,7 @@ void fragment(){
         amb+=lightning*vec3(.082,.216,.41)*(.126+.789*rim);
         bank=mix(bank,vec3(.059,.122,.23)*(.78+.577*lightning-.37*dusk),storm);
     }
+    bank=mix(bank,horizon,skyline);
     ALBEDO=clamp(c*clamp(occ,.0,1.)*(1.-haze),vec3(0.),vec3(1.65));
     EMISSION=clamp(mix(amb+glow,bank,haze),vec3(.0),vec3(3.));
 }

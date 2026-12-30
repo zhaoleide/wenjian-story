@@ -983,7 +983,7 @@ func realm():
 	var minimum = g.LEVELS[r + 1]
 	var tasks = [["角色达到 " + str(minimum) + " 级", g.level >= minimum]]
 	if r == 1:
-		tasks.append(["前往照水镇，拜访问道碑", (g.relics & 1) != 0])
+		tasks.append(["前往照水城，拜访问道碑", (g.relics & 1) != 0])
 	if r == 2:
 		var n = int((g.relics & 2) != 0) + int((g.relics & 4) != 0)
 		tasks.append(["收集流霞泽两枚潮印    " + str(n) + " / 2", n == 2])

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 #include "res://shaders/mirrors.gdshaderinc"
 uniform float clock;
+uniform vec3 horizon=vec3(.422,.601,.666);
 uniform float dusk;
 uniform float flash;
 uniform int district=7;
@@ -52,4 +53,5 @@ void fragment(){
 		vec3 haze=mix(vec3(.395,.59,.716),vec3(.036,.086,.154),dusk);
 		ALBEDO=mix(result,haze,smoothstep(46.,171.,dist));
 	}
+	ALBEDO=mix(ALBEDO,horizon,smoothstep(93.,174.,dist));
 }

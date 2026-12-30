@@ -52,6 +52,8 @@ var zone = -1
 var quality = -1
 var hush = .0
 var combat = false
+var flyover = Vector2.ZERO
+var outskirts = 0
 
 
 func clear():
@@ -62,6 +64,8 @@ func clear():
 		guest.free()
 	guests.clear()
 	flyer = null
+	flyover = Vector2.ZERO
+	outskirts = 0
 	hide()
 	age = .0
 	hush = .0
@@ -122,6 +126,47 @@ func configure(app):
 	visible = app.camera_mode == "play"
 	if visible:
 		step(.0, app)
+
+
+func overland(app):
+	var g = app.game
+	var site = g.wild.camp
+	if site not in Atlas.Storm.CAMPS:
+		return
+	site = site if site >= 9 else 0
+	if site == outskirts:
+		return
+	outskirts = site
+	for duel in hunts:
+		duel.relocate(arena(app, duel.slot) if site == 0 else clearing(g, site, duel.slot))
+
+
+func clearing(g, site, index):
+	# Set the sparring pair to the side of the player's hunt and leave clear
+	# ground for both a charge and retreat. Only recompute when changing camp.
+	var centre = g.wild.location(zone, site)
+	var facing = Vector2(-1., -1.) if index == 0 else Vector2(1., -1.)
+	for radius0 in [19., 25., 15., 29., 11.]:
+		for k in 24:
+			var shift = ceili(k * .5) * (-1 if k % 2 else 1)
+			var v = centre + facing.normalized().rotated(shift * TAU / 24.) * radius0
+			if v.length() > Atlas.edge(zone, v) - 6.:
+				continue
+			if zone == Atlas.Storm.ZONE:
+				if not Atlas.Groves.free_ground(v, 6.2):
+					continue
+			elif not Atlas.District.at(zone).free_ground(v, 6.2):
+				continue
+			if index and hunts[0].origin.distance_to(v) < 12.:
+				continue
+			var clear = true
+			for axis in [Vector2.UP, Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN]:
+				if not g.wild.path.is_open(zone, v, v + axis * 5.91):
+					clear = false
+					break
+			if clear:
+				return v
+	return Atlas.bound(zone, centre + facing.normalized() * 12.)
 
 
 func arena(app, index: int) -> Vector2:
@@ -200,14 +245,71 @@ func conversation(guest, app):
 		break
 
 
+# Keep the same crowd budget as the old town. Walkers outside the visible
+# neighbourhood rejoin on a real road. Do not create new rigs during travel.
+func street(guest, app):
+	var g = app.game
+	var i = guest.identity
+	var pos = g.pos
+	if not guest.lane.is_empty() and pos.distance_squared_to(guest.neighbourhood) < 32. * 32.:
+		return
+	var distant = Atlas.xz(guest.position).distance_squared_to(pos)
+	if pos.length_squared() < 30. * 30.:
+		if guest.lane.is_empty() or distant < 30. * 30.:
+			return
+		guest.lane.clear()
+		guest.at(zone, ROAD[STARTS[i]])
+		guest.address = posmod(STARTS[i] + DAILY[i], ROAD.size())
+		guest.wait = .0
+		guest.speech = ""
+		return
+	if distant < 43. * 43.:
+		return
+	var closest = INF
+	var path = PackedVector2Array()
+	var point = Vector2.ZERO
+	var forward = DAILY[i]
+	var bias = Vector2.RIGHT.rotated(i * 2.39) * float(3 + i)
+	var lean = [1., -1.2, .4, -.6, -1.74, 1.66, .88][i]
+	for road in Atlas.District.at(zone).roads:
+		var axis = road[0].direction_to(road[1])
+		var side = axis.orthogonal() * lean
+		var c = Geometry2D.get_closest_point_to_segment(pos + bias, road[0], road[1]) + side
+		var gap = c.distance_squared_to(pos + bias)
+		if gap >= closest:
+			continue
+		var a = c.move_toward(road[0] + side, 19. + i * .93)
+		var b = c.move_toward(road[1] + side, 20. + i * .813)
+		if a.distance_squared_to(b) < 12. * 12. or not g.wild.path.is_open(zone, a, b):
+			continue
+		path = PackedVector2Array([a, b])
+		var offset = [8., 12., 16., -10., -15., -18., 19.][i]
+		point = Geometry2D.get_closest_point_to_segment(c - axis * offset * forward, a, b)
+		if point.distance_to(pos) < 4.:
+			point = a if a.distance_squared_to(pos) > b.distance_squared_to(pos) else b
+		closest = gap
+	if not path.is_empty():
+		guest.neighbourhood = pos
+		guest.lane = path
+		guest.at(zone, point)
+		guest.wait = .0
+		guest.speech = ""
+		guest.address = 1 if forward > 0 else 0
+		if guest.lane[guest.address].distance_squared_to(point) < 1.:
+			guest.address = 1 - guest.address
+		guest.face(guest.lane[guest.address] - point, 1.)
+
+
 func stroll(guest, dt: float, app):
+	street(guest, app)
 	var i = guest.identity
 	var p = Atlas.xz(guest.position)
 	guest.wait = maxf(.0, guest.wait - dt)
 	if guest.wait <= .0:
 		conversation(guest, app)
 	if guest.wait <= .0:
-		var delta = ROAD[guest.address] - p
+		var goal = ROAD[guest.address] if guest.lane.is_empty() else guest.lane[guest.address]
+		var delta = goal - p
 		var stride = delta.normalized()
 		# Yield to the player. Pass other walkers on the right. This offset
 		# affects the traveller alone, never a hero's navigation or targeting.
@@ -224,9 +326,14 @@ func stroll(guest, dt: float, app):
 		guest.perform("Walk", clampf(pace / 1.38, .17, 1.46))
 		if delta.length() < .365 or (delta.length() < 1.14 and drift.length() > .491):
 			var stop = guest.address
-			guest.address = posmod(stop + DAILY[i], ROAD.size())
-			if stop in STOPS[i]:
-				live(guest, stop)
+			if guest.lane.is_empty():
+				guest.address = posmod(stop + DAILY[i], ROAD.size())
+				if stop in STOPS[i]:
+					live(guest, stop)
+			else:
+				guest.address = 1 - stop
+				guest.wait = 1.61 + .68 * (i % 3)
+				guest.perform("Gather" if i == 3 else "Rest")
 	else:
 		guest.speed = .0
 		guest.face(guest.heading, dt)
@@ -249,6 +356,8 @@ func passing(dt: float, app):
 	var t = age + 2.23
 	var lap = floori(t / period)
 	var seconds = fposmod(t, period)
+	if seconds < dt or age <= dt:
+		flyover = app.game.pos if Atlas.expanded(zone) and app.game.pos.length() > 32. else Vector2.ZERO
 	flyer.visible = seconds < 9.166
 	if not flyer.visible:
 		return
@@ -258,7 +367,7 @@ func passing(dt: float, app):
 	if lap % 2:
 		dir = -dir
 	var center = Vector2(1.61, 0.) if zone == Atlas.TOWN else Vector2(.0, -7.611)
-	var p = center + dir * (seconds - 4.583) * 11.87
+	var p = flyover + center + dir * (seconds - 4.583) * 11.87
 	var altitude = (6.15 + 6.4 * smoothstep(11., 25., absf(p.y))) if zone == Atlas.TOWN else 4.77
 	var top = app.land.regions.clearance(p + Atlas.xz(position)) - position.y
 	var h = maxf(altitude + .614 * sin(seconds * 1.04), top + .88)
@@ -274,6 +383,8 @@ func step(dt: float, app):
 	age += dt
 	hush = maxf(.0, hush - dt)
 	passing(dt, app)
+	if not hunts.is_empty():
+		overland(app)
 	for duel in hunts:
 		duel.step(dt, app)
 	if zone == Atlas.TOWN:
@@ -285,6 +396,8 @@ func step(dt: float, app):
 func needs_clear_view(game) -> bool:
 	# Trial.engaged also records ordinary movement and stays set for the
 	# rest of a visit. Only active threats should interrupt sightseeing.
+	if zone == Atlas.TOWN:
+		return game.wild.town.drill > .0
 	if zone not in Atlas.FIELDS:
 		return false
 	if game.mode >= 0 or game.revive > .0 or not game.hazards.is_empty():
@@ -314,6 +427,12 @@ func compose(cam: Camera3D, hero: Vector3, game):
 		var u = offset.dot(line) / span
 		var overlap = u >= 0. and u <= 1. and (offset - u * line).length_squared() < .973
 		guest.visible = not overlap and offset.length_squared() > 1.917
+		if (
+			zone == Atlas.TOWN
+			and combat
+			and Atlas.xz(guest.position).distance_squared_to(Atlas.District.Wards.STOPS[6]) < 12. * 12.
+		):
+			guest.hide()
 
 	for duel in hunts:
 		duel.frame(eye - Atlas.xz(position), Atlas.xz(hero - position), combat)

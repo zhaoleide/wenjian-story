@@ -39,6 +39,7 @@ var details = []
 var natural = {}
 var detail = 1
 var viewpoint = Vector3.ZERO
+var horizon = Vector3.INF
 const SCANS = {
 	"Meadow": "grass_medium_01",
 	"Lace": "flower_heliophila",
@@ -278,6 +279,19 @@ func eye(camera_pos: Vector3, actor: Vector3):
 	var mist = Vector3(wash.r, wash.g, wash.b)
 	for mat in [lacquer, deck, leaves, heavens]:
 		mat.set_shader_parameter("mist", mist)
+	# In the high passes the next coast may already be visible. Its far
+	# slopes, the sea and the sky should share the observer's atmosphere.
+	var bank = (mist * .869).lerp(Vector3(.036, .086, .149), dusk) * tone
+	bank = bank.lerp(Vector3(.113, .198, .337) * (1. - .39 * dusk), storm)
+	if not bank.is_equal_approx(horizon):
+		horizon = bank
+		for mat in [water, lacquer, deck, regions.plain.water]:
+			mat.set_shader_parameter("horizon", bank)
+		for mat in regions.outlands.water.values():
+			mat.set_shader_parameter("horizon", bank)
+		for mat in regions.lawns:
+			if mat.shader == regions.TERRAIN:
+				mat.set_shader_parameter("horizon", bank)
 	var sun = Color("#ffe7ca").lerp(Color("#95c8ff"), dusk)
 	key.light_color = sun.lerp(sun * Color(tone.x, tone.y, tone.z), .61)
 	key.light_color = key.light_color.lerp(Color("#adcffb"), storm * .62)

@@ -54,6 +54,20 @@ func setup(app, guest, number: int, anchor: Vector2):
 	begin(app)
 
 
+func relocate(anchor: Vector2):
+	# The fight keeps its own animation clock, attack and opponents when a
+	# distant district comes into view. Its transforms are in map space.
+	var shift = anchor - origin
+	origin = anchor
+	center += shift
+	actor.at(zone, Atlas.bound(zone, Atlas.xz(actor.position) + shift))
+	if prey:
+		prey.home = Atlas.bound(zone, prey.home + shift)
+		prey.pos = Atlas.bound(zone, prey.pos + shift)
+		model.last = prey.pos
+		model.position = Atlas.world(zone, prey.pos) - Atlas.ORIGINS[zone]
+
+
 func begin(app):
 	var turn = sin(slot * 1.926 + victories * 1.743 + zone * .35)
 	center = origin + Vector2(turn * 1.56, sin(victories * 2.21) * 1.946)

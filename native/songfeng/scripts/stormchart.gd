@@ -4,7 +4,17 @@ extends RefCounted
 const Atlas = preload("res://scripts/atlas.gd")
 const C = Atlas.Country
 const S = Atlas.Storm
-const RELIEF = preload("res://art/StormRelief.webp")
+const P = Atlas.P
+const PLATES = {
+	1: preload("res://art/Relief1.webp"),
+	2: preload("res://art/Relief2.webp"),
+	4: preload("res://art/Relief4.webp"),
+	5: preload("res://art/Relief5.webp"),
+	6: preload("res://art/Relief6.webp"),
+	7: preload("res://art/StormRelief.webp"),
+	8: preload("res://art/Relief8.webp"),
+	9: preload("res://art/Relief9.webp")
+}
 const SCALE = 1.23
 const LISTS = [S.CAMPS, [18, 19, 20, 5, 3], [4, 6, 7, 8]]
 const TABS = ["猎场", "挑战", "寻宝", "妖谱"]
@@ -12,6 +22,9 @@ const COMPASS = [S.TEMPLE, S.ALTAR, S.EYE]
 const EYES = ["南泽", "西林", "东麓"]
 var page = 0
 var resident = -1
+var captions = {}
+var occupied = []
+var pins = []
 
 
 func locate(site: int):
@@ -23,6 +36,13 @@ func locate(site: int):
 
 
 func find(g, survey, k: int):
+	if k < 0 or k >= 12:
+		return
+	if g.zone != S.ZONE:
+		survey.select(g, k + 9)
+		page = 3
+		resident = k
+		return
 	# Bookmarks point to the closest matching hunting ground. The three
 	# named opponents have a single habitat, whether sealed or open.
 	var choices = S.CAMPS if k < 9 else S.CHALLENGES
@@ -30,7 +50,7 @@ func find(g, survey, k: int):
 	var near = INF
 	for i in choices:
 		if i >= 9 and k in g.wild.plain.FLOCKS[i - 9]:
-			var d = g.pos.distance_squared_to(g.wild.location(7, i))
+			var d = g.pos.distance_squared_to(g.wild.location(g.zone, i))
 			if d < near:
 				site = i
 				near = d
@@ -42,7 +62,9 @@ func find(g, survey, k: int):
 func receive(app, survey, id: String) -> bool:
 	var g = app.game
 	var i = survey.pick
-	if id == "eye":
+	if id.begins_with("place"):
+		survey.select(g, int(id.trim_prefix("place")))
+	elif id == "eye":
 		survey.select(g, S.EYE)
 	elif id.begins_with("page"):
 		var dest = posmod(page + 1, 4) if id == "pageNext" else int(id.trim_prefix("page"))
@@ -64,11 +86,11 @@ func receive(app, survey, id: String) -> bool:
 	elif id == "overland":
 		if not can_fly(g, survey):
 			return true
-		var destination = Atlas.world(7, approach(g, i))
+		var destination = Atlas.world(g.zone, approach(g, i))
 		app.resume_game()
 		app.lift()
 		if app.mode == "soar":
-			app.sky.guide(Atlas.port(7), i, destination)
+			app.sky.guide(Atlas.port(g.zone), i, destination)
 	else:
 		return false
 	return true
@@ -77,7 +99,7 @@ func receive(app, survey, id: String) -> bool:
 # The pin is the encounter centre. A vertical descent there can hit the
 # roof, or go through a rotating armillary, lamp or unopened coffer.
 func approach(g, i: int) -> Vector2:
-	var p = g.wild.location(7, i)
+	var p = g.wild.location(g.zone, i)
 	match i:
 		C.VAULT:
 			return p + Vector2.UP * 15.5
@@ -95,7 +117,7 @@ func can_fly(g, survey) -> bool:
 	if survey.can_answer(g) or not g.wild.available(g, i):
 		return false
 	var p = approach(g, i)
-	return g.pos.distance_to(p) > 3.1 and Atlas.suitable(7, p)
+	return g.pos.distance_to(p) > 3.1 and Atlas.suitable(g.zone, p)
 
 
 func compass(h, c: Vector2, yaw: float):
@@ -103,7 +125,7 @@ func compass(h, c: Vector2, yaw: float):
 	for i in S.CAMPS + S.CHALLENGES:
 		if not g.wild.available(g, i) or i == g.wild.camp:
 			continue
-		var v = g.wild.location(7, i) - g.pos
+		var v = g.wild.location(g.zone, i) - g.pos
 		if v.length() > 54.:
 			continue
 		var p = c + (v.rotated(yaw) * 3.443).limit_length(54.)
@@ -112,9 +134,10 @@ func compass(h, c: Vector2, yaw: float):
 
 
 func colour(h, i: int) -> Color:
-	var w = h.g.wild
+	var g = h.g
+	var w = g.wild
 	if i in S.CAMPS:
-		return h.JADE if w.plain.linked(i) else h.CHARGE
+		return h.JADE if w.book(g.zone).linked(i) else h.CHARGE
 	if not w.available(h.g, i):
 		return Color("92a1ae")
 	if i in [S.ALTAR, S.EYE, S.TEMPLE, C.KING]:
@@ -138,6 +161,36 @@ func trail(h, c, route):
 			h.draw_circle(a.move_toward(b, dist0), 2.74, h.WHITE)
 			dist0 += 21.
 		dist0 -= a.distance_to(b)
+
+
+func district_ink(h, c):
+	var d = Atlas.District.at(h.g.zone)
+	for row in d.props:
+		var p = c + row[1] * SCALE
+		if row[0] in ["Ridge", "Peak", "CinderCrag", "GlassIce"]:
+			var v = Vector2(5., 8.) * minf(row[2], 1.54)
+			var a = PackedVector2Array(
+				[p + v * Vector2(-1, .46), p - Vector2(0, v.y), p + v * Vector2(1, .46)]
+			)
+			h.draw_colored_polygon(a, Color("021a2872"))
+			h.draw_line(a[0], a[1], Color("eadbb473"), 1.3, true)
+			h.draw_line(a[1], a[2], Color("121726ae"), 1.57, true)
+		elif row[0] in ["Maple", "Wisteria", "Blossom", "Bamboo", "Pine"]:
+			h.draw_circle(p, 3.13, Color("072124ac"))
+			h.draw_circle(p - Vector2(0, 1), 1.98, Color("84b998a5"))
+		elif row[0] not in ["Garden", "Lamp", "LionPlinth", "LightRope", "QuayRail"]:
+			var size = 8.7 if row[0] in ["WaterRow", "PhoenixHall", "RiverInn", "WardWall"] else 4.
+			var normal = Vector2.RIGHT.rotated(-row[3])
+			var w = size * row[2] * SCALE
+			var height = 4.43 if row[0] == "WardWall" else 7.4
+			h.draw_line(p - normal * w, p + normal * w, Color("271f21be"), height)
+			h.draw_line(p - normal * w, p + normal * w, Color("d5ae749a"), 1.52)
+			if row[0] in ["RiverGate", "PhoenixHall", "Tower"]:
+				h.diamond(p.x, p.y, 4.42, h.GOLD, 1.1)
+	for j in range(0, d.trees.size(), 3):
+		var p = c + d.trees[j][1] * SCALE
+		h.draw_circle(p, 2.64, Color("021418ab"))
+		h.draw_circle(p - Vector2(0, 1.1), 1.46, Color("c1ceb890"))
 
 
 func landmark(h, c):
@@ -167,10 +220,49 @@ func landmark(h, c):
 		h.draw_circle(p - Vector2(0, 1), 1.67, Color("9fb89287"))
 
 
+# Reserve all true positions before adding place names. Camps, quest sites
+# and the moving eye can be very close to one another on a shrunken atlas.
+func prepare_labels(g, c):
+	captions.clear()
+	occupied = [
+		Rect2(c + Vector2(-329., 209.), Vector2(88., 50.)),
+		Rect2(c + Vector2(284., -258.), Vector2(42., 62.))
+	]
+	occupied.append(Rect2(c + g.pos * SCALE - Vector2(14., 14.), Vector2(28., 28.)))
+	pins.clear()
+	for i in S.EYE + 1:
+		var p = c + g.wild.location(g.zone, i) * SCALE
+		pins.append(p)
+		occupied.append(Rect2(p - Vector2(14., 14.), Vector2(28., 28.)))
+
+
+func fit_name(c, p, half, i):
+	var bounds = Rect2(c - Vector2(327., 262.), Vector2(654., 524.))
+	var above = -1. if i in [0, 1, 2, 4, 5, 15] else 1.
+	var size = Vector2(half, 11.)
+	for height in [27., 54., 81., 108.]:
+		for shift in [.0, 18., -18., 38., -38., 59., -59., 82., -82.]:
+			for side in [above, -above]:
+				var at = p + Vector2(shift, side * height)
+				var box = Rect2(at - size, size * 2.)
+				if not bounds.encloses(box):
+					continue
+				var room = true
+				for earlier in occupied:
+					if box.intersects(earlier):
+						room = false
+						break
+				if room:
+					occupied.append(box.grow(2.))
+					captions[i] = box
+					return box
+	return Rect2()
+
+
 func marker(h, survey, c, i: int):
 	var g = h.g
 	var w = g.wild
-	var p = c + w.location(7, i) * SCALE
+	var p = pins[i]
 	var t = colour(h, i)
 	var hover = h.zone("local" + str(i), Rect2(p - Vector2(14, 14), Vector2(28, 28)), true)
 	var chosen = survey.pick == i
@@ -179,12 +271,12 @@ func marker(h, survey, c, i: int):
 	if chosen or hover:
 		h.draw_circle(p, 16., Color(h.GOLD, .17))
 		h.draw_arc(p, 15.1 + sin(3. * h.time), 0., TAU, 30, h.GOLD, 2., true)
-	if i == S.EYE and w.plain.open(i):
+	if i == S.EYE and w.book(g.zone).open(i):
 		h.draw_arc(p, 14. + 3. * sin(h.time * 3.), 0., TAU, 30, h.ROSE, 1.41, true)
 	h.draw_circle(p, 10.74, h.VOID)
 	if battle:
 		h.diamond(p.x, p.y, 6.6, t, 1.26)
-		if not w.plain.linked(i):
+		if not w.book(g.zone).linked(i):
 			h.diamond(p.x, p.y, 4.15, h.VOID, 1.2)
 	elif challenge:
 		h.draw_arc(p, 8., 0., TAU, 6, t, 1.47, true)
@@ -195,27 +287,25 @@ func marker(h, survey, c, i: int):
 		h.draw_rect(Rect2(p - Vector2(5., 3.81), Vector2(10., 7.61)), t, false, 1.15)
 		h.stroke(p.x - 5., p.y - .91, p.x + 5., p.y - .91, t, 1.4)
 	if battle or i in S.CHALLENGES or hover or chosen:
-		var name0 = C.name_of(7, i)
-		var label = p + Vector2(0., 23.)
-		if i in [0, 1, 2, 4, 5, 15]:
-			label.y = p.y - 23.
-		if i == 5 and w.spots[7] == 1:
-			label.x -= 21.
-		var half = 8. * name0.length() + 7.
-		h.slot(
-			Rect2(label - Vector2(half, 10.7), Vector2(half * 2, 21.4)),
-			Color("0c1725dc"),
-			Color(t, .41 if chosen else .13),
-			4.
-		)
-		h.words(name0, label.x, label.y, 15, h.GOLD if chosen else h.WHITE if battle else t, h.HEAVY)
+		var name0 = C.name_of(g.zone, i)
+		var box = fit_name(c, p, 8. * name0.length() + 7., i)
+		if not box.has_area():
+			return
+		var label = box.get_center()
+		var active = h.zone("place" + str(i), box) or chosen or hover
+		if absf(label.x - p.x) > 7. or absf(label.y - p.y) > 29.:
+			var start = p.move_toward(label, 12.)
+			h.draw_line(start, label, h.VOID, 3.1, true)
+			h.draw_line(start, label, Color(t, .9), 1.4, true)
+		h.slot(box, Color("0c1725ec"), Color(t, .81 if active else .27), 4.)
+		h.words(name0, label.x, label.y, 15, h.GOLD if active else h.WHITE if battle else t, h.HEAVY)
 
 
-func relief(h, survey, c: Vector2):
+func ground(h, c: Vector2):
 	var g = h.g
 	var box = Rect2(c - Vector2(332, 267), Vector2(664, 534))
 	h.slot(box.grow(3.), h.VOID, Color(h.GOLD, .56), 3.)
-	h.draw_texture_rect(RELIEF, box, false)
+	h.draw_texture_rect(PLATES[g.zone], box, false)
 	for j in range(-5, 6):
 		h.stroke(c.x + j * 61.5, box.position.y, c.x + j * 61.5, box.end.y, Color(h.WHITE, .064))
 	for j in range(-4, 5):
@@ -223,29 +313,52 @@ func relief(h, survey, c: Vector2):
 	var shore = PackedVector2Array()
 	for i in 181:
 		var v = Vector2.from_angle(i * TAU / 180.)
-		shore.append(c + v * S.coast(v) * SCALE)
+		shore.append(c + v * Atlas.edge(g.zone, v) * SCALE)
 	h.draw_polyline(shore, Color(h.GOLD, .7), 1.46, true)
-	landmark(h, c)
-	for road in S.ROADS:
+	if g.zone == S.ZONE:
+		landmark(h, c)
+	else:
+		district_ink(h, c)
+	var roads = S.ROADS if g.zone == S.ZONE else Atlas.District.at(g.zone).roads
+	for road in roads:
 		var path = PackedVector2Array()
 		for p in road:
 			path.append(c + p * SCALE)
 		h.draw_polyline(path, Color("1f231aa3"), 3.5, true)
 		h.draw_polyline(path, Color("f7cd8ca8"), 1.3, true)
-	for z in S.BRIDGES:
-		var p = c + Vector2(S.RIVER_X, z) * SCALE
-		h.draw_rect(Rect2(p - Vector2(13, 4), Vector2(26, 8)), Color("713723"))
-		for j in [-4., 4.]:
-			h.stroke(p.x - 13, p.y + j, p.x + 13, p.y + j, h.GOLD, 1.4)
+	for side in [-1., 1.] if g.zone == P.CITY else [1.]:
+		for j in [-1, 0, 1]:
+			var point = (
+				Vector2(S.RIVER_X, S.BRIDGES[j + 1])
+				if g.zone == S.ZONE
+				else P.channel(g.zone, P.spacing(g.zone) * j, side)
+			)
+			var p = c + point * SCALE
+			var across = Vector2.DOWN if g.zone in P.SWAP else Vector2.RIGHT
+			h.draw_line(p - across * 13., p + across * 13., Color("713723"), 8.)
+			for sign0 in [-4., 4.]:
+				var mid = p + across.orthogonal() * sign0
+				h.draw_line(mid - across * 13., mid + across * 13., h.GOLD, 1.4)
+
+
+func relief(h, survey, c: Vector2):
+	var g = h.g
+	ground(h, c)
 	if survey.pick in S.CAMPS:
-		var a = c + g.wild.location(7, survey.pick) * SCALE
+		var a = c + g.wild.location(g.zone, survey.pick) * SCALE
 		h.draw_arc(a, C.RANGES[g.wild.radius] * SCALE, .0, TAU, 40, Color(h.JADE, .83), 1.36, true)
 	if not survey.route.is_empty() and survey.length0 > .4:
 		trail(h, c, survey.route)
+	prepare_labels(g, c)
 	for i in S.EYE + 1:
 		if i != survey.pick:
 			marker(h, survey, c, i)
 	marker(h, survey, c, survey.pick)
+	compass_actor(h, c)
+
+
+func compass_actor(h, c: Vector2):
+	var g = h.g
 	var here = c + g.pos * SCALE
 	var face = g.face.normalized()
 	h.draw_circle(here, 7., h.VOID)
@@ -269,6 +382,10 @@ func relief(h, survey, c: Vector2):
 func list_sites(h, survey, x, y):
 	var g = h.g
 	var w = g.wild
+	var journal = w.book(g.zone)
+	var storm = g.zone == S.ZONE
+	var eyes = EYES if storm else P.EVENTS[g.zone]
+	var logbook = "妖谱" if storm else "猎记"
 	for k in TABS.size():
 		var r = Rect2(x + k * 104, y + 105, 96, 38)
 		var selected = page == k
@@ -279,7 +396,14 @@ func list_sites(h, survey, x, y):
 			Color(h.GOLD if selected else h.DIM, .67 if hot or selected else .21),
 			6
 		)
-		h.words(TABS[k], r.get_center().x, r.get_center().y, 18, h.GOLD if selected else h.WHITE, h.HEAVY)
+		h.words(
+			logbook if k == 3 else TABS[k],
+			r.get_center().x,
+			r.get_center().y,
+			18,
+			h.GOLD if selected else h.WHITE,
+			h.HEAVY
+		)
 	var list = LISTS[page] if page != 3 else range(Atlas.storm_models.size())
 	var compact = page in [0, 3]
 	for j in list.size():
@@ -291,27 +415,37 @@ func list_sites(h, survey, x, y):
 		var id = ("species" if page == 3 else "site") + str(i)
 		var hot = h.zone(id, r)
 		var mid = r.get_center().y
-		var name0 = Atlas.storm_models[i][0] if page == 3 else C.name_of(7, i)
+		var name0 = C.name_of(g.zone, i)
+		if page == 3:
+			name0 = (
+				Atlas.storm_models[i][0]
+				if storm
+				else C.name_of(g.zone, i + 9) if i < 9 else P.GUARDIANS[g.zone][i - 9]
+			)
 		var t = colour(h, i) if page != 3 else h.ROSE if i >= 9 else h.JADE
 		var stat = ""
 		if page == 0:
 			stat = "%d 级" % (g.field_tier + (S.UPLIFT[i - 9] if i >= 9 else C.UPLIFT[i]))
 		elif page == 3:
-			stat = "已斩" if w.plain.seen & (1 << i) else "未斩"
+			stat = "已斩" if journal.seen & (1 << i) else "未斩"
 		elif i in S.CHALLENGES:
-			if not w.plain.open(i):
+			if not journal.open(i):
 				match i:
 					S.TEMPLE:
-						stat = "路石 %d / 3" % w.plain.total()
+						stat = "路石 %d / 3" % journal.total()
 					S.ALTAR:
-						stat = "路石 %d / 6" % w.plain.total() if w.plain.total() < 6 else "须通关古殿"
+						stat = (
+							"路石 %d / 6" % journal.total()
+							if journal.total() < 6
+							else "须先胜" + C.name_of(g.zone, S.TEMPLE)
+						)
 					S.EYE:
-						stat = "%d 秒" % ceili(w.plain.timer)
+						stat = "%d 秒" % ceili(journal.timer)
 			else:
 				stat = (
-					EYES[w.plain.eye] + "  ·  出现"
+					eyes[journal.eye] + "  ·  出现"
 					if i == S.EYE
-					else "已胜 %d 次" % w.plain.wins[i - 18] if w.plain.wins[i - 18] else "可挑战"
+					else "已胜 %d 次" % journal.wins[i - 18] if journal.wins[i - 18] else "可挑战"
 				)
 		else:
 			stat = survey.note(g, i)
@@ -323,7 +457,7 @@ func list_sites(h, survey, x, y):
 		)
 		var left = r.position.x
 		h.diamond(left + 16, mid, 5.1, t, 1.32)
-		if (page == 0 and not w.plain.linked(i)) or (page == 3 and not w.plain.seen & (1 << i)):
+		if (page == 0 and not journal.linked(i)) or (page == 3 and not journal.seen & (1 << i)):
 			h.diamond(left + 16, mid, 3.16, h.VOID, 1.29)
 		h.words(name0, left + 30, mid, 17 if compact else 19, h.GOLD if selected else h.WHITE, h.BRUSH, -1)
 		if not compact:
@@ -334,14 +468,18 @@ func list_sites(h, survey, x, y):
 			r.end.x - 14,
 			mid,
 			15 if compact else 17,
-			t if page != 3 or w.plain.seen & (1 << i) else h.DIM,
+			t if page != 3 or journal.seen & (1 << i) else h.DIM,
 			h.TEXT,
 			1
 		)
 	h.stroke(x, y + 452, x + 408, y + 452, Color(h.GOLD, .37))
 	h.words("Tab 切页    ·    方向键选择", x + 4, y + 476, 15, h.DIM, h.TEXT, -1)
 	h.words(
-		"妖谱  %d / 12" % String.num_int64(w.plain.seen, 2).count("1") if page == 3 else "锦缎  %d" % w.silk,
+		(
+			logbook + "  %d / 12" % String.num_int64(journal.seen, 2).count("1")
+			if page == 3
+			else "锦缎  %d" % w.silk
+		),
 		x + 404,
 		y + 476,
 		16,
@@ -354,47 +492,62 @@ func list_sites(h, survey, x, y):
 func detail(h, survey, x, y):
 	var g = h.g
 	var w = g.wild
-	var b = w.plain
+	var b = w.book(g.zone)
 	var i = survey.pick
 	var text = []
+	var storm = g.zone == S.ZONE
+	var skills = S.SPELLS if storm else P.SKILLS[g.zone]
 	if i in S.CAMPS:
 		var names = []
 		for k in [0, 1, 3]:
-			var kind = w.plain.variant(i, k)
-			names.append(Atlas.storm_models[kind][0] if kind >= 0 else Atlas.OPPONENTS[7][k])
+			if storm:
+				var kind = b.variant(i, k)
+				names.append(Atlas.storm_models[kind][0] if kind >= 0 else Atlas.OPPONENTS[g.zone][k])
+			else:
+				var form = g.FieldFights.model(g.zone, i, k)
+				names.append(
+					(
+						Atlas.OPPONENTS[g.zone][k]
+						if form == g.FieldFights.LOCAL
+						else Atlas.OPPONENTS[form.x][form.y]
+					)
+				)
 		text.append("  ·  ".join(names))
-		text.append(
-			"路石已点亮    ·    妖灵循环刷新" if b.done(i) else "首胜点亮路石   ·   锦缎 +%d" % (6 if b.total() == 11 else 2)
-		)
+		text.append("路石已点亮    ·    妖灵循环刷新" if b.done(i) else "首胜点亮路石   ·   锦缎 +%d" % b.next_reward(g.zone))
 	elif i in S.CHALLENGES:
-		var boss = Atlas.storm_models[i - 9][0]
+		var boss = Atlas.storm_models[i - 9][0] if storm else P.GUARDIANS[g.zone][i - 18]
 		text.append(
-			boss + "   ·   " + S.SPELLS[i - 18] + "   ·   " + str(g.field_tier + S.UPLIFT[i - 9]) + " 级"
+			boss + "   ·   " + skills[i - 18] + "   ·   " + str(g.field_tier + S.UPLIFT[i - 9]) + " 级"
 		)
 		if not b.open(i):
 			match i:
 				S.TEMPLE:
-					text.append("击败三处不同猎场的首领，开启古殿。")
+					text.append("击败三处不同猎场的首领，点亮路石。")
 				S.ALTAR:
-					text.append("点亮六处路石，击败伏雷神将后开启。")
+					text.append("点亮六处路石，通关" + C.name_of(g.zone, S.TEMPLE) + "。")
 				S.EYE:
-					text.append("在惊雷原活动 %d 秒后，蛟龙再临。" % ceili(b.timer))
+					text.append("在%s活动 %d 秒后，首领现身。" % [Atlas.name_of(g.zone), ceili(b.timer)])
 		else:
-			var note = ["先破四卫", "躲开落羽", EYES[b.eye] + "雷暴"][i - 18]
+			var where0 = EYES[b.eye] + "雷暴" if storm else P.EVENTS[g.zone][b.eye] + "现身"
+			var note = ["先破四卫", "躲开落羽" if storm else "山巅决战", where0][i - 18]
 			text.append(note + "   ·   " + ("首胜必得仙品装备" if not b.wins[i - 18] else "掉落绝品或仙品装备"))
 	else:
 		text = survey.hint(g)
-	if page == 3:
+	if page == 3 and storm:
 		text[0] = (
 			Atlas.storm_models[resident][0]
 			+ "    ·    "
-			+ ("最近的出没地点" if resident < 9 else "首领    " + S.SPELLS[i - 18])
+			+ ("最近的出没地点" if resident < 9 else "首领    " + skills[i - 18])
 		)
-	var title = C.name_of(7, i)
+	var title = C.name_of(g.zone, i)
 	h.words(title, x + 4, y + 518, 24, colour(h, i), h.BRUSH, -1)
 	if not survey.route.is_empty():
 		h.words(
-			"步行 %.0f 米  ·  约 %d 秒" % [survey.length0, ceili(survey.length0 / 7.83)],
+			(
+				"已抵达"
+				if survey.length0 < .55
+				else "步行 %.0f 米  ·  约 %d 秒" % [survey.length0, ceili(survey.length0 / 7.83)]
+			),
 			x + 404,
 			y + 518,
 			16,
@@ -408,7 +561,7 @@ func detail(h, survey, x, y):
 		for j in 2:
 			h.button(
 				"answer" + str(j),
-				survey.LETTERS[7][4 + j],
+				survey.LETTERS[g.zone][4 + j],
 				Rect2(x + 208 * j, y + 646, 200, 51),
 				j == 0,
 				str(j + 1),
@@ -447,27 +600,38 @@ func detail(h, survey, x, y):
 		)
 
 
-func draw(h, survey):
-	var x = h.cx - 602.
-	var y = h.cy - 385.
-	var w = h.g.wild
+func frame(h, x, y):
+	var g = h.g
+	var w = g.wild
 	var box = Rect2(x, y, 1204, 770)
 	h.draw_rect(Rect2(0, 0, h.width, h.height), Color("020b17ad"))
 	h.zone("block", box)
 	h.slot(box, Color("071a24fc"), Color(h.GOLD, .84), 16.)
 	h.slot(box.grow(-8.), Color.TRANSPARENT, Color(h.GOLD, .26), 12.)
 	h.gradient(Rect2(x + 11, y + 11, 1182, 217), Color("15464caa"), Color(h.VOID, .0), true)
-	h.words("惊 雷 原", x + 42, y + 53, 33, h.GOLD, h.BRUSH, -1)
+	h.words(Atlas.name_of(g.zone), x + 42, y + 53, 33, h.GOLD, h.BRUSH, -1)
 	h.stroke(x + 204, y + 35, x + 204, y + 71, Color(h.GOLD, .43))
 	h.words("500 × 400 米", x + 226, y + 54, 19, h.WHITE, h.HEAVY, -1)
-	h.words("路石  %d / 12" % w.plain.total(), x + 411, y + 54, 19, h.JADE, h.HEAVY, -1)
-	var on = w.plain.timer <= 0.
-	var status = "噬雷蛟已现身" if on else "雷暴  %d 秒" % ceili(w.plain.timer)
-	h.button("eye", status, Rect2(x + 582, y + 33, 174, 41), on, "", 17)
+	if g.zone == Atlas.TOWN:
+		h.words("巡灯  %d / 16" % w.town.total(), x + 411, y + 54, 19, h.JADE, h.HEAVY, -1)
+		h.words("照水城坊市图", x + 674, y + 54, 20, h.GOLD, h.BRUSH)
+	else:
+		h.words("路石  %d / 12" % w.book(g.zone).total(), x + 411, y + 54, 19, h.JADE, h.HEAVY, -1)
+		var on = w.book(g.zone).timer <= 0.
+		var boss = "噬雷蛟" if g.zone == S.ZONE else P.GUARDIANS[g.zone][2]
+		var status = boss + "已现身" if on else "游猎  %d 秒" % ceili(w.book(g.zone).timer)
+		h.button("eye", status, Rect2(x + 582, y + 33, 174, 41), on, "", 17)
 	h.shortcut("atlas", "人间行图", "M", x + 845, y + 53, 158)
 	h.shortcut("back", "返回", "Y", x + 1031, y + 53, 119)
 	h.stroke(x + 40, y + 91, x + 1164, y + 91, Color(h.GOLD, .42))
 	h.stroke(x + 730, y + 110, x + 730, y + 730, Color(h.GOLD, .26))
+
+
+func draw(h, survey):
+	var x = h.cx - 602.
+	var y = h.cy - 385.
+	var w = h.g.wild
+	frame(h, x, y)
 	relief(h, survey, Vector2(x + 370, y + 374))
 	h.words("自动修行范围", x + 39, y + 681, 19, h.GOLD, h.BRUSH, -1)
 	for j in 3:

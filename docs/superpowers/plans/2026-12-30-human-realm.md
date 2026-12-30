@@ -46,9 +46,9 @@
 
 ### 4. 城市、全图与试玩
 
-- [ ] 建立 citylife.gd 和 gazetteer.gd，从标题按键进入，验证 `g.zone == 4 and not g.auto_hunt`，测试路标、商铺、造访、传送、暂停、恢复和返回旧角色。确认旧城无法跨街区移动。
-- [ ] town.gd 管理城内交互。survey.gd、stormchart.gd、hud.gd、main.gd 与 travel_ui.gd 使用 `open(g)`、`select(g,i:int)`、`receive(app,id:String)`，相同坐标投影标记和输入。保留铁匠附近快捷键。
-- [ ] 复测 citylife、gazetteer、navigation、travellers、stormchart、survey。逐图查看实际截图，提交最终界面与版本说明。
+- [x] 建立 citylife.gd 和 gazetteer.gd，从标题按键进入，验证 `g.zone == 4 and not g.auto_hunt`，测试路标、商铺、造访、传送、暂停、恢复和返回旧角色。确认旧城无法跨街区移动。
+- [x] town.gd 管理城内交互。survey.gd、stormchart.gd、hud.gd、main.gd 与 travel_ui.gd 使用 `open(g)`、`select(g,i:int)`、`receive(app,id:String)`，相同坐标投影标记和输入。保留铁匠附近快捷键。
+- [x] 复测 citylife、gazetteer、navigation、travellers、stormchart、survey。逐图查看实际截图，提交最终界面与版本说明。
 
 ### 5. Mac 交付
 

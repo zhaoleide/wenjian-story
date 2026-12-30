@@ -93,6 +93,34 @@ func run():
 			["Run", "Rest", "Cut", "Thrust", "Ward"].all(func(clip): return clip in routines),
 			"tactics and rests"
 		)
+		# The same small cast should be present at all outlying roads.
+		for z in Atlas.FIELDS:
+			app.start(false, z)
+			var first = visitor.hunts[0].actor
+			var before = visitor.get_child_count()
+			for i in range(9, 18):
+				g.pos = g.wild.location(z, i)
+				g.wild.landing(g)
+				var state = g.random.state
+				visitor.step(.08, app)
+				for duel in visitor.hunts:
+					var p = Atlas.xz(duel.actor.position)
+					check(
+						duel.origin.distance_to(g.pos) < 35. and duel.origin.distance_to(g.pos) > 9.,
+						"peripheral hunters " + str([z, i])
+					)
+					check(
+						p.distance_to(duel.origin) < 11. and Atlas.bound(z, p).distance_to(p) < .05,
+						"stand on ground " + str([z, i])
+					)
+				check(
+					(
+						state == g.random.state
+						and first == visitor.hunts[0].actor
+						and before == visitor.get_child_count()
+					),
+					"keep roster, loot and combat separate"
+				)
 		var old = weakref(visitor.hunts[0].actor)
 		var target = weakref(visitor.hunts[0])
 		app.tap("visitors")

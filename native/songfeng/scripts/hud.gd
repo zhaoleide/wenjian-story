@@ -321,6 +321,18 @@ func first_clear(e):
 
 func handle(e: Dictionary):
 	match e.kind:
+		"lampvisit":
+			if e.silk:
+				announce("照水巡灯   ·   %d / 16" % e.count, "锦缎 +%d    灵玉 +%d" % [e.silk, e.jade], 2.9, true)
+			else:
+				prize(g.wild.town.W.NAMES[e.place] + "   ·   灯火已点亮", JADE)
+		"practiceend":
+			announce(
+				"演武场    ·    试剑结束",
+				"%.1f 秒    伤害 %d    每秒 %d" % [e.seconds, e.damage, roundi(e.damage / maxf(.25, e.seconds))],
+				3.43,
+				true
+			)
 		"mirror_turn":
 			prize("剑影变招   ·   " + g.duel.FORMS[e.index][1], g.Ascent.TONES[e.index])
 		"innate":
@@ -890,22 +902,29 @@ func home():
 	if folio.pending(g):
 		draw_circle(Vector2(center + 151, middle + 280), 5.1, ROSE)
 	var y = middle + 406.
-	slot(Rect2(center - 250, y - 54, 500, 109), Color("#071c2bda"), Color(CHARGE, .45), 11)
-	words("1.6  惊雷原", center - 230, y - 26, 20, CHARGE, BRUSH, -1)
-	words("独立试玩   ·   不写存档", center + 230, y - 26, 16, WHITE, TEXT, 1)
-	for n in 6:
-		var x = center - 240 + n * 80
-		var box = Rect2(x, y - 3, 76, 45)
-		var hot = zone(["stormfield", "stormvault", "scenic", "disaster", "mirrors", "plain"][n], box)
+	slot(Rect2(center - 302, y - 54, 604, 109), Color("#071c2bda"), Color(CHARGE, .45), 11)
+	words("1.7  人间万灯", center - 282, y - 26, 20, CHARGE, BRUSH, -1)
+	words("独立试玩   ·   不写存档", center + 282, y - 26, 16, WHITE, TEXT, 1)
+	for n in 7:
+		var x = center - 292 + n * 84
+		var box = Rect2(x, y - 3, 79, 45)
+		var hot = zone(
+			["stormfield", "stormvault", "scenic", "disaster", "mirrors", "plain", "journey"][n], box
+		)
 		slot(
 			box,
-			Color("#31587a") if hot else Color("#133b4a") if n == 5 else Color("#102841"),
-			GOLD if hot or n == 5 else Color(CHARGE, .731)
+			Color("#31587a") if hot else Color("#133b4a") if n == 6 else Color("#102841"),
+			GOLD if hot or n == 6 else Color(CHARGE, .731)
 		)
 		words(
-			["雷台", "地宫", "游历", "星灾", "问心", "雷原"][n], x + 24, y + 19.5, 17, GOLD if n == 5 else WHITE, BRUSH
+			["雷台", "地宫", "游历", "星灾", "问心", "雷原", "全境"][n],
+			x + 23,
+			y + 19.5,
+			17,
+			GOLD if n == 6 else WHITE,
+			BRUSH
 		)
-		keycap(str(n + 1), x + 57, y + 19.5, hot)
+		keycap(str(n + 1), x + 59, y + 19.5, hot)
 	shortcut("hunts", "星灾", "F5", width - 909, 51, 112)
 	shortcut("volumes", "存档" + app.archives.NAMES[app.archives.current], "F2", 430, height - 49, 137)
 	shortcut("flight", "巡游", "P", 302, height - 49, 113.)
@@ -1013,7 +1032,7 @@ func compass():
 		slot(Rect2(mark - Vector2(7., 5.), Vector2(14, 10)), VOID, JADE, 2.)
 		stroke(mark.x - 6., mark.y - 1., mark.x + 6., mark.y - 1., JADE)
 		diamond(mark.x, mark.y, 2.58, GOLD, 1.14)
-	if g.zone in Atlas.FIELDS:
+	if Atlas.expanded(g.zone):
 		survey.compass(self, c, yaw)
 	var ahead = g.face.rotated(yaw)
 	var side = ahead.orthogonal()
@@ -1065,10 +1084,25 @@ func compass():
 		)
 		words("最快 %.1f 秒" % (best * .1) if best else "首次挑战", x, 141, 15, JADE, TEXT, 1)
 		return
-	if g.zone == 4:
-		words("休战区", x, 81, 18, GOLD, BRUSH, 1)
-		words("问道碑已参悟" if g.relics & 1 else "走近问道碑", x, 112, 17, WHITE, TEXT, 1)
-		words("可前往铸剑坊", x, 141, 15, DIM, TEXT, 1)
+	if g.zone == Atlas.TOWN:
+		var w = g.wild
+		var t = w.town
+		if t.drill > .0:
+			words("试剑   %.1f 秒" % t.drill, x, 81, 18, GOLD, HEAVY, 1)
+			words("伤害  %d" % t.damage, x, 112, 17, WHITE, TEXT, 1)
+			words("每秒  %d" % roundi(t.damage / maxf(.25, t.SESSION - t.drill)), x, 141, 16, JADE, TEXT, 1)
+			return
+		var i = t.near(g)
+		var at = t.W.NAMES[i] if i >= 0 else "休战区"
+		var task = "按 E 互动" if i >= 0 else "按 Tab 查看街巷"
+		if w.walking():
+			at = w.label(g.zone, w.target)
+			task = "寻路中   ·   直距 %d 米" % ceili(g.pos.distance_to(w.location(g.zone, w.target)))
+		elif not g.relics & 1:
+			task = "前往问道碑"
+		words(at, x, 81, 19, GOLD, BRUSH, 1)
+		words(task, x, 112, 16, WHITE, TEXT, 1)
+		words("巡灯  %d / 16" % t.total(), x, 141, 16, JADE, TEXT, 1)
 		return
 	var status = "第 " + str(g.stage) + " 层" if g.zone == 0 else "第 " + str(g.wave) + " 轮"
 	if g.dungeon():
@@ -1266,7 +1300,7 @@ func arts():
 			draw_circle(c, r, Color(VOID, .639))
 			draw_arc(c, r + 1, -PI * .5, -PI * .5 + TAU * g.power / 100., 44, GOLD, 3.197, true)
 			words(str(floori(g.power)) + "%", c.x, c.y, 18, GOLD, HEAVY)
-		keycap(KEY_NAMES[i], c.x, c.y + r + 5., hot)
+		keycap("2" if g.zone == Atlas.TOWN and i == 2 else KEY_NAMES[i], c.x, c.y + r + 5., hot)
 		if hot:
 			hover = i
 		if ready:
@@ -1324,13 +1358,33 @@ func lineage_bar() -> int:
 
 func icons():
 	var y = height - 61.
-	if g.zone == 4:
-		if app.smith():
-			button("visit", "定制装备", Rect2(cx - 108, y - 26, 216, 52), true, "Y", 20)
+	if g.zone == Atlas.TOWN:
+		var t = g.wild.town
+		var i = t.near(g)
+		if t.drill > .0:
+			arts()
+			shortcut("street", "坊市图", "Tab", cx - 150, y, 165)
+			shortcut("service", "结束试剑", "E", cx + 28, y, 158)
 		else:
-			button("workshop", "前往铸剑坊", Rect2(cx - 108, y - 26, 216, 52), false, "", 20)
-		shortcut("shelf", "图鉴", "I", width - 293, y, 112)
-		shortcut("night", "清晨" if app.profile.options.night else "月夜", "L", width - 162, y, 121)
+			var smith = app.smith()
+			shortcut("street", "坊市图", "Tab" if smith else "Y", cx - 155, y, 165)
+			if g.wild.walking():
+				button("auto", "停止寻路", Rect2(cx + 26, y - 24, 252, 48), false, "U", 19)
+			elif smith:
+				button("visit", "定制装备", Rect2(cx + 26, y - 24, 252, 48), true, "Y", 19)
+			elif i >= 0 and i != 0:
+				button(
+					"service",
+					t.label(i, app.profile.options.night),
+					Rect2(cx + 26, y - 24, 252, 48),
+					true,
+					"E",
+					19
+				)
+			else:
+				button("workshop", "前往铸剑坊", Rect2(cx + 26, y - 24, 252, 48), false, "", 19)
+			shortcut("shelf", "图鉴", "I", width - 293, y, 112)
+			shortcut("night", "清晨" if app.profile.options.night else "月夜", "L", width - 162, y, 121)
 	else:
 		arts()
 		hunt_button(y)
@@ -1428,6 +1482,13 @@ func mission():
 				shortcut("visit", "全图  ·  路石 %d/12" % g.wild.plain.total(), "Y", 36, 268, 210)
 			else:
 				shortcut("map", "山海地图", "M", 36, 268, 158)
+			return
+		if app.campaign.get("journey", false):
+			var i = Atlas.JOURNEY.find(g.zone)
+			var step = "全境 %02d / 08" % (i + 1) if i >= 0 else "全境试玩"
+			words(step + "   ·   进度不保存", 49, 232, 18, CHARGE, HEAVY, -1)
+			shortcut("prevview", "上一站", "←", 36, 268, 128)
+			shortcut("nextview", "下一站", "→", 174, 268, 143)
 			return
 		if app.campaign.get("scenic", false):
 			words(
@@ -1567,7 +1628,7 @@ func world_labels():
 	var camera = app.camera
 	var aim = Vector2(cx, cy)
 	var occupied = []
-	if g.zone != 4:
+	if g.zone != 4 or g.wild.town.drill > .0:
 		occupied.append(Rect2(width - 467., height - 349., 453., 334.))
 		if streak >= 2 and app.profile.options.numbers:
 			occupied.append(Rect2(width - 237., 259., 208., 85.))

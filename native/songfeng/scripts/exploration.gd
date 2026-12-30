@@ -6,6 +6,7 @@ const C = Atlas.Country
 const Storm = Atlas.Storm
 const Book = preload("res://scripts/stormbook.gd")
 # 1.6 used the key "plain" for one independent journal. Never renumber its bits.
+var town = preload("res://scripts/town.gd").new()
 var plain = Book.new()
 var books = {}
 const Footpaths = preload("res://scripts/footpaths.gd")
@@ -43,6 +44,7 @@ func snapshot() -> Dictionary:
 		entries[str(z)] = book(z).snapshot()
 	return {
 		"provinces": entries,
+		"lanterns": town.lanterns,
 		"finds": finds.duplicate(),
 		"waits": waits.map(func(t): return ceili(t)),
 		"spots": spots.duplicate(),
@@ -75,6 +77,8 @@ func read(data: Dictionary, g) -> bool:
 		var done = bool(int(d.finds[z]) & (1 << C.TALE))
 		if done != (d.choices[z] > 0) or (done and d.steps[z] != 3):
 			return false
+	if not town.read(d.get("lanterns", 0), g):
+		return false
 	if d.has("provinces"):
 		var entries = d.provinces
 		if not entries is Dictionary or entries.size() != Atlas.P.WILD.size():
@@ -100,6 +104,8 @@ func set_radius(i: int) -> bool:
 
 
 func reset():
+	town.drill = .0
+	town.damage = 0
 	camp = 0
 	cleared = false
 	cancel()
@@ -142,7 +148,15 @@ func tick(g, dt: float):
 		g.events.append({"kind": "bell", "at": location(z, C.KING)})
 
 
+func label(z: int, i: int) -> String:
+	if z == Atlas.TOWN and town.valid(i):
+		return town.W.NAMES[i - town.START]
+	return C.name_of(z, i)
+
+
 func location(z: int, i: int) -> Vector2:
+	if z == Atlas.TOWN:
+		return town.W.STOPS[i - town.START] if town.valid(i) else Atlas.stop(z)
 	if i == Storm.EYE:
 		return Storm.CENTRES[plain.eye] if z == Storm.ZONE else Atlas.P.site(z, i, book(z).eye)
 	if i == C.SECRET:
@@ -154,6 +168,8 @@ func location(z: int, i: int) -> Vector2:
 
 
 func available(g, i: int) -> bool:
+	if g.zone == Atlas.TOWN:
+		return town.valid(i)
 	if g.zone not in Atlas.FIELDS or g.isolated() or i < 0 or g.revive > 0.:
 		return false
 	if i > C.SECRET:
@@ -173,6 +189,7 @@ func guide(g, i: int) -> bool:
 	var line = path.plan(g.zone, g.pos, location(g.zone, i))
 	if line.is_empty():
 		return false
+	g.end_drill()
 	g.set_auto(false)
 	g.selected = null
 	g.closing_in = false
@@ -291,7 +308,11 @@ func resume(g):
 
 
 func warp(g, i: int) -> bool:
-	if g.zone not in Atlas.FIELDS or i == camp or not available(g, i) or not book(g.zone).linked(i):
+	if g.zone == Atlas.TOWN:
+		if not town.valid(i) or (i != town.START and not town.done(i - town.START)):
+			return false
+		g.end_drill()
+	elif g.zone not in Atlas.FIELDS or i == camp or not available(g, i) or not book(g.zone).linked(i):
 		return false
 	g.set_auto(false)
 	g.force = Vector2.ZERO
@@ -300,6 +321,9 @@ func warp(g, i: int) -> bool:
 	g.running = false
 	g.pos = location(g.zone, i)
 	g.face = Vector2.UP
+	if g.zone == Atlas.TOWN:
+		g.find_marks()
+		return true
 	g.auto_hunt = true
 	activate(g, i)
 	return true

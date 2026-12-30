@@ -11,6 +11,9 @@ var wheels = []
 var boats = []
 var beacons = {}
 var lights = {}
+var floating = []
+var marks = []
+var lit = -1
 var rng = RandomNumberGenerator.new()
 
 
@@ -134,9 +137,16 @@ func channel(r, z, side):
 
 
 func lanterns(r):
-	for i in range(3, Atlas.District.Wards.STOPS.size()):
+	for i in Atlas.District.Wards.STOPS.size():
 		var p = Atlas.District.Wards.STOPS[i]
-		r.beacon(P.CITY, p, Vector3(1.613, .951, .471), .348)
+		var marker = r.beacon(P.CITY, p, Vector3(1.56, .896, .334), .348)
+		var lamp = r.land.carving("Lantern", false, true)
+		marker.add_child(lamp)
+		lamp.position.y = 3.89
+		lamp.scale = Vector3.ONE * .84
+		lamp.hide()
+		floating.append(lamp)
+		marks.append(marker.get_child(0).material_override)
 
 
 func stones(r, z):
@@ -156,6 +166,17 @@ func stones(r, z):
 
 
 func sync(g):
+	if g.zone == P.CITY and lit != g.wild.town.lanterns:
+		lit = g.wild.town.lanterns
+		for i in floating.size():
+			var visited = g.wild.town.done(i)
+			floating[i].visible = visited
+			marks[i].set_shader_parameter(
+				"tint", Vector3(.087, .753, .586) if visited else Vector3(1.56, .896, .334)
+			)
+	if g.zone == P.CITY:
+		var t = g.wild.town
+		floating[t.YARD].visible = t.done(t.YARD) and t.drill <= .0
 	if beacons.has(g.zone):
 		var book = g.wild.book(g.zone)
 		for i in beacons[g.zone]:
@@ -171,6 +192,12 @@ func wind(t: float, dusk: float):
 	for surface in water.values():
 		surface.set_shader_parameter("dusk", dusk)
 		surface.set_shader_parameter("clock", t)
+	if lit > 0 and floating[0].get_parent().is_visible_in_tree():
+		for i in floating.size():
+			if floating[i].visible:
+				floating[i].position.y = 3.97 + .203 * sin(t * 1.66 + i)
+				floating[i].rotation.z = .108 * sin(t * 2.315 + i * .89)
+				floating[i].rotation.y = t * .541 + i * 2.4
 	for wheel in wheels:
 		wheel.rotation.x = -.183 * t
 	for row in boats:

@@ -150,7 +150,7 @@ static func menu(h, f):
 	h.slot(Rect2(x - 29, y - 9, 678, 822), Color("061b22f4"), Color(h.GOLD, .674), 13.)
 	h.slot(Rect2(x - 23, y - 3, 666, 810), Color.TRANSPARENT, Color(h.GOLD, .219), 9.)
 	h.words("人 间 归 灯", x + 4, y + 45, 33, h.GOLD, h.BRUSH, -1)
-	h.words("照水镇纪事  ·  十四印", x + 214, y + 51, 17, h.DIM, h.TEXT, -1)
+	h.words("照水城纪事  ·  十四印", x + 214, y + 51, 17, h.DIM, h.TEXT, -1)
 	h.shortcut("back", "返回", "Esc", x + 493, y + 45, 127)
 	for i in 4:
 		h.button("book" + str(i), f.TABS[i], Rect2(x + 158 * i, y + 89, 146, 49), f.tab == i, "", 21)
@@ -184,7 +184,7 @@ static func menu(h, f):
 		)
 	var mid = x * .5
 	var title = ["上元灯市", "夺灯人  ·  无名", "两盏归灯", "云行舟"][f.tab]
-	var label = ["云行舟    ·    照水镇", "龙渊禁地    ·    归灯试炼", "照水镇    ·    归路", "离线单人    ·    人间界"][f.tab]
+	var label = ["云行舟    ·    照水城", "龙渊禁地    ·    归灯试炼", "照水城    ·    归路", "离线单人    ·    人间界"][f.tab]
 	h.studs(mid, h.height - 117, 215, 128)
 	h.words(title, mid, h.height - 117, 30, h.GOLD, h.BRUSH)
 	h.words(label, mid, h.height - 74, 17, h.WHITE, h.TEXT)

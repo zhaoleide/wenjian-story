@@ -14,6 +14,7 @@ LANDMARKS = {
     "QuayRail": {"Wharf"},
     "LightRope": {"TempleFair"},
     "JianStand": {"SwordRack"},
+    "WillowPost": {"PracticePost", "WindingArms"},
     "RiverGate": {"DrumGate"},
     "WardWall": {"Battlements"},
     "LanternArch": {"FestivalArch"},

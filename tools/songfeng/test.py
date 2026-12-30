@@ -41,6 +41,8 @@ SUITES = {
     "stormgates": "STORMGATES 0 failures",
     "stormspirits": "STORMSPIRITS 0 failures",
     "stormchart": "STORMCHART 0 failures",
+    "gazetteer": "GAZETTEER 0 failures",
+    "citylife": "CITYLIFE 0 failures",
     "stormscroll": "STORMSCROLL 0 failures",
     "breaker": "BREAKER 0 failures",
     "insignia": "INSIGNIA 0 failures",

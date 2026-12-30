@@ -51,6 +51,8 @@ func _init():
 
 
 func model_for(spirit) -> String:
+	if spirit.dummy:
+		return "WillowPost"
 	if spirit.guardian >= 0:
 		return Guardians.MODELS[spirit.guardian]
 	if spirit.keeper:
@@ -249,6 +251,9 @@ func advance(dt: float, s):
 		mat.set_shader_parameter("surge", Vector3(1.173, .132, .014) * (.816 + .321 * sin(s.age * 13.)))
 	if s.frost > 0.:
 		mat.set_shader_parameter("surge", Vector3(.28, .868, 1.482) * minf(1., s.frost * 5.32))
+		return
+	if s.dummy:
+		joints.WindingArms.rotation.y = stagger * .81
 		return
 	if joints.has("StormWheel"):
 		var speed = [.43, -.68, .86][s.local_kind - 9]

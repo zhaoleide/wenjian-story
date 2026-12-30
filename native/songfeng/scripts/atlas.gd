@@ -11,6 +11,7 @@ const FOREST = 1
 const LAKE = 2
 const SUMMIT = 3
 const TOWN = 4
+const JOURNEY = [TOWN, 1, 5, 2, 6, 7, 8, 9]
 const SCENIC = [6, 2, 1, 5, 7, 8, 9, 4, 0, 10, 3, 11, 12, 13, 14]
 const CAMPAIGN = [0, 1, 5, 2, 10, 3, 6, 11, 7, 12, 8, 13, 9, 14]
 const ITINERARY = [0, 1, 9, 2, 14, 3, 10, 15, 11, 16, 12, 17, 13, 18, 4, 5, 6, 7, 8]
@@ -46,7 +47,7 @@ const ROUTES = [
 	"翠竹谷",
 	"流霞泽",
 	"凌霄阙",
-	"照水镇",
+	"照水城",
 	"问道碑",
 	"汐月印",
 	"朝露印",
@@ -104,7 +105,7 @@ const GUIDES = [
 	"绕行古墓灯阵，迎战千灯冥使",
 	"穿过电网，镇伏铜甲雷将",
 	"在交错剑雨之间，寻百刃剑鬼",
-	"集齐十三印，渡劫唤回照水镇的灯火"
+	"集齐十三印，渡劫唤回照水城的灯火"
 ]
 # Five distinct roles. They are indexed directly by the simulation and bestiary.
 const OPPONENTS = [
