@@ -292,6 +292,8 @@ func aim(dt: float, mode: String, model: Node3D, g):
 		reveal = lerpf(reveal, amount if enabled else .0, 1. - exp(-dt * (8.81 if amount > 0. else 4.96)))
 		field = lerpf(field + reveal * 6.19, 44.8, overlook)
 		up += reveal * .262
+		if g.incursion.active():
+			up += 1.085 * blend * (1. - overlook)
 		if g.boss:
 			up += .173
 			# Show the mark underfoot and the taller leaders' faces in the same frame.

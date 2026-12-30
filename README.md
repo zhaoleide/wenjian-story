@@ -6,7 +6,11 @@
 
 **[下载《松风台》Mac 最新试玩包](https://github.com/zhaoleide/wenjian-story/releases/latest/download/Wenjian-Songfeng-macOS.zip)** · [历次发布](https://github.com/zhaoleide/wenjian-story/releases) · [安装与操作](native/README.md)
 
-**《松风台》1.3.0 · 单人离线 · 人间绘卷**
+**《松风台》1.4.0 · 单人离线 · 星灾天关**
+
+标题按 **4**，跟随 96 级剑修在惊雷原迎战叩雷神牛。按 **F5** 打开[星灾天关](native/README.md#星灾天关)，选 **6** 再按 **U** 连战四位首领。正式角色可以收集四种星珏，用同款升阶。
+
+[![万剑陵，司辰星君布下星罗阵](native/screens/starjudge.webp)](native/README.md#星灾天关)
 
 标题按 **3** 开始[游历](native/README.md#人间绘卷)，按 **← / →** 换场景。看翠竹谷瀑布边的水车、白鹿雪岭的脚印和赤砂熔炉，拉远镜头还能看清六座秘境的地纹。十五站全部开放，游历进度单独计算。
 

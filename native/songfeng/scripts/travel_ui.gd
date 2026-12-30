@@ -33,6 +33,8 @@ func chart(h):
 	h.shortcut("back", "返回", "Esc", left, top + 24, 138.)
 	if app.map_return != "soar":
 		h.shortcut("patrol", "巡猎", "R", left + 149, top + 24, 110.)
+		if not editor.shown:
+			h.shortcut("hunts", "星灾", "F5", left + 555, top + 24, 110.)
 	h.studs(left + 407, top + 23, 135, 111)
 	h.words("人 间 山 海 图", left + 407, top + 23, 30, h.GOLD, h.BRUSH)
 	h.words(
@@ -62,6 +64,12 @@ func chart(h):
 			Color(tone, 1. if hot or marked else .57),
 			7.
 		)
+		for i in 3:
+			if g.hunts.site(i) == j:
+				var badge = center + Vector2(49, -16)
+				h.draw_circle(badge, 13., Color("#071728"))
+				h.draw_arc(badge, 12., .0, TAU, 24, g.Hunts.TONES[i], 1.3, true)
+				h.words("星", badge.x, badge.y, 16, g.Hunts.TONES[i], h.BRUSH)
 		if Atlas.dungeon(j):
 			h.diamond(center.x - 51, center.y + 1, 4.6, h.ROSE)
 			h.diamond(center.x + 51, center.y + 1, 4.6, h.ROSE)
@@ -74,7 +82,7 @@ func chart(h):
 	h.diamond(here.x, here.y, 6.41, h.JADE)
 	if target in PINS:
 		h.diamond(where.x, where.y, 6.31, h.GOLD)
-	h.words("玉色为所在处    ·    朱砂为秘境", left + 23, top + 96, 15, h.WHITE, h.TEXT, -1)
+	h.words("玉色为所在处   ·   朱砂为秘境   ·   星标为当前星灾", left + 23, top + 96, 15, h.WHITE, h.TEXT, -1)
 	h.words("御剑前往", x, top + 24, 24, h.WHITE, h.BRUSH, -1)
 	h.words("↑ ↓ 选择    Enter 出发", right, top + 24, 16, h.DIM, h.TEXT, 1)
 	for row in Atlas.ITINERARY.size():

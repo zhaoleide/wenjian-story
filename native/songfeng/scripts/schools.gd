@@ -45,12 +45,14 @@ static func sequence(slots: Array) -> String:
 	return "  ".join(labels) if labels else "智能出招"
 
 
-static func visitor(g, site):
+static func visitor(g, site, rating = 174):
 	var a = g.awakening
 	for i in 4:
 		var family = [3, 7, 8, 5][i]
 		for part in 4:
-			g.equip({"id": -1, "slot": part, "rank": 4, "rating": 174, "family": family, "imprint": i + 1})
+			g.equip(
+				{"id": -1, "slot": part, "rank": 4, "rating": rating, "family": family, "imprint": i + 1}
+			)
 		g.wear_set(family, 4)
 		a.activate(g, i + 1)
 		g.seals[family] = 10

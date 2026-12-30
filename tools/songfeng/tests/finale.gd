@@ -23,6 +23,7 @@ func forced():
 	g = veteran()
 	outfit(g)
 	var book = g.journal.snapshot()
+	var calendar = g.hunts.snapshot()
 	var count = g.dungeon_wins
 	check(not enter(g, 1), "no skipping")
 	check(enter(g, 0, false) and g.rite.active() and g.foes == [g.boss], "single encounter")
@@ -72,6 +73,7 @@ func forced():
 	g.time_left = .02
 	g.advance(.12)
 	check(g.result == -1 and g.snapshot() == snapshot, "timeout no new reward")
+	check(g.hunts.snapshot() == calendar, "final duel suspends the event clock")
 	g.start(false, 14)
 	check(not g.rite.active() and g.foes.size() == 4, "regular dungeon")
 	check(g.story.victories[0] == 1 and g.dungeon_wins == count, "counters stable after leaving")

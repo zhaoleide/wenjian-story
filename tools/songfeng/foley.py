@@ -460,4 +460,45 @@ for name, base in [("reveal", 539.0), ("seal", 817.0)]:
         0.43,
     )
 
+# Distinct single attacks, keyed to the four windups. Unstable pressure,
+# membrane decay and filtered air leave room for the hero's sword transients.
+t = clock(1.913)
+flutter = np.cumsum(noise(t, 12, 54)) / SR
+wave = noise(t, 53, 312) * arc(t, 0.42, 0.441) + 0.263 * noise(t, 660, 7243) * arc(t, 0.771, 0.521)
+shell = np.sin(2 * np.pi * (143 * t - 5 * t * t + 22 * flutter)) + 0.27 * np.sin(
+    2 * np.pi * (293 * t - 13 * t * t)
+)
+save("conch", wave + 1.31 * shell * (1 - np.exp(-t * 22)) * np.exp(-t * 2.31), 0.481)
+t = clock(1.183)
+skin = thud(t, 152, 69.0, 28.0) * 1.641 + 0.62 * thud(t, 198, 112.0, 31.0) + 0.296 * noise(t, 68, 425)
+hit = noise(t, 852, 5947) * np.exp(-t * 139.0) * 0.57 + strike(t, 122, 0.072) * 0.281
+save("drum", skin * np.exp(-t * 6.7) + hit + noise(t, 29, 93) * arc(t, 0.32, 0.327) * 0.262, 0.31)
+t = clock(1.423)
+wings = noise(t, 211, 785) * arc(t, 0.243, 0.192) + noise(t, 71, 427) * arc(t, 0.527, 0.314)
+cry = np.sin(
+    np.cumsum(
+        (867 + 422 * arc(t, 0.339, 0.162) + 193 * np.sin(t * 12.33) + 25 * noise(t, 34, 152))
+        * 2
+        * np.pi
+        / SR
+    )
+)
+save(
+    "sunbird",
+    0.439 * cry * arc(t, 0.39, 0.22)
+    + 0.322 * wings
+    + noise(t, 1876, 6930) * arc(t, 0.326, 0.33) * 0.124,
+    0.546,
+)
+t = clock(1.741)
+sway = np.cumsum(noise(t, 28, 117)) / SR
+chime = strike(t + 0.151 * sway, 389.0, 0.39) * 0.531 + strike(t - 0.149 * sway, 615.0, 0.21) * 0.173
+save(
+    "orbit",
+    chime
+    + noise(t, 681, 2191) * arc(t, 0.119, 0.14) * 0.31
+    + thud(t, 123.0, 53.0, 22.0) * np.exp(-t * 5),
+    0.682,
+)
+
 print("Foley", len(list(DEST.glob("*.wav"))), "sounds")

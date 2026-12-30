@@ -1,6 +1,7 @@
 extends Node3D
 ## Each regional spirit has its own mesh pivots. Animate with the combat clock, so freezes hold the pose.
 
+const Guardians = preload("res://scripts/guardians.gd")
 const Atlas = preload("res://scripts/atlas.gd")
 var species: int
 var kind: String
@@ -50,6 +51,8 @@ func _init():
 
 
 func model_for(spirit) -> String:
+	if spirit.guardian >= 0:
+		return Guardians.MODELS[spirit.guardian]
 	if spirit.keeper:
 		return "Keeper"
 	if spirit.vessel:
@@ -74,6 +77,8 @@ func setup(spirit, land, art):
 		joints[String(part.name)] = part
 		if String(part.name).begins_with("Tail"):
 			plumes.append(part)
+	if kind == "guardian":
+		Guardians.mount(self, spirit.guardian)
 	if joints.has("FinL"):
 		for fin in [joints.FinL, joints.FinR]:
 			fin.reparent(joints[HOSTS[kind]], true)
@@ -103,7 +108,7 @@ func setup(spirit, land, art):
 			joints[id].reparent(joints.Head, true)
 	shadow = art.contact(
 		self,
-		(2.781 if kind in ["wyrm", "crawler"] else 1.652) * radius,
+		(3.118 if kind == "guardian" else 2.781 if kind in ["wyrm", "crawler"] else 1.652) * radius,
 		(1.37 if species == 1 else 2.684) * radius
 	)
 	if species == 2 or spirit.affix:
@@ -235,6 +240,9 @@ func advance(dt: float, s):
 		mat.set_shader_parameter("surge", Vector3(1.173, .132, .014) * (.816 + .321 * sin(s.age * 13.)))
 	if s.frost > 0.:
 		mat.set_shader_parameter("surge", Vector3(.28, .868, 1.482) * minf(1., s.frost * 5.32))
+		return
+	if kind == "guardian":
+		Guardians.pose(self, s, creature_time, walk, duck, jump, stagger)
 		return
 	if not fins.is_empty():
 		follow_through(dt, creature_time, walk, duck, jump, stagger)

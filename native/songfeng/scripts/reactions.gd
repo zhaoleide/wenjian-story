@@ -113,6 +113,16 @@ func fall(family: String, joints: Dictionary, radius: float, vanished: bool):
 	var sink = -.15
 	drift = .1
 	match family:
+		"guardian":
+			sink = -.411
+			pitch = .317
+			hinge(joints, "Head", Vector3(.683, .177 * side, .117))
+			hinge(joints, "Mask", Vector3(.485, .274 * side, .223))
+			for sign0 in [-1., 1.]:
+				var suffix = "L" if sign0 > 0. else "R"
+				hinge(joints, "Pinion" + suffix, Vector3(.383, .447 * sign0, -.883 * sign0))
+				hinge(joints, "Sleeve" + suffix, Vector3(.646, .239 * sign0, -.414 * sign0))
+				hinge(joints, "Fore" + suffix, Vector3(.971, .0, .366 * sign0))
 		"beast":
 			# Stumble onto the forelegs, then tuck the paws and tail.
 			pitch = .293

@@ -37,7 +37,11 @@ const FOLEY = [
 	"whistle",
 	"sleet",
 	"reveal",
-	"seal"
+	"seal",
+	"conch",
+	"drum",
+	"sunbird",
+	"orbit"
 ]
 var day: AudioStreamPlayer
 var battle: AudioStreamPlayer
@@ -140,7 +144,10 @@ func play(clip: String, volume = .36, speed = 1.):
 	if not sounds or phase < lockout.get(clip, -1.):
 		return
 	lockout[clip] = phase + .051
-	var important = clip in ["airbreak", "fulgur", "clap", "roar", "reveal", "seal"]
+	var important = (
+		clip
+		in ["airbreak", "fulgur", "clap", "roar", "reveal", "seal", "conch", "drum", "sunbird", "orbit"]
+	)
 	for i in players.size():
 		# Leave room for a finishing hit during rapid chained casts.
 		if not important and i >= players.size() - 3:
@@ -194,6 +201,20 @@ func contact(e: Dictionary):
 
 func handle(e: Dictionary):
 	match e.kind:
+		"omen":
+			play(["conch", "drum", "sunbird", "orbit"][e.index], .426, .961 + .121 * e.phase)
+		"stormbreak":
+			play(["roll", "clap", "cinder", "shatter"][e.index], .374, .782)
+		"pursuit":
+			play("whistle", .326, .896)
+		"descent", "veil":
+			play("tension", .336, .732)
+		"unseal":
+			play("splinter", .418, .696)
+		"sigil":
+			play("seal" if e.raised else "reveal", .383, .89)
+		"aura":
+			play(["jade", "relay", "cinder", "quills"][e.index], .24, 1.279)
 		"cast":
 			if e.slot >= 9:
 				play("gather", .32, [1.543, 1.393, 1.46, 1.089, .762][e.slot - 9])

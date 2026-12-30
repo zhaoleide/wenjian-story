@@ -23,7 +23,7 @@ var runes = 0
 var shattered = 0
 var silk = 0
 var damage = 0
-var sources = Items.blanks(20)
+var sources = Items.blanks(21)
 var jackpots = []
 var detail = false
 var history = false
@@ -178,7 +178,7 @@ func draw(h):
 
 func draw_damage(h, x, y):
 	var rows = []
-	var extra = ["灵宠", "雷纹", "万雷流", "雷龙流", "御剑流", "冰雷流"]
+	var extra = ["灵宠", "雷纹", "万雷流", "雷龙流", "御剑流", "冰雷流", "星珏"]
 	for i in sources.size():
 		if sources[i]:
 			rows.append([i, sources[i]])
@@ -198,10 +198,14 @@ func draw_damage(h, x, y):
 		h.words("造成伤害后，在这里查看各招式的占比", x + 529, y + 444, 19, h.DIM, h.BRUSH)
 	for j in rows.size():
 		var id = rows[j][0]
-		var xx = x + 51 + (j / 10) * 492
-		var mid = y + 338 + j % 10 * 27
+		var xx = x + 51 + (j / 11) * 492
+		var mid = y + 334 + j % 11 * 25
 		var label = h.g.SKILLS[id] if id < 14 else extra[id - 14]
-		var c = h.g.Awakening.TONES[id - 15] if id >= 16 else h.CHARGE if id >= 9 else h.GOLD
+		var c = (
+			h.GOLD
+			if id == 20
+			else h.g.Awakening.TONES[id - 15] if id >= 16 else h.CHARGE if id >= 9 else h.GOLD
+		)
 		var fraction = rows[j][1] / float(damage)
 		h.words(label, xx, mid, 16, c, h.HEAVY, -1)
 		h.draw_rect(Rect2(xx + 97, mid - 4, 162, 8), Color(h.WHITE, .1))

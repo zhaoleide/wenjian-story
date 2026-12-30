@@ -57,6 +57,8 @@ class Spirit:
 	var disguise = -1
 	var vessel = false
 	var keeper = false
+	var guardian = -1
+	var beacon = false
 	var veiled = false
 
 	func skin() -> int:
@@ -102,6 +104,8 @@ class Spirit:
 		return 4. * f * (1. - f) * (.74 if species == 3 else .947)
 
 	func size() -> float:
+		if guardian >= 0:
+			return [1.79, 1.764, 1.432, 1.816][guardian]
 		if keeper:
 			return 1.754
 		if vessel:
@@ -113,6 +117,8 @@ class Spirit:
 		return [.781 if district == 2 else .842, .914, 1., 1.118, 1.096][species]
 
 	func rig() -> String:
+		if guardian >= 0:
+			return "guardian"
 		if keeper:
 			return "keeper"
 		if vessel:
@@ -120,6 +126,8 @@ class Spirit:
 		return Atlas.models[skin()][species][1]
 
 	func chest_height() -> float:
+		if guardian >= 0:
+			return [1.13, 1.551, 1.971, 2.168][guardian] * size()
 		match rig():
 			"crawler":
 				return .738 * size()
@@ -130,6 +138,8 @@ class Spirit:
 		return (1.094 if district == 1 else .936) * size()
 
 	func label_height() -> float:
+		if guardian >= 0:
+			return [3.863, 3.936, 4.851, 4.863][guardian] * size()
 		match rig():
 			"crawler":
 				return 1.72 * size()
@@ -140,6 +150,8 @@ class Spirit:
 		return (2.629 if district == 1 or district == 8 else 2.147) * size()
 
 	func body() -> float:
+		if guardian >= 0:
+			return [2.059, 1.871, 1.35, 1.418][guardian]
 		return [.546, .474, 1.052, .716, .619][species]
 
 
@@ -149,6 +161,7 @@ var returns: Array[Dictionary] = []
 var cooldowns = []
 var thunder = Thunder.new()
 var vault = preload("res://scripts/vault.gd").new()
+var incursion = preload("res://scripts/incursion.gd").new()
 var rite = preload("res://scripts/rite.gd").new()
 var shield = 0
 var protected_for = .0
@@ -234,10 +247,14 @@ func tier() -> int:
 
 
 func dungeon() -> bool:
-	return Atlas.dungeon(zone)
+	return incursion.active() or Atlas.dungeon(zone)
 
 
 func title(kind: int) -> String:
+	if incursion.active():
+		return (
+			Hunts.TITLES[incursion.current()] if kind == QUEEN else incursion.MINIONS[incursion.current()]
+		)
 	if rite.active() and zone == 14:
 		return rite.BOSS if kind == QUEEN else rite.CELL
 	if kind == QUEEN and wild.camp == Atlas.Country.KING:
@@ -260,10 +277,24 @@ func threshold() -> int:
 
 
 func time_limit() -> float:
+	if incursion.active():
+		return Hunts.LIMITS[incursion.index]
 	return Story.LIMIT * .1 if rite.active() else float(Atlas.TRIAL_SECONDS[zone])
 
 
-func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, challenge = -1):
+func can_join(hunt, site, challenge, touring, arrival) -> bool:
+	return (
+		challenge == -1
+		and not touring
+		and arrival == Vector2.INF
+		and hunts.allowed(self, hunt)
+		and hunts.site(hunt) == site
+	)
+
+
+func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, challenge = -1, hunt = -1):
+	if hunt != -1 and not can_join(hunt, site, challenge, touring, arrival):
+		return false
 	if challenge != -1 and (site != 14 or touring or not story.allowed(self, challenge)):
 		return false
 	if not Atlas.can_enter(site, self):
@@ -279,6 +310,8 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, ch
 	zone = site
 	vault.reset(zone)
 	rite.reset(challenge, story.prize)
+	incursion.reset(hunt)
+	hunts.reset()
 	wild.reset()
 	realm_mask |= 1 << zone
 	time_left = time_limit()
@@ -328,7 +361,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, ch
 	if zone == 4:
 		find_marks()
 		return true
-	if zone in Atlas.FIELDS:
+	if zone in Atlas.FIELDS and not incursion.active():
 		find_marks()
 		if arrival != Vector2.INF:
 			wild.landing(self)
@@ -341,6 +374,9 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, ch
 
 
 func seed_wave():
+	if incursion.active():
+		incursion.seed(self)
+		return
 	if rite.active():
 		rite.ready(self)
 		return
@@ -358,6 +394,8 @@ func prepare_wave():
 
 
 func encounter_level() -> int:
+	if incursion.active():
+		return incursion.level(self)
 	if rite.active():
 		return Story.RECOMMENDED[rite.stage] + rite.stage * 6
 	if zone == 0:
@@ -393,6 +431,7 @@ func retry():
 		return
 	runes.reset()
 	awakening.reset()
+	hunts.reset()
 	attempt += 1
 	wave += 1
 	time_left = time_limit()
@@ -424,7 +463,11 @@ func conclude(won: bool):
 		patrol.finish(false)
 	var elapsed0 = clampi(ceili((time_limit() - time_left) * 10.), 1, int(time_limit() * 10.))
 	var jade = 136 + Atlas.LEVEL[zone] * 4 if won else 0
-	if rite.active():
+	if incursion.active():
+		jade = (160 + incursion.index * 93) if won else 0
+		funds += jade
+		incursion.finish(self, elapsed0, won)
+	elif rite.active():
 		rite.time = elapsed0
 		if won:
 			story.score(rite.stage, elapsed0)
@@ -459,6 +502,8 @@ func conclude(won: bool):
 
 
 func border(p: Vector2) -> Vector2:
+	if incursion.active() and zone in Atlas.FIELDS:
+		p = p.limit_length(19.8)
 	return p.limit_length(LIMIT) if zone == 0 else Atlas.bound(zone, p)
 
 
@@ -630,7 +675,7 @@ func set_auto(value: bool):
 	wild.cancel()
 	awakening.current = -1
 	auto_hunt = value and zone != 4
-	if auto_hunt and zone in Atlas.FIELDS:
+	if auto_hunt and zone in Atlas.FIELDS and not incursion.active():
 		wild.resume(self)
 	if not auto_hunt:
 		patrol.stop()
@@ -804,7 +849,12 @@ func companion(dt: float):
 
 
 func can_hit(s: Spirit) -> bool:
-	return s.hp > 0 and not s.veiled and (not s.keeper or s.hp > rite.floor_hp(s))
+	return (
+		s.hp > 0
+		and not s.veiled
+		and (s.guardian < 0 or s.hp > incursion.floor_hp(s))
+		and (not s.keeper or s.hp > rite.floor_hp(s))
+	)
 
 
 func hit(
@@ -833,6 +883,8 @@ func hit(
 		mult *= .68
 	var crit = random.randf() < lucky()
 	var amount = roundi(attack() * mult * random.randf_range(.922, 1.09) * (1.73 if crit else 1.))
+	if spirit.guardian >= 0:
+		amount = mini(amount, spirit.hp - incursion.floor_hp(spirit))
 	if spirit.keeper:
 		amount = mini(amount, spirit.hp - rite.floor_hp(spirit))
 		if amount <= 0:
@@ -873,6 +925,8 @@ func hit(
 		}
 	)
 	var contact: Dictionary = events.back()
+	if source >= 0 and hunts.equipped > 0:
+		hunts.contact(self, contact)
 	if awakening.style and source >= 0:
 		awakening.contact(self, spirit, contact)
 	if zone == 12:
@@ -1003,10 +1057,10 @@ func fell(s: Spirit):
 		return
 	var big = s.species == QUEEN
 	kills += 1
-	if not s.keeper and not (big and wild.special()):
+	if not incursion.active() and not s.keeper and not (big and wild.special()):
 		quest_hit(zone, big)
 	sessions += 1
-	if not s.keeper and not (big and wild.special()):
+	if not incursion.active() and not s.keeper and not (big and wild.special()):
 		journal.encounters[zone * 5 + s.species] += 1
 	var gain = Spoils.experience(self, s.species)
 	for i in 2:
@@ -1040,6 +1094,9 @@ func fell(s: Spirit):
 	else:
 		Spoils.award(self, s)
 	runes.reward(self, s)
+	if incursion.active():
+		incursion.fell(self, s)
+		return
 	if wild.special():
 		count += 1
 		if count >= threshold():
@@ -1123,8 +1180,10 @@ func hurt(amount: int):
 		hp += amount0
 		events.append({"kind": "remedy", "restored": amount0, "at": pos})
 	if hp > 0:
+		hunts.protect(self)
 		runes.on_wound(self)
 	if hp == 0:
+		incursion.pursuit = .0
 		thunder.reset()
 		revive = 1.776
 		downs += 1
@@ -1260,10 +1319,14 @@ func resolve_hazards(dt: float):
 				events.append({"kind": "evade", "at": pos})
 			else:
 				hurt(
-					roundi(
-						(
-							[0., 57., 67., 92., 0., 71., 79., 85., 88., 91., 84., 91., 99., 111., 122.][zone]
-							* (1. + minf(.114 * (tier() - 1), 12.))
+					(
+						incursion.damage()
+						if incursion.active()
+						else roundi(
+							(
+								[0., 57., 67., 92., 0., 71., 79., 85., 88., 91., 84., 91., 99., 111., 122.][zone]
+								* (1. + minf(.114 * (tier() - 1), 12.))
+							)
 						)
 					)
 				)
@@ -1287,7 +1350,7 @@ func enemy_ai(s: Spirit, dt: float):
 			hit(s, .388, 6, -1)
 			if s.hp <= 0:
 				return
-	if s.vessel:
+	if s.vessel or s.beacon:
 		s.pos = s.home
 		return
 	if s.veiled:
@@ -1297,6 +1360,9 @@ func enemy_ai(s: Spirit, dt: float):
 		s.frost = maxf(0., s.frost - dt)
 		return
 	if Pressure.advance(self, s, dt):
+		return
+	if s.guardian >= 0:
+		incursion.ai(self, s, dt)
 		return
 	var delta = pos - s.pos
 	var dist = delta.length()
@@ -1619,7 +1685,10 @@ func tick(dt: float, move: Vector2, holding: bool):
 				settle()
 				return
 	clock += dt
-	if zone in Atlas.FIELDS:
+	# The story's final duels use a separate clock and leave the world on hold.
+	if zone != 4 and not rite.active() and (not result or auto_hunt):
+		hunts.advance(self, dt)
+	if zone in Atlas.FIELDS and not incursion.active():
 		wild.tick(self, dt)
 	if dungeon():
 		if result:
@@ -1649,7 +1718,11 @@ func tick(dt: float, move: Vector2, holding: bool):
 	if revive > 0.:
 		revive = maxf(0., revive - dt)
 		if revive == 0.:
-			pos = wild.anchor(self) if wild.camp > 0 else Atlas.stop(zone)
+			pos = (
+				Vector2(.0, 7.4)
+				if incursion.active()
+				else (wild.anchor(self) if wild.camp > 0 else Atlas.stop(zone))
+			)
 			hp = max_health()
 			face = Vector2.UP
 			immune = 2.351
@@ -1669,14 +1742,16 @@ func tick(dt: float, move: Vector2, holding: bool):
 		if awakening.style:
 			awakening.tick(self, dt)
 		runes.tick(self)
+		if hunts.equipped >= 0:
+			hunts.pulse(self, dt)
 		companion(dt)
 		if zone in Atlas.FIELDS:
 			pos = border(wild.constrain(self, pos + force * dt))
 		else:
 			pos = border(pos + force * dt)
-		if zone in Atlas.FIELDS or zone == 4:
+		if not incursion.active() and (zone in Atlas.FIELDS or zone == 4):
 			find_marks()
-		if zone in Atlas.FIELDS:
+		if zone in Atlas.FIELDS and not incursion.active():
 			wild.look(self)
 		force = force.lerp(Vector2.ZERO, minf(dt * 10.446, 1.))
 	if zone == 12:
@@ -1691,6 +1766,8 @@ func tick(dt: float, move: Vector2, holding: bool):
 			foes.remove_at(i)
 	if rite.active():
 		rite.tick(self, dt)
+	if incursion.active():
+		incursion.tick(self, dt)
 	avoid(dt)
 	for i in range(returns.size() - 1, -1, -1):
 		returns[i].after -= dt

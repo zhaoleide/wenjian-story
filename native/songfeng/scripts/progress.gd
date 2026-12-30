@@ -30,6 +30,8 @@ const Story = preload("res://scripts/story.gd")
 var story = Story.new()
 const Awakening = preload("res://scripts/awakening.gd")
 var awakening = Awakening.new()
+const Hunts = preload("res://scripts/hunts.gd")
+var hunts = Hunts.new()
 var hp: int
 var level = 1
 var xp = 0
@@ -403,6 +405,7 @@ func snapshot() -> Dictionary:
 		"fashion": fashion.snapshot(),
 		"story": story.snapshot(),
 		"awakening": awakening.snapshot(pickups),
+		"hunts": hunts.snapshot(),
 		"families": styles,
 		"marks": traits,
 		"seals": seals.duplicate(),
@@ -529,6 +532,10 @@ func restore(data: Dictionary) -> bool:
 	var schools = Awakening.new()
 	if not schools.read(data, self, chapter, outfits):
 		return false
+	var contracts = Hunts.new()
+	if not contracts.read(data, self):
+		return false
+	hunts = contracts
 	awakening = schools
 	story = tale
 	fashion = outfits

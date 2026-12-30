@@ -10,6 +10,27 @@ BESTIARY = {row[0] for zone in ROWS for row in zone}
 
 ROOT = Path(__file__).resolve().parents[2]
 LANDMARKS = {
+    "Islet": {
+        "Carapace",
+        "Head",
+        "Jaw",
+        "WhiskerL",
+        "WhiskerR",
+        "Temple",
+        "Tail",
+        "ForeL",
+        "ForeR",
+        "RearL",
+        "RearR",
+    }
+    | {f"TideLamp{j}" for j in range(2, 15)},
+    "Drummer": {"Chest", "Head", "Jaw", "Tail", "ThunderWheel", "Clapper"}
+    | {s + side for side in "LR" for s in ("Fore", "Rear", "HoofFore", "HoofRear", "Horn", "Seal")},
+    "Cinnabar": {"Chest", "Head", "Jaw", "SolarSeal"}
+    | {f"Tail{j}" for j in range(9)}
+    | {name + side for side in "LR" for name in ("Pinion", "Fan", "Talon")},
+    "Astrologer": {"Harness", "Mask", "Clock", "Epicycle"}
+    | {p + side for side in "LR" for p in ("Sash", "Veil", "Sun", "Sleeve")},
     "FallsMill": {"Mill", "Waterwheel"},
     "SilkBarge": {"PaintedHull"},
     "StarCourt": {"StarGallery", "Sunwheel"},
@@ -305,6 +326,8 @@ def inspect(path):
             triangle_count += doc["accessors"][primitive["indices"]]["count"] // 3
     if fashion:
         assert 45000 <= triangle_count <= 120000 and size < 4 * 1048576
+    if path.stem in ("Islet", "Drummer", "Cinnabar", "Astrologer"):
+        assert 32000 <= triangle_count <= 90000 and size < 4 * 1048576
     if path.stem in BESTIARY:
         assert {"FinL", "FinR"} <= found, (path.stem, "missing paired attachments")
         assert facets >= 64, (path.stem, "missing fine carving")

@@ -68,6 +68,12 @@ blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemb
 
 `output/songfeng/Songfeng.blend` 含松风台及周边 305 个静态摆件。只重建单个模型可在 `build.py` 命令末尾加 `-- Tower`。将确认后的 GLB 从 `output/songfeng/models/` 复制到 `native/songfeng/art/Stage/`。修改中心布局时还需把 `output/songfeng/Terrace.json` 复制到 `native/songfeng/art/`。保留同名导入设置。
 
+### 星灾天关
+
+- [divinities.py](divinities.py) 导出 Islet、Drummer、Cinnabar、Astrologer 四个原创首领。关节父子关系与动画在 [guardians.gd](../../native/songfeng/scripts/guardians.gd)，活动面板的独立视口使用同一套模型。[foley.py](foley.py) 生成 conch、drum、sunbird、orbit 四个起手音效。
+- [hunts.gd](../../native/songfeng/scripts/hunts.gd) 只保存轮换时钟、六项通关次数和纪录、佩戴选择。星珏数量从通关次数计算。旧档缺字段时从零开始。[incursion.gd](../../native/songfeng/scripts/incursion.gd) 在战斗实例中管理首领、护阵、追击、换场，切图即清空。
+- [starhunt.gd](tests/starhunt.gd) 以同一角色连续模拟 2100 秒，逐关重读存档。其余六组覆盖 73 个模型部件、准入和战果、星珏特效、攻击时序、面板入口、灯阵与音效。
+
 ### 人间绘卷
 
 - [vistas.py](vistas.py)、[flora.py](flora.py) 和 [ornaments.py](ornaments.py) 都从 `build.py` 进入。十五组地标、九种植物和七十种妖灵在 Blender 中导出。摆件的活动轴和飞行避障半径见 [vistas.gd](../../native/songfeng/scripts/vistas.gd)。
@@ -136,7 +142,7 @@ blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/son
 | [festival.py](festival.py) | 归灯终战、花灯与桥边小景 |
 | [forge.py](forge.py)、[layout.py](layout.py) | 几何工具、场景坐标 |
 | [check_models.py](check_models.py) | 默认检查 134 个场景和生物模型，再校验 200 款装备与四个突破部件、四个衣饰部件、八套时装和八位同道与各自的佩剑，包括骨骼顺序、权重与动作 |
-| [test.py](test.py)、[package_mac.py](package_mac.py) | 78 组行为测试及 Mac 试玩包导出 |
+| [test.py](test.py)、[package_mac.py](package_mac.py) | 85 组行为测试及 Mac 试玩包导出 |
 
 空间以米计，glTF 使用 Y 轴向上、角色面向 +Z 的局部坐标。Blender 源文件中对应 `(x, -z, y)`。每件摆件的角度以度为单位，围绕竖轴旋转，`vertical` 指定额外的高度缩放。场景网格的 `COLOR_0` 保存顶点颜色，第一套 UV 对应贴图。导出后用 `round(UV2.x * 16)` 选择表面类型，用 `1 - UV2.y` 还原顶点遮蔽。[land.gd](../../native/songfeng/scripts/land.gd) 按部件名分配材质。
 

@@ -2,9 +2,13 @@ extends "controls.gd"
 
 
 func run():
-	check(ProjectSettings.get_setting("application/config/version") == "1.3.0", "release version")
+	check(ProjectSettings.get_setting("application/config/version") == "1.4.0", "release version")
 	check(ProjectSettings.get_setting("rendering/rendering_device/driver.macos") == "metal", "Mac driver")
 	for path in [
+		"art/Stage/Islet.glb",
+		"art/Stage/Drummer.glb",
+		"art/Stage/Cinnabar.glb",
+		"art/Stage/Astrologer.glb",
 		"art/Stage/FallsMill.glb",
 		"art/Stage/SilkBarge.glb",
 		"art/Stage/StarCourt.glb",
@@ -48,6 +52,16 @@ func run():
 		"shaders/amber_dragon.gdshader",
 		"shaders/bloom_blade.gdshader",
 		"shaders/seal_prize.gdshader",
+		"sound/conch.wav",
+		"sound/drum.wav",
+		"sound/sunbird.wav",
+		"sound/orbit.wav",
+		"scripts/guardians.gd",
+		"scripts/incursion.gd",
+		"scripts/hunts.gd",
+		"scripts/starboard.gd",
+		"scripts/constellation.gd",
+		"shaders/starward.gdshader",
 		"sound/sleet.wav",
 		"sound/whistle.wav",
 		"sound/reveal.wav",

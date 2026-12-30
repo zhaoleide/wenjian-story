@@ -14,6 +14,7 @@ const GRADES = preload("res://scripts/wardrobe.gd").GLEAM
 
 const Tempest = preload("res://scripts/tempest.gd")
 var tempest = Tempest.new()
+var constellation = preload("res://scripts/constellation.gd").new()
 var school = preload("res://scripts/manifest.gd").new()
 var extras = preload("res://scripts/offerings.gd").new()
 var rng = RandomNumberGenerator.new()
@@ -93,6 +94,8 @@ func _ready():
 	school.prepare(self)
 	crystal = PrismMesh.new()
 	crystal.size = Vector3(.193, .361, .195)
+	add_child(constellation)
+	constellation.prepare(self)
 	reticle = sigil(Vector3.ZERO, 1., 2., TURQUOISE)
 	reticle.visible = false
 	for i in 3:
@@ -342,6 +345,8 @@ func handle(e: Dictionary):
 	match e.kind:
 		"proc", "rune", "sunder", "fury", "stun", "land":
 			extras.handle(self, p, e)
+		"descent", "fall", "veil", "unseal", "omen", "stormbreak", "pursuit", "sigil", "aura", "aurahit":
+			constellation.handle(self, e, p)
 		"manifest", "manifest_hit":
 			school.handle(self, e)
 		"down", "verdict", "round":
@@ -498,6 +503,7 @@ func cycle(dt: float, g, cam: Camera3D):
 	arts.advance(dt, cam)
 	extras.step(self, g)
 	school.step(self, dt, g)
+	constellation.step(self, g)
 	for i in petals.size():
 		var petal = petals[i]
 		petal.visible = g.shield > 0
@@ -579,6 +585,7 @@ func cycle(dt: float, g, cam: Camera3D):
 
 
 func wipe():
+	constellation.wipe()
 	corona.visible = false
 	arts.wipe()
 	extras.wipe()

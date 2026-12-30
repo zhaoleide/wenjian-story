@@ -282,13 +282,15 @@ func depart():
 	blades.circle(blades.point(game.pos), 2.164, blades.FILIGREE, 1.23)
 
 
-func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, challenge = -1):
+func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, challenge = -1, hunt = -1):
+	if hunt != -1 and not game.can_join(hunt, site, challenge, touring, arrival):
+		return
 	if challenge != -1 and (site != 14 or touring or not game.story.allowed(game, challenge)):
 		return
 	if not Atlas.can_enter(site, game):
 		return
 	clean_world()
-	game.start(automatic, site, arrival, touring, challenge)
+	game.start(automatic, site, arrival, touring, challenge, hunt)
 	actors.position = Atlas.ORIGINS[site]
 	blades.position = actors.position
 	blades.district = site
@@ -303,6 +305,10 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, ch
 	if profile.options.distance > 0.:
 		camera.desired = profile.options.distance
 		camera.radius = camera.desired
+	elif game.incursion.active():
+		camera.desired = 14.389 if hunt >= 3 else 13.428
+		camera.radius = camera.desired
+		camera.pitch = .196 if hunt >= 3 else .237
 	elif site >= 5 or site in Atlas.FIELDS:
 		camera.vista = 2.38
 	camera.aim(0., "play", hero, game)
@@ -357,6 +363,10 @@ func home():
 	game.zone = 0
 	game.vault.reset(0)
 	game.rite.reset(-1, game.story.prize)
+	game.incursion.reset(-1)
+	game.hunts.reset()
+	game.boss = null
+	game.hazards.clear()
 	game.result = 0
 	game.again = .0
 	game.wild.reset()
@@ -423,15 +433,20 @@ func scenic_step(delta: int):
 	start(auto_mode, target)
 
 
-func storm_trial(site: int, scenic = false):
+func storm_trial(site: int, scenic = false, disaster = false):
 	if mode == "home":
-		campaign = {"game": game, "profile": profile, "ledger": ledger, "scenic": scenic}
+		campaign = {
+			"game": game, "profile": profile, "ledger": ledger, "scenic": scenic, "disaster": disaster
+		}
 		var guest = Album.new()
 		guest.allow = false
 		guest.options = profile.options.duplicate()
 		var visitor = Trial.new()
-		visitor.level = 90 if scenic else 48
-		if scenic:
+		visitor.level = 96 if disaster else 90 if scenic else 48
+		if disaster:
+			visitor.hunts.clock = visitor.Hunts.STEP
+			visitor.hunts.exhibition = true
+		if scenic or disaster:
 			for district in Atlas.CAMPAIGN:
 				visitor.journal.wins[district] = 1
 			visitor.realm_mask = 32767
@@ -440,13 +455,19 @@ func storm_trial(site: int, scenic = false):
 		visitor.wild.finds[Atlas.FOREST] |= 1 << Atlas.Country.KING
 		visitor.wild.silk = Trial.Fashion.COSTS[3]
 		visitor.fashion.wear(visitor, 3, Trial.Fashion.FRESH)
-		hud.schools.visitor(visitor, site)
-		if scenic:
+		hud.schools.visitor(visitor, site, 396 if disaster else 174)
+		if disaster:
+			visitor.awakening.load_build(visitor, 1)
+			visitor.awakening.order.clear()
+		elif scenic:
 			visitor.awakening.load_build(visitor, 2)
 		install(visitor, guest, Ledger.new())
 	elif mode != "play" or campaign.is_empty() or game.zone == site:
 		return
-	start(game.auto_hunt, site)
+	if disaster:
+		start(true, game.hunts.site(1), Vector2.INF, false, -1, 1)
+	else:
+		start(game.auto_hunt, site)
 
 
 func open_panel(panel: String, tab = "gear"):
@@ -454,9 +475,11 @@ func open_panel(panel: String, tab = "gear"):
 		return
 	return_mode = mode
 	mode = panel
-	if panel in ["gear", "report", "story", "schools"] and not game.pickups.is_empty():
+	if panel in ["gear", "report", "story", "schools", "hunts"] and not game.pickups.is_empty():
 		game.settle()
 		sync(.0)
+	if panel == "hunts":
+		hud.starboard.open(self)
 	if panel == "schools":
 		hud.schools.open(game)
 	if panel == "story":
@@ -506,6 +529,8 @@ func open_panel(panel: String, tab = "gear"):
 
 
 func resume_game():
+	if mode == "hunts":
+		hud.starboard.close()
 	if mode == "photo" and studio.leave(self):
 		return
 	if mode == "story":
@@ -582,7 +607,12 @@ func lift(port = -1, instant = false):
 
 
 func arrive(site: int, p: Vector2, instant = false):
-	var same = return_mode == "play" and site == game.zone and game.journal.ordeal == travel_ordeal
+	var same = (
+		not game.incursion.active()
+		and return_mode == "play"
+		and site == game.zone
+		and game.journal.ordeal == travel_ordeal
+	)
 	var hunting = return_mode == "play" and game.auto_hunt
 	var angle = (
 		0.
@@ -645,6 +675,10 @@ func tap(id: String):
 		archives.tap(self, id)
 		hud.queue_redraw()
 		return
+	if mode == "hunts" and id not in ["stats", "window", "back"]:
+		hud.starboard.tap(self, id)
+		hud.queue_redraw()
+		return
 	if mode == "schools" and id not in ["stats", "window", "back"]:
 		hud.schools.tap(self, id)
 		hud.queue_redraw()
@@ -668,6 +702,21 @@ func tap(id: String):
 		hud.queue_redraw()
 		return
 	match id:
+		"disaster":
+			if mode == "home":
+				storm_trial(7, false, true)
+		"hunts":
+			var site = -1
+			if mode == "map" and map_return != "soar" and not hud.travel.editor.shown:
+				site = Atlas.DISTRICTS[next_port]
+				resume_game()
+			if mode in ["home", "play"]:
+				open_panel("hunts")
+				if site >= 0:
+					for j in 6:
+						if site == game.hunts.site(j):
+							hud.starboard.choose(self, j)
+							break
 		"scenic":
 			if mode == "home":
 				storm_trial(Atlas.SCENIC[0], true)
@@ -732,7 +781,7 @@ func tap(id: String):
 			if mode == "map" and Atlas.open(next_port, game):
 				lift(next_port)
 		"visit":
-			if mode == "play" and game.zone in Atlas.FIELDS:
+			if mode == "play" and game.zone in Atlas.FIELDS and not game.incursion.active():
 				open_panel("explore")
 				hud.survey.open(game)
 			elif mode == "play" and smith():
@@ -872,11 +921,19 @@ func _input(e):
 		if mode == "photo" and studio.KEYS.has(key):
 			tap(studio.KEYS[key])
 			return
-		if mode == "home" and key in [KEY_1, KEY_2, KEY_3]:
-			tap(["stormfield", "stormvault", "scenic"][key - KEY_1])
+		if mode == "hunts" and key not in [KEY_F3, KEY_F11]:
+			hud.starboard.key(self, key)
+			return
+		if key == KEY_F5 and mode in ["home", "play", "map"]:
+			tap("hunts")
+			return
+		if mode == "home" and key in [KEY_1, KEY_2, KEY_3, KEY_4]:
+			tap(["stormfield", "stormvault", "scenic", "disaster"][key - KEY_1])
 			return
 		if mode == "play" and not campaign.is_empty() and key in [KEY_LEFT, KEY_RIGHT]:
-			if campaign.get("scenic", false):
+			if campaign.get("disaster", false):
+				tap("hunts")
+			elif campaign.get("scenic", false):
 				scenic_step(-1 if key == KEY_LEFT else 1)
 			else:
 				tap("stormfield" if key == KEY_LEFT else "stormvault")
@@ -1279,7 +1336,11 @@ func sync(dt: float):
 				update_attire()
 				dirty = true
 			"verdict", "gear", "level", "break":
-				if event.kind == "verdict" and event.won and game.rite.active():
+				if (
+					event.kind == "verdict"
+					and event.won
+					and (game.rite.active() or game.incursion.active())
+				):
 					profile.write(game)
 				if event.kind == "gear" and event.improved:
 					update_attire()
@@ -1335,7 +1396,9 @@ func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 	elif land.dusk != goal:
 		lighting(move_toward(land.dusk, goal, dt * .826))
 	var step = camera.cinema.step(dt) if mode == "play" else dt
-	if mode not in ["pause", "map", "report", "explore", "story", "schools"]:
+	if mode == "hunts":
+		hud.starboard.advance(dt)
+	if mode not in ["pause", "map", "report", "explore", "story", "schools", "hunts"]:
 		age += step
 		land.wind(age)
 		if land.regions.market.animate(age) and game.zone == Atlas.TOWN and mode == "play":
