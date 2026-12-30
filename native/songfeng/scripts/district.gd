@@ -69,6 +69,54 @@ const TEMPLES = {
 	1: "PhoenixHall", 2: "MoonShrine", 5: "MoonDrum", 6: "PhoenixHall", 8: "FrostAbbey", 9: "Crucible"
 }
 const PEAKS = {1: "Tower", 2: "ShellPavilion", 5: "Tower", 6: "MoonShrine", 8: "SkyJian", 9: "Crucible"}
+# Authored bends leave the old villages, cave mouths and their scenery
+# in place. Each trail continues from the middle span to the outer clearing.
+const CENTRE_PATH = {
+	1: [Vector2(-78, 0), Vector2(-52, -2), Vector2.ZERO, Vector2(48, 2)],
+	2:
+	[
+		Vector2(0, 84),
+		Vector2(22, 82),
+		Vector2(32, 54),
+		Vector2(21, 31),
+		Vector2.ZERO,
+		Vector2(24, -13),
+		Vector2(26, -39)
+	],
+	5: [Vector2(78, 0), Vector2(49, -3), Vector2.ZERO, Vector2(-52, -3), Vector2(-68, 2)],
+	# Approach the red arch from the east and cross it along the planks.
+	6:
+	[
+		Vector2(0, -78),
+		Vector2(20, -67),
+		Vector2(23, -50),
+		Vector2(22, -42.742),
+		Vector2(-22, -49.258),
+		Vector2(-22, -35),
+		Vector2.ZERO,
+		Vector2(-7, 29),
+		Vector2(-28, 47)
+	],
+	8:
+	[
+		Vector2(0, -78),
+		Vector2(-23, -74),
+		Vector2(-30, -42),
+		Vector2(-1, -37),
+		Vector2.ZERO,
+		Vector2(6, 30),
+		Vector2(28, 38)
+	],
+	9: [Vector2(78, 0), Vector2(49, -5), Vector2(31, 0), Vector2.ZERO, Vector2(-48, -2)]
+}
+const CROSS_PATH = {
+	1: [Vector2(-39, -84), Vector2(-43, -23), Vector2(-40, 34), Vector2(-34, 80)],
+	2: [Vector2(-55, 13), Vector2.ZERO, Vector2(44, -2), Vector2(69, -7)],
+	5: [Vector2(43, -81), Vector2(46, -19), Vector2(40, 41), Vector2(36, 83)],
+	6: [Vector2(63, -15), Vector2(26, -16), Vector2.ZERO, Vector2(-57, -4)],
+	8: [Vector2(-19, -4)],
+	9: [Vector2(34, 94), Vector2(41, 34), Vector2(46, 0), Vector2(48, -48), Vector2(38, -86)]
+}
 static var layouts = {}
 var z: int
 var roads = []
@@ -256,29 +304,30 @@ func generate(zone: int):
 		var south = P.orient(z, Vector2(-78, b))
 		var entry = P.orient(z, Vector2(-223, b + rng.randf_range(-22, 22)))
 		var exit0 = P.orient(z, Vector2(223, b + rng.randf_range(-14, 14)))
-		var line = [entry, points[j], north, south]
-		if j == 1:
-			line.append_array(
-				[
-					P.orient(z, Vector2(-45, 6)),
-					Vector2.ZERO,
-					P.orient(z, Vector2(48, 2)),
-					points[8],
-					points[5]
-				]
-			)
-		elif j == 0:
-			line.append_array([points[3], points[4], points[10]])
-		else:
-			line.append_array([points[7], points[9], points[6]])
+		# Keep the snow pass inside the rounded north-west edge.
+		if z == 8 and j == 0:
+			entry = Vector2(-143, -167)
+		var line = [entry, points[j], north]
+		match j:
+			0:
+				line.append_array([south, points[3], points[4], points[10]])
+			1:
+				line.append_array(CENTRE_PATH[z])
+				line.append_array([points[8], points[5]])
+			2:
+				line.append_array([south, points[7], points[9], points[6]])
 		line.append(exit0)
 		lane(line)
-	for chain in [[0, 1, 2], [3, 7], [4, 8, 9], [10, 5, 6]]:
+	lane([points[3]] + CROSS_PATH[z] + [points[7]])
+	for chain in [[0, 1, 2], [4, 8, 9], [10, 5, 6]]:
 		var line = []
 		for i in chain:
 			if line:
 				var side = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(4., 17.)
 				line.append(line[-1].lerp(points[i], .49) + side)
+				# The southern lane passes behind the cavern.
+				if i == 8 and z in [6, 8]:
+					line.append(Vector2(0, 87))
 			line.append(points[i])
 		lane(line)
 	for i in 3:

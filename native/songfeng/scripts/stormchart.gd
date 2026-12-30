@@ -315,10 +315,6 @@ func ground(h, c: Vector2):
 		var v = Vector2.from_angle(i * TAU / 180.)
 		shore.append(c + v * Atlas.edge(g.zone, v) * SCALE)
 	h.draw_polyline(shore, Color(h.GOLD, .7), 1.46, true)
-	if g.zone == S.ZONE:
-		landmark(h, c)
-	else:
-		district_ink(h, c)
 	var roads = S.ROADS if g.zone == S.ZONE else Atlas.District.at(g.zone).roads
 	for road in roads:
 		var path = PackedVector2Array()
@@ -326,19 +322,35 @@ func ground(h, c: Vector2):
 			path.append(c + p * SCALE)
 		h.draw_polyline(path, Color("1f231aa3"), 3.5, true)
 		h.draw_polyline(path, Color("f7cd8ca8"), 1.3, true)
-	for side in [-1., 1.] if g.zone == P.CITY else [1.]:
+	if g.zone == S.ZONE:
+		landmark(h, c)
+	else:
+		district_ink(h, c)
+	for span in spans(g.zone):
+		var a = c + span[0] * SCALE
+		var b = c + span[1] * SCALE
+		var rail = a.direction_to(b).orthogonal() * 4.
+		var arch = g.zone == 6 and span[0].lerp(span[1], .5).is_equal_approx(P.POOLS[6])
+		h.draw_line(a, b, Color("af432d") if arch else Color("713723"), 8.)
+		for s in [-1., 1.]:
+			h.draw_line(a + rail * s, b + rail * s, h.GOLD, 1.4)
+
+
+func spans(zone: int) -> Array[PackedVector2Array]:
+	var result: Array[PackedVector2Array] = []
+	var half = (Vector2.DOWN if zone in P.SWAP else Vector2.RIGHT) * 10.56
+	for side in [-1., 1.] if zone == P.CITY else [1.]:
 		for j in [-1, 0, 1]:
-			var point = (
+			var at = (
 				Vector2(S.RIVER_X, S.BRIDGES[j + 1])
-				if g.zone == S.ZONE
-				else P.channel(g.zone, P.spacing(g.zone) * j, side)
+				if zone == S.ZONE
+				else P.channel(zone, P.spacing(zone) * j, side)
 			)
-			var p = c + point * SCALE
-			var across = Vector2.DOWN if g.zone in P.SWAP else Vector2.RIGHT
-			h.draw_line(p - across * 13., p + across * 13., Color("713723"), 8.)
-			for sign0 in [-4., 4.]:
-				var mid = p + across.orthogonal() * sign0
-				h.draw_line(mid - across * 13., mid + across * 13., h.GOLD, 1.4)
+			result.append(PackedVector2Array([at - half, at + half]))
+	if zone == 6:
+		var arch = Vector2.from_angle(P.POOL_ANGLE[zone]) * P.ARCH_SCALE * 12.
+		result.append(PackedVector2Array([P.POOLS[zone] - arch, P.POOLS[zone] + arch]))
+	return result
 
 
 func relief(h, survey, c: Vector2):

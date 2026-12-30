@@ -26,6 +26,15 @@ func run():
 		check(app.mode == "explore", "open map " + str(z))
 		var pins = h.zones.filter(func(b): return b.id.begins_with("local"))
 		check(pins.size() == 21, "all camps and hidden sites " + str(z))
+		var spans = s.chart.spans(z)
+		check(spans.size() == (4 if z == 6 else 3), "include every bridge " + str(z))
+		for span in spans:
+			check(w.path.is_open(z, span[0], span[1]), "crossing aligned with bridge " + str(z))
+		if z == 6 and not spans.is_empty():
+			var red = spans.back()
+			var mid = red[0].lerp(red[1], .5)
+			check(mid.distance_to(Vector2(0, -46)) < .1, "arch in the cove")
+			check(A.level(z, mid) > A.level(z, red[0]) + 4., "marked the raised walk")
 		var titles = {}
 		for id in A.Storm.CAMPS + A.Storm.CHALLENGES:
 			var title = A.Country.name_of(z, id)

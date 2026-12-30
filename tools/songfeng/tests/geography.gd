@@ -127,7 +127,23 @@ func crossings_in_townships():
 		check(A.level(z, at) > A.level(z, a) + 4., "stand atop the arch")
 
 
+func marked_roads():
+	var g = veteran()
+	for z in A.P.WILD:
+		var roads = A.District.at(z).roads
+		check(roads.size() >= 10, "connected district roads " + str(z))
+		for road in roads:
+			for i in range(1, road.size()):
+				var a = road[i - 1]
+				var b = road[i]
+				check(
+					g.wild.path.is_open(z, a, b),
+					"walk the painted road in %s from %s to %s" % [A.name_of(z), a, b]
+				)
+
+
 func _initialize():
+	marked_roads()
 	crossings_in_townships()
 	sandstone()
 	bounds()
