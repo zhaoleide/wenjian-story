@@ -3,6 +3,8 @@ extends RefCounted
 ## fight are transient. Found caches, letters and the bell's timer survive travel.
 const Atlas = preload("res://scripts/atlas.gd")
 const C = Atlas.Country
+const Storm = Atlas.Storm
+var plain = preload("res://scripts/stormbook.gd").new()
 const Footpaths = preload("res://scripts/footpaths.gd")
 const FREE = -1
 const START = [0, 15, 24, 0, 0, 18, 30, 22, 34, 41]
@@ -31,7 +33,8 @@ func snapshot() -> Dictionary:
 		"steps": steps.duplicate(),
 		"choices": choices.duplicate(),
 		"radius": radius,
-		"silk": silk
+		"silk": silk,
+		"plain": plain.snapshot()
 	}
 
 
@@ -63,7 +66,7 @@ func read(data: Dictionary, g) -> bool:
 	choices = g.unpack(d.choices)
 	silk = int(d.silk)
 	radius = int(d.radius)
-	return true
+	return plain.read(d, g)
 
 
 func set_radius(i: int) -> bool:
@@ -106,6 +109,8 @@ func ready(z: int) -> bool:
 
 func tick(g, dt: float):
 	var z = g.zone
+	if z == Storm.ZONE:
+		plain.tick(g, dt)
 	if waits[z] <= .0:
 		return
 	waits[z] = maxf(.0, waits[z] - dt)
@@ -115,6 +120,8 @@ func tick(g, dt: float):
 
 
 func location(z: int, i: int) -> Vector2:
+	if z == Storm.ZONE and i == Storm.EYE:
+		return Storm.CENTRES[plain.eye]
 	if i == C.SECRET:
 		return Atlas.SECRETS[z]
 	if i == C.TALE:
@@ -124,8 +131,10 @@ func location(z: int, i: int) -> Vector2:
 
 
 func available(g, i: int) -> bool:
-	if g.zone not in Atlas.FIELDS or i < 0 or i > C.SECRET or g.revive > 0.:
+	if g.zone not in Atlas.FIELDS or g.isolated() or i < 0 or g.revive > 0.:
 		return false
+	if i > C.SECRET:
+		return g.zone == Storm.ZONE and plain.open(i)
 	if i == C.KING:
 		return ready(g.zone)
 	if i == C.SECRET:
@@ -178,16 +187,18 @@ func move(g, dt: float):
 	cancel()
 	g.running = false
 	g.clip = "Idle"
-	if i in [C.CAMP, C.WEST, C.EAST, C.VAULT, C.KING]:
+	if i in Storm.CAMPS or i in Storm.CHALLENGES or i in [C.VAULT, C.KING]:
 		g.auto_hunt = true
 		activate(g, i)
 
 
 func special() -> bool:
-	return camp in [C.VAULT, C.KING]
+	return camp in [C.VAULT, C.KING] or camp in Storm.CHALLENGES
 
 
 func bonus() -> int:
+	if camp >= 9:
+		return Storm.UPLIFT[camp - 9]
 	return C.UPLIFT[camp] if camp > 0 else 0
 
 
@@ -196,6 +207,8 @@ func reach() -> float:
 		return 6.84
 	if camp == C.KING:
 		return 10.
+	if camp in Storm.CHALLENGES:
+		return 13.5
 	return C.RANGES[radius]
 
 
@@ -226,6 +239,13 @@ func landing(g):
 func near(g) -> int:
 	if g.pos.length() < 25.:
 		return 0
+	if g.zone == Storm.ZONE:
+		for i in Storm.CHALLENGES:
+			if plain.open(i) and g.pos.distance_squared_to(location(g.zone, i)) <= 11.5 * 11.5:
+				return i
+		for i in range(9, Storm.TEMPLE):
+			if g.pos.distance_squared_to(location(g.zone, i)) <= 26. * 26.:
+				return i
 	for i in [C.WEST, C.EAST, C.VAULT, C.KING]:
 		if i == C.KING and not ready(g.zone):
 			continue
@@ -238,13 +258,28 @@ func resume(g):
 	if camp != FREE and not cleared and g.pos.distance_to(anchor(g)) <= reach():
 		return
 	var closest = 0
-	for i in [1, 2]:
+	for i in Storm.CAMPS if g.zone == Storm.ZONE else [1, 2]:
 		if g.pos.distance_to(location(g.zone, i)) < g.pos.distance_to(location(g.zone, closest)):
 			closest = i
 	if camp != FREE and not cleared:
 		closest = camp
 	if guide(g, closest):
 		g.auto_hunt = true
+
+
+func warp(g, i: int) -> bool:
+	if g.zone != Storm.ZONE or i == camp or not available(g, i) or not plain.linked(i):
+		return false
+	g.set_auto(false)
+	g.force = Vector2.ZERO
+	g.mode = -1
+	g.clip = "Idle"
+	g.running = false
+	g.pos = location(g.zone, i)
+	g.face = Vector2.UP
+	g.auto_hunt = true
+	activate(g, i)
+	return true
 
 
 func acquire(g, i: int):
@@ -283,13 +318,27 @@ func answer(g, choice: int) -> bool:
 	return true
 
 
+func exit_radius() -> float:
+	if camp == C.CAMP:
+		return 29.
+	if camp in Storm.CAMPS:
+		return 31. if camp >= 9 else 23.
+	return 17. if camp in Storm.CHALLENGES else 10.
+
+
 func look(g):
 	var z = g.zone
 	if walking():
+		# Seed an outlying pack while it is still ahead on the road. Retain
+		# the same residents when navigation hands over to combat.
+		if z == Storm.ZONE and target >= 9 and target < Storm.TEMPLE:
+			if g.pos.distance_squared_to(location(z, target)) <= 30. * 30.:
+				activate(g, target)
+				return
 		# Do not abandon a live fight for a point that is already nearby.
 		if (
 			camp != FREE
-			and g.pos.distance_to(anchor(g)) > (26. if camp == 0 else 19. if camp <= 2 else 11.)
+			and g.pos.distance_to(anchor(g)) > (26. if camp == 0 else 21. if camp in Storm.CAMPS else 11.)
 		):
 			activate(g, FREE)
 		if target == C.SECRET and not available(g, C.SECRET):
@@ -299,11 +348,7 @@ func look(g):
 		var where = near(g)
 		if where != FREE and where != camp:
 			activate(g, where)
-		elif (
-			camp != FREE
-			and where == FREE
-			and g.pos.distance_to(anchor(g)) > (29. if camp == 0 else 20. if camp <= 2 else 10.)
-		):
+		elif camp != FREE and where == FREE and g.pos.distance_to(anchor(g)) > exit_radius():
 			activate(g, FREE)
 	for i in [C.CACHE, C.HIDDEN]:
 		if not claimed(z, i) and g.pos.distance_squared_to(location(z, i)) <= 5.76:
@@ -336,14 +381,17 @@ func activate(g, i: int):
 		return
 	g.prepare_wave()
 	g.events.append({"kind": "arrival", "place": i, "at": g.pos})
-	if i == C.KING:
+	if i in [C.KING, Storm.ALTAR, Storm.EYE]:
 		g.spawn(-1)
 	else:
 		g.seed_wave()
 
 
 func finish(g):
-	acquire(g, camp)
+	if camp in Storm.CHALLENGES:
+		plain.win(g, camp)
+	else:
+		acquire(g, camp)
 	g.boss = null
 	g.boss_ready = false
 	g.next_gate = .0

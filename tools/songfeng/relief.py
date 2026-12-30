@@ -6,7 +6,8 @@ fox's ears get pivots of their own to articulate independently of its gaze.
 
 from math import sin, cos, tau, pi
 from forge import BOTH, X, Y, Z, V, GLASS, GOLD, LIGHT, colors, shade, polar
-from roster import RECIPES
+from roster import RECIPES, PLAIN
+from storm_beasts import regalia
 from ornaments import Regalia
 from terrace import GILT, EDGE, BRONZE
 
@@ -504,4 +505,6 @@ def finish(name, build):
         DETAILS[rig]({m.name: m for m in meshes}, form, coat, dark, light)
     if recipe:
         Regalia(meshes, name, *recipe)
+    if any(name == row[1] for row in PLAIN):
+        regalia(meshes, name, recipe)
     return meshes

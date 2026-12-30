@@ -72,8 +72,34 @@ void fragment(){
 		float blossom=smoothstep(.68,.77,noise(p*13.53))*smoothstep(.35,.721,cloud+.27*small);
 		c=mix(c,vec3(.97,.47,.51),blossom*.887);
 	}else if(zone==7){
-		c=mix(stones*vec3(.531,.816,1.09),slabs*vec3(.411,.529,.746),.34+.587*lane);
-		c*=.68+.54*fissure;
+		// UV.y is the distance to the nearest pass. Both banks and the
+		// snowy upper slopes follow the continuous metre grid across tiles.
+		float blot=noise(rot*.045+cloud*.31);
+		float west=1.-smoothstep(-134.,-102.,p.x+19.*blot-9.);
+		float south=smoothstep(69.,135.,p.y+24.*blot);
+		float forest=west*(1.-smoothstep(32.,86.,abs(p.y)));
+		float charred=smoothstep(48.,136.,p.x+blot*42.)*(1.-smoothstep(51.,99.,p.y));
+		float slate=smoothstep(.53,.81,.36*small+.29*cloud+.18*fissure+.28*mottle);
+		vec3 moor=mix(vec3(.042,.137,.126),vec3(.13,.29,.168),blot);
+		moor=mix(moor,vec3(.039,.199,.111),forest);
+		moor=mix(moor,mix(vec3(.164,.127,.097),vec3(.38,.229,.118),cloud),max(west*(1.-forest)*.79,south*.84));
+		moor=mix(moor,vec3(.128,.112,.146),charred*.91);
+		vec3 grass=moor*(.242+4.7*grain)*(.63+.63*mottle+.31*cloud);
+		vec3 grit=ground*vec3(.919,1.183,1.329);
+		grass=mix(grass,grit*(.56+.59*cloud),slate*(.23+charred*.43));
+		float windward=UV2.y+(mottle-.5)*6.+(blot-.5)*28.;
+		vec3 rime=mix(vec3(.298,.431,.562),vec3(.642,.785,.812),cloud)*(.57+1.73*grain);
+		grass=mix(grass,rime,(1.-smoothstep(22.,83.,windward))*(.49+.49*small));
+		vec3 shingle=mix(grit*.68,stones*vec3(.429,.67,.817),.18+.37*small);
+		grass=mix(grass,shingle,1.-smoothstep(8.,13.3,UV2.x+1.8*small+1.1*cloud));
+		float court=1.-smoothstep(18.,37.,length(p)+6.*(blot-.5));
+		float yard=1.-smoothstep(18.,30.,length(p-vec2(112.,92.))+3.*fissure);
+		float approach=1.-smoothstep(1.6,3.83,UV.y+(small-.5)*1.05+1.04*(mottle-.5));
+		vec3 flagstone=mix(stones*vec3(.583,.882,1.12),slabs*vec3(.582,.724,.904),.39+.51*approach);
+		vec3 trail=mix(dust*vec3(.809,.823,.912),flagstone,.16+.64*smoothstep(.13,.96,mottle+small*.17));
+		c=mix(grass,trail,approach*(.91+.087*cloud));
+		c=mix(c,flagstone,max(max(court,yard),1.-smoothstep(12.,16.,UV2.y)));
+		c*=.76+.51*fissure;
 	}else if(zone==8){
 		float drift=noise(vec2(rot.x*.97,rot.y*5.43)+cloud*3.5+.57*mottle);
 		float streak=pow(max(.0,1.-abs(drift-.61)*4.),3.);
@@ -120,7 +146,8 @@ void fragment(){
 	if(zone==9){
 		glow+=vec3(1.6,.295,.023)*pow(cracks,2.)*smoothstep(.24,.619,mottle)*(.563+.367*sin(breeze*.91+cloud*5.));
 	} else if(zone==7){
-		glow+=vec3(.057,.338,.655)*cracks*smoothstep(.49,.8,cloud)*(.76+.235*sin(1.64*breeze+p.x*.21));
+		float storm=max(1.-smoothstep(20.,59.,length(p)),max(smoothstep(65.,126.,p.x),smoothstep(92.,150.,p.y)));
+		glow+=vec3(.051,.268,.539)*storm*cracks*smoothstep(.49,.8,cloud)*(.76+.235*sin(1.64*breeze+p.x*.21));
 	}
 	if(zone!=4 && p.y>29.) {
         vec2 local=p-vec2(float(zone%5-2)*3.,51.);

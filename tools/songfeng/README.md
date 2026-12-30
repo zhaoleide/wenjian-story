@@ -94,6 +94,22 @@ blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemb
 
 `output/songfeng/Songfeng.blend` 含松风台及周边 305 个静态摆件。只重建单个模型可在 `build.py` 命令末尾加 `-- Tower`。将确认后的 GLB 从 `output/songfeng/models/` 复制到 `native/songfeng/art/Stage/`。修改中心布局时还需把 `output/songfeng/Terrace.json` 复制到 `native/songfeng/art/`。保留同名导入设置。
 
+### 惊雷原
+
+- [stormland.gd](../../native/songfeng/scripts/stormland.gd) 定义海岸、河床、三座桥的通行宽度、道路和猎场坐标。[stormgroves.gd](../../native/songfeng/scripts/stormgroves.gd) 用固定种子布局树木与障碍物。更新地形、障碍物或寻路网格后，从仓库根目录重新生成分块地表、草丛、通行掩码和寻踪图，连同生成物提交。
+- [rainworks.py](rainworks.py) 为桥梁、路石、枯桐村屋舍、殿门、林木和祭坛建模。[storm_beasts.py](storm_beasts.py) 读取[惊雷原妖谱](../../native/songfeng/art/StormSpirits.json) 和原有的动作骨架，为当地妖灵制作外形与机关。更改模型时按上面的 `build.py` 流程重建对应的 GLB。若更改岛屿在世界地图上的位置，同步更新 [scroll.py](scroll.py) 与游戏中地图的投影。
+- [storm.gd](capture/storm.gd) 通过标题试玩入口拍摄渡桥、寻踪与伏雷林实战，再切换站位和镜头拍摄地标。最后一条命令需要图形环境，其余步骤可以在无图形界面的环境中运行。
+
+```bash
+godot --headless --path native/songfeng --script "$PWD/tools/songfeng/storm_terrain.gd" -- --probe
+godot --headless --path native/songfeng --script "$PWD/tools/songfeng/storm_atlas.gd" -- --probe
+python3 tools/songfeng/scroll.py
+python3 tools/songfeng/typefaces.py
+godot --headless --path native/songfeng --editor --import
+CAPTURE_DIR="$PWD/output/songfeng/storm" godot --path native/songfeng --resolution 1600x1000 \
+  --script "$PWD/tools/songfeng/capture/storm.gd" -- --probe
+```
+
 ### 星灾天关
 
 - [divinities.py](divinities.py) 导出 Islet、Drummer、Cinnabar、Astrologer 四个原创首领。关节父子关系与动画在 [guardians.gd](../../native/songfeng/scripts/guardians.gd)，活动面板的独立视口使用同一套模型。[foley.py](foley.py) 生成 conch、drum、sunbird、orbit 四个起手音效。

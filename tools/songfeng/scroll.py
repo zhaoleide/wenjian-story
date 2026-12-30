@@ -108,10 +108,25 @@ for j in range(457):
 coordinates = (
     (out.parents[1] / "scripts/atlas.gd").read_text().split("const ORIGINS = [")[1].split("]")[0]
 )
+
+
+def smooth(a, b, v):
+    d = max(0, min(1, (v - a) / (b - a)))
+    return d * d * (3 - 2 * d)
+
+
+def project(x, z):
+    # Same compression as travel_ui.gd, including both ends of the gorge.
+    v = (z - 42) * (0.9 - 0.511 * smooth(340, 418, x))
+    near = min(x, 158) + max(0, x - 158) * 0.291
+    east = near + (x - near) * smooth(82, 148, abs(v))
+    return 410 + min(397, east), 408.8 + v
+
+
 locations = [(410, 371)]
 for args in re.findall(r"Vector3\(([^)]+)\)", coordinates):
     x, _, z = map(float, args.split(","))
-    locations.append((410 + x, 371 + 0.9 * z))
+    locations.append(project(x, z))
 assert len(locations) == 15
 for i in range(78):
     x = g.uniform(0, 820)
@@ -123,7 +138,19 @@ for i in range(78):
 for i, (x, y) in enumerate(locations):
     dungeon = i == 3 or i >= 10
     w, h = (51, 37) if dungeon else (61, 46)
+    if i == 7:
+        w, h = 78, 86
     shore(x, y, w, h)
+    if i == 7:
+        group(x, y)
+        path("M-24 -72Q-35 -46 -27 -27T-28 15T-22 68", stroke="#98cadd", w=5, opacity=0.81)
+        for z in [-44, 0, 44]:
+            group(-27, z)
+            path("M-7 0H7", stroke="#713e29", w=5)
+            path("M-7 -2H7M-7 2H7", stroke=gold, w=1.1)
+            end()
+        tower(37, -38, 3, 0.62)
+        end()
     for j in range(9):
         a = tau * j / 9
         px, py = x + w * 0.79 * sin(a), y + h * 0.68 * cos(a)

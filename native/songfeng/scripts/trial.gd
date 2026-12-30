@@ -55,6 +55,7 @@ class Spirit:
 	var species: int
 	var district = 0
 	var disguise = -1
+	var local_kind = -1
 	var vessel = false
 	var keeper = false
 	var guardian = -1
@@ -113,6 +114,8 @@ class Spirit:
 			return 1.754
 		if vessel:
 			return 1.293
+		if local_kind >= 9:
+			return [1.81, 1.43, 1.55][local_kind - 9]
 		if species == 2:
 			return [
 				1.91, 1.73, 1.54, 1.61, 1., 1.661, 1.53, 1.635, 1.7, 1.31, 1.741, 1.75, 1.661, 1.721, 1.553
@@ -128,6 +131,8 @@ class Spirit:
 			return "keeper"
 		if vessel:
 			return "wisp"
+		if local_kind != -1:
+			return Atlas.storm_models[local_kind][2]
 		return Atlas.models[skin()][species][1]
 
 	func chest_height() -> float:
@@ -145,6 +150,8 @@ class Spirit:
 		return (1.094 if district == 1 else .936) * size()
 
 	func label_height() -> float:
+		if local_kind >= 9:
+			return [3.11, 3.12, 3.47][local_kind - 9] * size()
 		if mirror >= 0:
 			return 2.276 * size()
 		if guardian >= 0:
@@ -278,18 +285,21 @@ func title(kind: int) -> String:
 		return rite.BOSS if kind == QUEEN else rite.CELL
 	if kind == QUEEN and wild.camp == Atlas.Country.KING:
 		return Atlas.Country.name_of(zone, wild.camp) + " · 游灵"
+	var local = wild.plain.variant(wild.camp, kind)
+	if local >= 0:
+		return Atlas.storm_models[local][0]
 	return Atlas.OPPONENTS[zone][kind]
 
 
 func population() -> int:
 	if wild.special():
-		return 4 if wild.camp == Atlas.Country.VAULT else 1
+		return 4 if wild.camp in [Atlas.Country.VAULT, Atlas.Storm.TEMPLE] else 1
 	return 14 if zone in Atlas.FIELDS else 10 if zone == 0 else 4
 
 
 func threshold() -> int:
 	if wild.special():
-		return population()
+		return population() + int(wild.camp == Atlas.Storm.TEMPLE)
 	if zone != 0:
 		return Atlas.QUOTA[zone]
 	return mini(10, 6 + floori(float(stage - 1) / 2.))
@@ -604,6 +614,7 @@ func spawn(slot: int):
 		s.species = RARE
 	else:
 		s.species = WICK if (slot + wave) % 3 == 0 else FOX
+	s.local_kind = wild.plain.variant(wild.camp, s.species)
 	var outdoors = zone in Atlas.FIELDS
 	var spots = Atlas.WILD_ORIGINS if outdoors else HOMES
 	var center = Vector2(0., -5.) if big else spots[slot % spots.size()]
@@ -623,7 +634,9 @@ func spawn(slot: int):
 		center = center.rotated(.341 * zone)
 	var anchor = wild.anchor(self) if outdoors else Vector2.ZERO
 	if outdoors:
-		if wild.camp == Atlas.Country.VAULT:
+		if wild.camp in Atlas.Storm.CHALLENGES:
+			center = Vector2.UP * 5.82 if big else Vector2.UP.rotated(slot * TAU / 4. + .79) * 7.28
+		elif wild.camp == Atlas.Country.VAULT:
 			center = Vector2.UP.rotated(slot * TAU / 4. + .645) * 4.65
 		elif wild.camp == Atlas.Country.KING:
 			s.disguise = Atlas.Country.ROAMERS[zone]
@@ -1124,7 +1137,9 @@ func fell(s: Spirit):
 	if not isolated() and not s.keeper and not (big and wild.special()):
 		quest_hit(zone, big)
 	sessions += 1
-	if not isolated() and not s.keeper and not (big and wild.special()):
+	if s.local_kind >= 0:
+		wild.plain.seen |= 1 << s.local_kind
+	elif not isolated() and not s.keeper and not (big and wild.special()):
 		journal.encounters[zone * 5 + s.species] += 1
 	var gain = Spoils.experience(self, s.species)
 	for i in 2:
@@ -1170,8 +1185,13 @@ func fell(s: Spirit):
 		count += 1
 		if count >= threshold():
 			wild.finish(self)
+		elif wild.camp == Atlas.Storm.TEMPLE and count == population():
+			boss_ready = true
+			returns.append({"slot": -1, "after": 1.21})
 		return
 	if big:
+		if zone == Atlas.Storm.ZONE:
+			wild.plain.mark(self, wild.camp)
 		if not dungeon():
 			reward_first(0)
 		if zone == 0:
@@ -1296,6 +1316,29 @@ func invocation(s: Spirit):
 		return
 	var front = s.face
 	var side = front.orthogonal()
+	if s.species == QUEEN and wild.camp in Atlas.Storm.CHALLENGES:
+		# Preserve a dodge lane between successive telegraphs. A storm eye
+		# advances down the player's previous heading instead of tracking.
+		match wild.camp:
+			Atlas.Storm.TEMPLE:
+				for j in 4:
+					hazard(pos + front.rotated(j * PI * .5) * 4.31, 1.77, .99)
+				hazard(pos, 2.17, 1.62)
+				if s.phase_two:
+					for j in 4:
+						hazard(pos + front.rotated((j + .5) * PI * .5) * 4.73, 1.69, 2.13)
+			Atlas.Storm.ALTAR:
+				hazard(pos, 2.12, .93)
+				for j in 6:
+					hazard(pos + front.rotated((j + .5) * PI / 3.) * 4.15, 1.58, 1.26 + j * .136)
+				if s.phase_two:
+					hazard(pos - front * 3.53, 1.71, 2.18)
+					hazard(pos + front * 3.53, 1.71, 2.18)
+			Atlas.Storm.EYE:
+				for j in 7 if s.phase_two else 5:
+					var step = j - 2
+					hazard(pos + side * step * 2.36 + front * sin(step * 1.7) * 1.78, 1.82, .86 + j * .213)
+		return
 	match s.skin():
 		1:
 			# A three-step line of roots, running beyond the original target.
@@ -1469,6 +1512,10 @@ func enemy_ai(s: Spirit, dt: float):
 		if s.species == RARE:
 			s.pos = border(s.pos + s.face.orthogonal() * 3.821)
 			s.delay = .39
+	# On the approach to a new clearing, keep the pack idle until the
+	# player arrives or takes back control. Ongoing fights still resolve.
+	if wild.camp >= 9 and not s.active and wild.target == wild.camp:
+		return
 	if auto_hunt and s.species in [ELITE, RARE] and s.age > .5:
 		s.active = true
 	if not s.active and (dist < 4.61 or (engaged and dist < 9.673)) and s.age > .445:

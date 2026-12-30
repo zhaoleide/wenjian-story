@@ -2,6 +2,8 @@ extends RefCounted
 ## One metre per unit. Each instance uses a local horizontal plane for combat.
 ## Flight, charts, surface sampling and discovery all share these coordinates.
 const Country = preload("res://scripts/country.gd")
+const Storm = preload("res://scripts/stormland.gd")
+const Groves = preload("res://scripts/stormgroves.gd")
 const COURT = 0
 const FOREST = 1
 const LAKE = 2
@@ -27,7 +29,7 @@ const ORIGINS = [
 	Vector3(0., .21, 132.),
 	Vector3(287., .9, -163.),
 	Vector3(-178., .63, 94.),
-	Vector3(232., 1.5, 92.),
+	Vector3(668., 1.5, 42.),
 	Vector3(-278., 3.7, -217.),
 	Vector3(-314., 1.1, 9.),
 	Vector3(147., 4.5, 240.),
@@ -146,7 +148,7 @@ const SECRETS = [
 	Vector2.ZERO,
 	Vector2(15, -21),
 	Vector2(-24, 8),
-	Vector2(23, 16),
+	Vector2(40, -71),
 	Vector2(12, -23),
 	Vector2(-22, -6)
 ]
@@ -161,7 +163,7 @@ const WILD_ORIGINS = [
 	Vector2(18., 16.),
 	Vector2(1., 21.)
 ]
-const LIMITS = [12.16, 68., 68., 15., 34., 68., 69., 72., 71., 72., 16., 17., 17.5, 18., 19.]
+const LIMITS = [12.16, 68., 68., 15., 34., 68., 69., 200., 71., 72., 16., 17., 17.5, 18., 19.]
 const GROVES = [
 	Vector3(-23., -4., 2.81),
 	Vector3(17.71, -17.41, 2.663),
@@ -194,6 +196,7 @@ const FENCES = [
 	[Vector2(4., -16.), Vector2(.83, .83), 8.]
 ]
 
+static var storm_models = JSON.parse_string(FileAccess.get_file_as_string("res://art/StormSpirits.json"))
 static var models = JSON.parse_string(FileAccess.get_file_as_string("res://art/Spirits.json"))
 
 
@@ -214,6 +217,8 @@ static func destination(id: int) -> Vector3:
 
 
 static func edge(zone: int, dir: Vector2) -> float:
+	if zone == Storm.ZONE:
+		return Storm.coast(dir)
 	if zone not in FIELDS and zone != TOWN:
 		return LIMITS[zone]
 	var a = atan2(dir.x, dir.y)
@@ -227,7 +232,8 @@ static func edge(zone: int, dir: Vector2) -> float:
 
 static func level(zone: int, local: Vector2) -> float:
 	if zone in FIELDS:
-		return Country.overland(zone, local, relief(zone, local))
+		var base = Country.overland(zone, local, relief(zone, local))
+		return Storm.highlands(local, base) if zone == Storm.ZONE else base
 	return .0
 
 
@@ -250,7 +256,7 @@ static func relief(zone: int, local: Vector2) -> float:
 
 static func bound(zone: int, p: Vector2) -> Vector2:
 	var v = p.limit_length(edge(zone, p))
-	if zone in FIELDS:
+	if zone in FIELDS and v.length_squared() < 68. * 68.:
 		for clump in groves(zone):
 			var center = Vector2(clump.x, clump.y)
 			var d = v - center
@@ -266,6 +272,9 @@ static func bound(zone: int, p: Vector2) -> Vector2:
 						+ (offset.normalized() if not offset.is_zero_approx() else Vector2.UP) * clump.z
 					)
 			v = Country.grotto(zone, v)
+	if zone == Storm.ZONE:
+		Groves.grow()
+		v = Groves.slide(Storm.bank(v))
 	if zone == TOWN:
 		for wall in WALLS:
 			v = slide(v, wall)
@@ -301,7 +310,11 @@ static func suitable(zone: int, p: Vector2) -> bool:
 		return false
 	if p.length() > edge(zone, p) - .19:
 		return false
-	if zone in FIELDS:
+	if zone == Storm.ZONE:
+		Groves.grow()
+		if Storm.bank(p, .84).distance_squared_to(p) > .000001 or not Groves.free_ground(p, .81):
+			return false
+	if zone in FIELDS and p.length_squared() < 68. * 68.:
 		if Country.grotto(zone, p).distance_to(p) > .01:
 			return false
 		for clump in groves(zone) + Country.OUTER:

@@ -12,6 +12,7 @@ uniform sampler2D spring: source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D silk: source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float dusk=0.0;
 uniform float camera_space=0.;
+instance uniform bool walkable=false;
 uniform vec3 spirit_light=vec3(0.);
 uniform vec3 surge=vec3(0.);
 uniform vec3 contact_glow=vec3(0.);
@@ -79,7 +80,7 @@ float valnoise(vec2 p){
 void fragment(){
     float k=brush;
     vec3 bank=mix(mist*.779,vec3(.031,.077,.15),dusk)*mix(vec3(1.),local_tint,.743);
-    if(camera_space>0. && pos.y>.117 && dot(pos.xz,pos.xz)>144. && obscures(pos,CAMERA_POSITION_WORLD,camera_space,FRAGCOORD.xy)) discard;
+    if(!walkable && camera_space>0. && pos.y>.117 && dot(pos.xz,pos.xz)>144. && obscures(pos,CAMERA_POSITION_WORLD,camera_space,FRAGCOORD.xy)) discard;
     float release = 0.;
     if (dissolve>.0){
         // Keep the edge attached to each falling limb in object space.

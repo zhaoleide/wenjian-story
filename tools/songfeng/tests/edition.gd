@@ -2,9 +2,23 @@ extends "controls.gd"
 
 
 func run():
-	check(ProjectSettings.get_setting("application/config/version") == "1.5.0", "release version")
+	check(ProjectSettings.get_setting("application/config/version") == "1.6.0", "release version")
 	check(ProjectSettings.get_setting("rendering/rendering_device/driver.macos") == "metal", "Mac driver")
 	for path in [
+		"art/StormCoast.scn",
+		"art/StormRelief.webp",
+		"art/Stage/StormPost.glb",
+		"art/Stage/TempestGate.glb",
+		"art/Stage/MistCedar.glb",
+		"art/Stage/SummitDial.glb",
+		"art/Stage/DrownedHouse.glb",
+		"art/Stage/RainSpan.glb",
+		"scripts/stormbook.gd",
+		"scripts/stormland.gd",
+		"scripts/stormchart.gd",
+		"scripts/stormgroves.gd",
+		"scripts/stormscape.gd",
+		"shaders/river.gdshader",
 		"art/Beyond.glb",
 		"art/Lineage.png",
 		"scripts/introduction.gd",

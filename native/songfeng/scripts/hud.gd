@@ -412,6 +412,29 @@ func handle(e: Dictionary):
 			var title = Atlas.Country.name_of(g.zone, 4)
 			var tip = "按 Y 作答" if e.step == 3 else "按 Y 追踪下一盏灯"
 			announce(title + "    %d / 3" % e.step, survey.line(g) + "    ·    " + tip, 3.86, true)
+		"stone":
+			var n = g.wild.plain.total()
+			var more = "按 Y 可传送至此"
+			if n == 3:
+				more = "震霄古殿已开启"
+			elif n == 6 and g.wild.plain.wins[0]:
+				more = "问天祭坛已开启"
+			elif n == 12:
+				more = "十二路石已齐"
+			announce(
+				Atlas.Country.name_of(g.zone, e.place) + "  ·  路石 %d / 12" % n,
+				more + "   锦缎 +%d" % e.silk,
+				3.13,
+				true
+			)
+		"summit":
+			var name0 = Atlas.Country.name_of(g.zone, e.place)
+			var more = "锦缎 +%d   印记 +%d   灵玉 +%d" % [e.silk, e.seals, e.jade]
+			if e.place == Atlas.Storm.TEMPLE and e.first and g.wild.plain.total() >= 6:
+				more = "问天祭坛已开启    ·    锦缎 +%d" % e.silk
+			announce(name0 + ("  ·  首胜仙品" if e.first else "  ·  告捷"), more, 3.32, true)
+		"tempest":
+			notice("雷暴降临    ·    噬雷蛟现身    按 Y 追踪", 3.53)
 		"wander":
 			var bonus = "锦缎 +%d    印记 +%d    灵玉 +%d" % [e.silk, e.seals, e.jade]
 			var name0 = Atlas.Country.name_of(g.zone, e.place)
@@ -863,19 +886,21 @@ func home():
 	if folio.pending(g):
 		draw_circle(Vector2(center + 151, middle + 280), 5.1, ROSE)
 	var y = middle + 406.
-	slot(Rect2(center - 216, y - 54, 432, 109), Color("#071c2bda"), Color(CHARGE, .45), 11)
-	words("1.5  九境问心", center - 194, y - 26, 20, CHARGE, BRUSH, -1)
-	words("独立试玩   ·   不写存档", center + 193, y - 26, 16, WHITE, TEXT, 1)
-	for n in 5:
-		var x = center - 203 + n * 82
-		var box = Rect2(x, y - 3, 78, 45)
-		var hot = zone(["stormfield", "stormvault", "scenic", "disaster", "mirrors"][n], box)
+	slot(Rect2(center - 250, y - 54, 500, 109), Color("#071c2bda"), Color(CHARGE, .45), 11)
+	words("1.6  惊雷原", center - 230, y - 26, 20, CHARGE, BRUSH, -1)
+	words("独立试玩   ·   不写存档", center + 230, y - 26, 16, WHITE, TEXT, 1)
+	for n in 6:
+		var x = center - 240 + n * 80
+		var box = Rect2(x, y - 3, 76, 45)
+		var hot = zone(["stormfield", "stormvault", "scenic", "disaster", "mirrors", "plain"][n], box)
 		slot(
 			box,
-			Color("#31587a") if hot else Color("#133b4a") if n == 4 else Color("#102841"),
-			GOLD if hot or n == 4 else Color(CHARGE, .731)
+			Color("#31587a") if hot else Color("#133b4a") if n == 5 else Color("#102841"),
+			GOLD if hot or n == 5 else Color(CHARGE, .731)
 		)
-		words(["雷原", "地宫", "游历", "星灾", "问心"][n], x + 24, y + 19.5, 17, GOLD if n == 4 else WHITE, BRUSH)
+		words(
+			["雷台", "地宫", "游历", "星灾", "问心", "雷原"][n], x + 24, y + 19.5, 17, GOLD if n == 5 else WHITE, BRUSH
+		)
 		keycap(str(n + 1), x + 57, y + 19.5, hot)
 	shortcut("hunts", "星灾", "F5", width - 909, 51, 112)
 	shortcut("volumes", "存档" + app.archives.NAMES[app.archives.current], "F2", 430, height - 49, 137)
@@ -1077,7 +1102,7 @@ func compass():
 				+ "  %.0f 米" % g.pos.distance_to(g.wild.route[-1])
 			)
 		elif g.wild.cleared:
-			goal = "已平定    U 返回"
+			goal = "已平定    Y 选址" if g.zone == Atlas.Storm.ZONE else "已平定    U 返回"
 		elif g.wild.camp < 0:
 			goal = "Y 查看本地地图"
 	words(goal, x, 112, 17, WHITE, TEXT, 1)
@@ -1161,7 +1186,15 @@ func target_bar():
 					else (
 						g.incursion.TITLES[s.guardian]
 						if s.guardian >= 0
-						else g.rite.NAMES[g.rite.phase] if s.keeper else g.INVOCATIONS[s.skin()]
+						else (
+							g.rite.NAMES[g.rite.phase]
+							if s.keeper
+							else (
+								Atlas.Storm.SPELLS[s.local_kind - 9]
+								if s.local_kind >= 9
+								else g.INVOCATIONS[s.skin()]
+							)
+						)
 					)
 				)
 				+ "   %.1f 秒" % active.warning
@@ -1381,6 +1414,13 @@ func mission():
 			words("独立试玩    ·    F5 进入星灾", 49, 232, 18, CHARGE, HEAVY, -1)
 			return
 		gradient(Rect2(37, 216, 323, 72), Color("#072236eb"), Color("#06192200"))
+		if app.campaign.get("plain", false):
+			words("惊雷原试玩   ·   进度不保存", 49, 232, 18, CHARGE, HEAVY, -1)
+			if g.zone == 7 and not g.isolated():
+				shortcut("visit", "全图  ·  路石 %d/12" % g.wild.plain.total(), "Y", 36, 268, 210)
+			else:
+				shortcut("map", "山海地图", "M", 36, 268, 158)
+			return
 		if app.campaign.get("scenic", false):
 			words(
 				"游历 %02d / 15   ·   进度不保存" % (Atlas.SCENIC.find(g.zone) + 1), 49, 232, 18, CHARGE, HEAVY, -1

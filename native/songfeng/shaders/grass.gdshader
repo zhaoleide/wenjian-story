@@ -3,6 +3,8 @@ render_mode unshaded,cull_disabled,fog_disabled;
 uniform float breeze = 0.;
 uniform float dusk;
 uniform bool autumn;
+uniform bool prairie=false;
+uniform vec2 plain_origin;
 uniform int zone;
 uniform vec3 traveler;
 uniform float clip_distance=38.;
@@ -25,6 +27,15 @@ void vertex(){
 	if(zone==5){ deep*=.72;mid=vec3(.053,.17,.107);gold=vec3(.419,.513,.116); }
 	if(zone==6){ mid=vec3(.24,.227,.211);gold=vec3(.95,.496,.48); }
 	if(zone==7){ deep=vec3(.006,.027,.061);mid=vec3(.031,.115,.176);gold=vec3(.267,.379,.641); }
+	if(prairie){
+		float warm=smoothstep(61.,142.,pos.z-plain_origin.y)+.74*(1.-smoothstep(-101.,-51.,pos.z-plain_origin.y));
+		float ash=smoothstep(48.,132.,pos.x-plain_origin.x);
+		deep=mix(vec3(.009,.042,.041),vec3(.027,.041,.075),ash);
+		mid=mix(vec3(.043,.211,.119),vec3(.117,.176,.243),ash);
+		gold=mix(vec3(.315,.521,.26),vec3(.622,.741,.887),ash);
+		mid=mix(mid,vec3(.263,.206,.107),warm*(1.-ash));
+		gold=mix(gold,vec3(.653,.523,.15),warm*(1.-ash));
+	}
 	paint=mix(deep,mix(mid,gold,gleam),(.049+.934*pow(fit,.782))*(.71+.233*COLOR.r+.162*streak));
 	paint+=fit*fit*vec3(.051,.069,.067);
 	if(UV.x>1.6){

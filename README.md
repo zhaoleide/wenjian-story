@@ -6,7 +6,13 @@
 
 **[下载《松风台》Mac 最新试玩包](https://github.com/zhaoleide/wenjian-story/releases/latest/download/Wenjian-Songfeng-macOS.zip)** · [历次发布](https://github.com/zhaoleide/wenjian-story/releases) · [安装与操作](native/README.md)
 
-**《松风台》1.5.0 · 单人离线 · 九境问心**
+**《松风台》1.6.0 · 单人离线 · 惊雷原**
+
+标题按 **6**，用 72 级万雷流剑修从河桥出发，穿过伏雷林，探索东西 **500 米**、南北 **400 米** 的[惊雷原](native/README.md#惊雷原)。按 **Y** 打开全图，选中猎场按 **回车** 沿路走、按 **F** 御剑，抵达后自动战斗。打赢猎场首领可点亮路石，以后选中该处按 **R** 传送。
+
+想先打新首领，可以直接按 **Y → 挑战 → 震霄古殿 → F**。独立试玩不保存进度，按 **Esc → 结束试玩** 回到原角色。要保留掉落和探索进度，请从标题按回车，角色到 32 级化神境后按 **M** 前往惊雷原。
+
+[![云行舟在惊雷原的河桥前，远处是伏雷林](native/screens/storm-plain.webp)](native/README.md#惊雷原)
 
 标题按 **5** 直接试[九境问心](native/README.md#九境问心)。用 99 级化神剑修连过四道问心试剑，首胜后按 **K → 回车** 突破。等演出结束，再按 **U** 自动挑战下一位。按 **Esc → 结束试玩** 回到原角色，试玩不会写入存档。
 

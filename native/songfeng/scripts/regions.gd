@@ -17,6 +17,12 @@ const HEIGHTS = {
 	"OathLamp": Vector2(.87, 2.52),
 	"RiftBell": Vector2(2.37, 4.613),
 	"Tower": Vector2(6., 20.),
+	"RainSpan": Vector2(12., 5.1),
+	"StormPost": Vector2(1.1, 3.32),
+	"SummitDial": Vector2(8.58, 16.3),
+	"DrownedHouse": Vector2(5.8, 6.7),
+	"TempestGate": Vector2(9.8, 14.),
+	"StormMast": Vector2(2.8, 7.1),
 	"House": Vector2(5.32, 8.2),
 	"Hall": Vector2(5.3, 7.2),
 	"Gate": Vector2(8., 9.1),
@@ -24,6 +30,7 @@ const HEIGHTS = {
 	"Maple": Vector2(4.61, 7.41),
 	"Wisteria": Vector2(5.1, 7.8),
 	"Pine": Vector2(2.64, 6.1),
+	"MistCedar": Vector2(4.92, 7.37),
 	"Bamboo": Vector2(2.45, 11.),
 	"Ridge": Vector2(8.411, 15.),
 	"Peak": Vector2(8.121, 16.3),
@@ -41,6 +48,7 @@ var land
 const Frontier = preload("res://scripts/frontier.gd")
 var sway = []
 var frontier = Frontier.new()
+var plain = preload("res://scripts/stormscape.gd").new()
 var posts = preload("res://scripts/wayposts.gd").new()
 var market = preload("res://scripts/market.gd").new()
 var zones = []
@@ -73,7 +81,10 @@ func setup(stage, layout):
 		root.position = Atlas.ORIGINS[i]
 		zones.append(root)
 		if i in Atlas.FIELDS or i == Atlas.TOWN:
-			terrain(i)
+			if i == Atlas.Storm.ZONE:
+				storm_coast()
+			else:
+				terrain(i)
 	field(1)
 	field(2)
 	town()
@@ -82,6 +93,7 @@ func setup(stage, layout):
 	frontier.arrange(self)
 	vistas.build(self)
 	botany.build(self)
+	plain.build(self)
 	sway.append_array(stalks)
 	for mat in lawns:
 		if mat.shader == TERRAIN:
@@ -133,7 +145,10 @@ func clearance(p: Vector2) -> float:
 		if i == 3:
 			continue
 		var delta = p - Atlas.xz(Atlas.ORIGINS[i])
-		if delta.length_squared() < 8100.:
+		if i == Atlas.Storm.ZONE:
+			if absf(delta.x) < 260. and absf(delta.y) < 210.:
+				top = maxf(top, ground(i, delta) + Atlas.ORIGINS[i].y + 1.1)
+		elif delta.length_squared() < 8100.:
 			top = maxf(top, ground(i, delta) + Atlas.ORIGINS[i].y + 1.1)
 	return top
 
@@ -167,6 +182,31 @@ func ground(k: int, p: Vector2) -> float:
 	return Atlas.level(k, p) + taper * (-6.16 + rise)
 
 
+func storm_coast():
+	var k = Atlas.Storm.ZONE
+	var surface = ground_material(k)
+	var pieces = preload("res://art/StormCoast.scn").instantiate()
+	zones[k].add_child(pieces)
+	preload("res://scripts/footpaths.gd").build(k, pieces.get_meta("blocked"))
+	pieces.remove_meta("blocked")
+	plain.grasses(self, pieces.get_meta("meadows"))
+	pieces.remove_meta("meadows")
+	var centre = pieces.get_node("Land_0_0")
+	centre.reparent(zones[k])
+	centre.material_override = surface
+	land.rain.coat(k, centre)
+	var mirror = land.rain.mirrors[k]
+	for chunk in pieces.get_children():
+		chunk.material_override = surface
+		chunk.visibility_range_end = 250.
+		var wet = MeshInstance3D.new()
+		wet.mesh = chunk.mesh
+		wet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wet.material_override = mirror.material_override
+		wet.visibility_range_end = 100.
+		mirror.add_child(wet)
+
+
 func terrain(k: int):
 	var points = PackedVector3Array()
 	var normals = PackedVector3Array()
@@ -197,18 +237,21 @@ func terrain(k: int):
 	data[Mesh.ARRAY_TEX_UV] = tex
 	data[Mesh.ARRAY_INDEX] = indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
-	var m = land.shader(TERRAIN)
-	m.set_shader_parameter("zone", k)
-	for key in SURFACES:
-		m.set_shader_parameter(key, SURFACES[key])
-	lawns.append(m)
+	var m = ground_material(k)
 	var model = MeshInstance3D.new()
 	model.mesh = mesh
 	model.material_override = m
 	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	zones[k].add_child(model)
-	if k == 7:
-		land.rain.coat(k, model)
+
+
+func ground_material(k: int) -> ShaderMaterial:
+	var mat = land.shader(TERRAIN)
+	mat.set_shader_parameter("zone", k)
+	for key in SURFACES:
+		mat.set_shader_parameter(key, SURFACES[key])
+	lawns.append(mat)
+	return mat
 
 
 func populate(k: int, model: String, full: int, cutoff: float, height: float):
@@ -441,7 +484,8 @@ func skylines():
 		var bearing = p.normalized()
 		for k in range(1, Atlas.ORIGINS.size()):
 			var center = Atlas.xz(Atlas.ORIGINS[k])
-			var reach = Atlas.LIMITS[k] + 38. + 8.5 * scale0
+			var radius = Atlas.Storm.HALF.length() if k == Atlas.Storm.ZONE else Atlas.LIMITS[k]
+			var reach = radius + 38. + 8.5 * scale0
 			var perpendicular = center.cross(bearing)
 			if absf(perpendicular) < reach:
 				var outer = center.dot(bearing) + sqrt(reach * reach - perpendicular * perpendicular)
@@ -513,6 +557,9 @@ func update_camera(p: Vector3, hero: Vector3):
 	botany.tint.set_shader_parameter("traveler", hero)
 	for k in range(1, zones.size()):
 		var dist = zones[k].global_position.distance_to(p)
+		if k == Atlas.Storm.ZONE:
+			var local = Atlas.local_point(k, p)
+			dist = (local.abs() - Atlas.Storm.HALF).max(Vector2.ZERO).length()
 		zones[k].visible = dist < [117., 179., 217.][detail]
 	for mat in stalks:
 		mat.set_shader_parameter("traveler", hero)

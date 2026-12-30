@@ -16,6 +16,7 @@ strokes += "问剑山海云行舟松風臺松风台归灯玄灵穿林燕回雪�
 strokes += "·—–「」『』… × ÷ ≈ ◆ ◇ • 。《》，、！？（）／％Ｕ ⅠⅡⅢ ↑ ↓ ← → ＋ －　"
 for script in sorted((PROJECT / "scripts").glob("*.gd")):
     strokes += "".join(re.findall(r"[^\x00-\x7F]", script.read_text()))
+strokes += (PROJECT / "art/StormSpirits.json").read_text().strip()
 strokes = "".join(sorted(set(strokes)))
 copyrights = set()
 for family, style, label in [

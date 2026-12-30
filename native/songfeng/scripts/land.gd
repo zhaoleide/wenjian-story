@@ -135,11 +135,11 @@ func _ready():
 		obj.rotation.y = deg_to_rad(row.angle)
 		obj.scale = Vector3(1., row.vertical, 1.) * row.scale
 	var lake = PlaneMesh.new()
-	lake.size = Vector2(1074, 1074)
+	lake.size = Vector2(1820, 1320)
 	water = shader(preload("res://shaders/water.gdshader"))
 	water.render_priority = -116
 	water.set_shader_parameter("range_map", preload("res://art/ranges.webp"))
-	var ripples = piece(lake, Vector3(0, -1.57, 0), water)
+	var ripples = piece(lake, Vector3(298, -1.57, 0), water)
 	ripples.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(season)
 	season.arrange(layout)
@@ -194,6 +194,7 @@ func quality(level: int):
 	season.quality(level)
 	air.quality(level)
 	rain.quality(level)
+	regions.plain.water.set_shader_parameter("steps", [0, 8, 14][level])
 	detail = level
 	# The two lower presets keep filtered cascades without per-pixel
 	# contact-hardening shadow searches. High keeps the broad penumbra.
@@ -211,6 +212,7 @@ func wind(t: float):
 	regions.vistas.wind(t)
 	air.wind(t)
 	rain.wind(t)
+	regions.plain.wind(t, dusk, rain.flash)
 	leaves.set_shader_parameter("breeze", t)
 	lacquer.set_shader_parameter("breeze", t)
 	for mat in regions.sway:
@@ -237,6 +239,10 @@ func eye(camera_pos: Vector3, actor: Vector3):
 	var site = 0
 	for i in range(1, Atlas.ORIGINS.size()):
 		var d = actor.distance_squared_to(Atlas.ORIGINS[i])
+		if i == Atlas.Storm.ZONE:
+			var local = Atlas.local_point(i, actor)
+			var margin = maxf(0., local.length() - Atlas.edge(i, local))
+			d = pow(Atlas.LIMITS[i] + margin, 2.)
 		if d >= (Atlas.LIMITS[i] + 36.) * (Atlas.LIMITS[i] + 36.):
 			continue
 		var f = 1. - smoothstep(Atlas.LIMITS[i], Atlas.LIMITS[i] + 36., sqrt(d))

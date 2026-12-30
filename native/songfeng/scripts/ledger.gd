@@ -76,7 +76,7 @@ func account(e: Dictionary, z: int):
 			runes += 1
 		"sunder":
 			shattered += 1
-		"resource", "first", "cache", "wander":
+		"resource", "first", "cache", "wander", "stone", "summit":
 			silk += e.get("silk", 0)
 			jade += e.get("jade", 0)
 			seals += e.seals

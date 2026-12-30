@@ -57,6 +57,8 @@ func model_for(spirit) -> String:
 		return "Keeper"
 	if spirit.vessel:
 		return "SealedWish"
+	if spirit.local_kind >= 0:
+		return Atlas.storm_models[spirit.local_kind][1]
 	return Atlas.models[spirit.skin()][spirit.species][0]
 
 
@@ -245,6 +247,10 @@ func advance(dt: float, s):
 	if s.frost > 0.:
 		mat.set_shader_parameter("surge", Vector3(.28, .868, 1.482) * minf(1., s.frost * 5.32))
 		return
+	if joints.has("StormWheel"):
+		var speed = [.43, -.68, .86][s.local_kind - 9]
+		joints.StormWheel.rotation.z += speed * dt * (1. + .93 * duck + .41 * roar)
+		joints.StormWheel.scale = Vector3.ONE * (.967 + .034 * sin(s.age * 2.37) + .09 * duck - .43 * jump)
 	if kind == "guardian":
 		Guardians.pose(self, s, creature_time, walk, duck, jump, stagger)
 		return

@@ -4,12 +4,18 @@ import argparse
 import json
 from pathlib import Path
 from struct import iter_unpack, unpack_from
-from roster import RECIPES, ROWS
+from roster import RECIPES, ROWS, PLAIN
 
-BESTIARY = {row[0] for zone in ROWS for row in zone}
+BESTIARY = {row[0] for zone in ROWS for row in zone} | {row[1] for row in PLAIN}
 
 ROOT = Path(__file__).resolve().parents[2]
 LANDMARKS = {
+    "RainSpan": {"Causeway", "VermilionRails"},
+    "DrownedHouse": {"Tenements"},
+    "StormPost": {"Waystone", "SpiritKey"},
+    "SummitDial": {"Altar", "Meridian", "Lodestar"},
+    "TempestGate": {"TempleSeal"},
+    "MistCedar": {"CloudPine"},
     "Islet": {
         "Carapace",
         "Head",
@@ -158,6 +164,8 @@ PIVOTS = {
 }
 for creature, spec in RECIPES.items():
     LANDMARKS[creature] = PIVOTS[spec[0]]
+for creature in ("TempleLord", "SkyRoc", "TempestWyrm"):
+    LANDMARKS[creature] = LANDMARKS[creature] | {"StormWheel"}
 LANDMARKS["LeiShou"] = PIVOTS["beast"] | {"Mandible", "StormHorn"}
 LANDMARKS["ThunderGeneral"] = PIVOTS["titan"] | {"Mallet", "Cincture"} | {f"Drum{k}" for k in range(8)}
 

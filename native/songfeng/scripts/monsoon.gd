@@ -144,6 +144,8 @@ func focus(site: int, weight: float, camera_pos: Vector3):
 	zone = site
 	density = weight
 	visible = zone != 0 and density > .001
+	if visible:
+		sheets.position = camera_pos
 	if changed:
 		sheets.visible = zone == 7
 		sheets.material_override.set_shader_parameter("strength", density)
@@ -151,8 +153,6 @@ func focus(site: int, weight: float, camera_pos: Vector3):
 			mirrors[k].visible = k == zone
 			halos[k].visible = k == zone
 		wind(clock)
-	if visible:
-		sheets.position = camera_pos
 
 
 func clear_wake():
@@ -222,12 +222,30 @@ func channel(beat: float):
 		if flash < .013:
 			return
 		var target = posmod(floori((clock + 4.7) / 13.6) + (0 if beat < 8. else 1), 3)
+		# Only the old court has a dense three-conductor circuit. Remote
+		# strikes fork in the clouds above the closest local landmark.
+		var nearby = sheets.global_position
+		var closest = INF
+		var selected = 0
+		for i in terminals.size():
+			var d = nearby.distance_squared_to(terminals[i])
+			if d < closest:
+				closest = d
+				selected = i
+		if selected >= 3 or nearby.distance_to(terminals[target]) > 80.:
+			target = selected
 		var end = terminals[target]
 		var intensity = sqrt(flash)
-		link(0, end + Vector3(-13., 48., -12.), end, .368, intensity * .91)
-		link(1, terminals[(target + 1) % 3], end, .213, intensity * .73)
-		if detail > 0:
-			link(2, terminals[(target + 2) % 3], end, .149, intensity * .661)
+		var trunk = Vector3(-13., 48., -12.)
+		link(0, end + trunk, end, .368, intensity * .91)
+		if target < 3:
+			link(1, terminals[(target + 1) % 3], end, .213, intensity * .73)
+			if detail > 0:
+				link(2, terminals[(target + 2) % 3], end, .149, intensity * .661)
+		else:
+			link(1, end + Vector3(14., 32., 4.), end + trunk * .32, .197, intensity * .69)
+			if detail > 0:
+				link(2, end + Vector3(-25., 29., 6.), end + trunk * .41, .144, intensity * .61)
 	else:
 		var end = instrument[2].global_position
 		for i in [2, 4, 6][detail]:

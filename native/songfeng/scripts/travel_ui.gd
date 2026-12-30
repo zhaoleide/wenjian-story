@@ -7,7 +7,12 @@ var editor = preload("res://scripts/itinerary.gd").new()
 
 
 func project(p: Vector3):
-	return Vector2(410. + p.x, 371. + .9 * p.z)
+	# The central isles keep their established pin locations. Taper east
+	# over open water so the whole coast fits inside the ink chart.
+	var v = (p.z - 42.) * lerpf(.9, .389, smoothstep(340., 418., p.x))
+	var near0 = minf(p.x, 158.) + maxf(.0, p.x - 158.) * .291
+	var east = lerpf(near0, p.x, smoothstep(82., 148., absf(v)))
+	return Vector2(410. + minf(397., east), 408.8 + v)
 
 
 func chart(h):
@@ -197,6 +202,9 @@ func labels(h, air: bool, occupied: Array = []):
 			pos = Atlas.ORIGINS[4]
 		if i == 8:
 			pos = Atlas.world(4, app.land.regions.market.BENCH)
+		var local = air and app.sky.waypoint >= 0 and app.sky.route == i
+		if local:
+			pos = app.sky.goal
 		var dist = app.hero.position.distance_to(pos)
 		if dist < 3. or dist > 270. or not air and dist > 54.:
 			continue
@@ -219,7 +227,8 @@ func labels(h, air: bool, occupied: Array = []):
 		occupied.append(Rect2(p.x - 78., p.y - 19., 156., 43.))
 		var tone = h.GOLD if active else h.JADE
 		h.slot(Rect2(p.x - 76, p.y - 17, 152, 34), Color(h.VOID, .811), Color(tone, .516), 6.)
-		var name0 = Atlas.ROUTES[i] + "   " + str(roundi(dist)) + " 米"
+		var dest = Atlas.Country.name_of(g.zone, app.sky.waypoint) if local else Atlas.ROUTES[i]
+		var name0 = dest + "   " + str(roundi(dist)) + " 米"
 		if not air and i == 8 and app.smith():
 			name0 = "铸剑师 · 阿砚"
 		h.words(name0, p.x, p.y, 16, tone, h.HEAVY)
@@ -237,7 +246,9 @@ func air(h):
 	var zone = Atlas.seek(Atlas.xz(sky.at))
 	var under = Atlas.name_of(zone) if zone >= 0 else "云海"
 	var topic = "御剑  ·  " + under
-	if dest >= 0:
+	if sky.waypoint >= 0:
+		topic = ("引路" if dest >= 0 else "落剑") + "  ·  " + Atlas.Country.name_of(7, sky.waypoint)
+	elif dest >= 0:
 		topic = "引路  ·  " + Atlas.ROUTES[dest]
 	elif sky.landing >= 0:
 		topic = "落剑  ·  " + Atlas.name_of(sky.landing)

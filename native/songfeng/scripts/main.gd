@@ -452,7 +452,7 @@ func scenic_step(delta: int):
 	start(auto_mode, target)
 
 
-func storm_trial(site: int, scenic = false, disaster = false, mirrors = false):
+func storm_trial(site: int, scenic = false, disaster = false, mirrors = false, plain = false):
 	if mode == "home":
 		campaign = {
 			"game": game,
@@ -460,17 +460,18 @@ func storm_trial(site: int, scenic = false, disaster = false, mirrors = false):
 			"ledger": ledger,
 			"scenic": scenic,
 			"disaster": disaster,
-			"mirrors": mirrors
+			"mirrors": mirrors,
+			"plain": plain
 		}
 		var guest = Album.new()
 		guest.allow = false
 		guest.options = profile.options.duplicate()
 		var visitor = Trial.new()
-		visitor.level = 99 if mirrors else 96 if disaster else 90 if scenic else 48
+		visitor.level = 99 if mirrors else 96 if disaster else 90 if scenic else 72 if plain else 48
 		if disaster:
 			visitor.hunts.clock = visitor.Hunts.STEP
 			visitor.hunts.exhibition = true
-		if scenic or disaster or mirrors:
+		if scenic or disaster or mirrors or plain:
 			for district in Atlas.CAMPAIGN:
 				visitor.journal.wins[district] = 1
 			visitor.realm_mask = 32767
@@ -479,7 +480,11 @@ func storm_trial(site: int, scenic = false, disaster = false, mirrors = false):
 		visitor.wild.finds[Atlas.FOREST] |= 1 << Atlas.Country.KING
 		visitor.wild.silk = Trial.Fashion.COSTS[3]
 		visitor.fashion.wear(visitor, 3, Trial.Fashion.FRESH)
-		hud.schools.visitor(visitor, site, 396 if mirrors or disaster else 174)
+		hud.schools.visitor(visitor, site, 396 if mirrors or disaster else 221 if plain else 174)
+		if plain:
+			# Readied only on the temporary profile: visit the ancient hall
+			# immediately, or light three more return points for the summit.
+			visitor.wild.plain.cleared = 7
 		if mirrors:
 			# Import campaign achievements only into this disposable profile.
 			# The four duels and confirmations still use the normal rules.
@@ -497,7 +502,15 @@ func storm_trial(site: int, scenic = false, disaster = false, mirrors = false):
 		install(visitor, guest, Ledger.new())
 	elif mode != "play" or campaign.is_empty() or game.zone == site:
 		return
-	if mirrors:
+	if plain:
+		start(false, site, Vector2(-82, 0))
+		game.wild.guide(game, 10)
+		camera.yaw = PI * .5
+		camera.vista = .0
+		camera.pitch = .24
+		camera.aim(.0, "play", hero, game)
+		hud.notice("渡桥前往伏雷林   ·   按 Y 打开惊雷原全图", 4.69)
+	elif mirrors:
 		challenge(0, true)
 	elif disaster:
 		start(true, game.hunts.site(1), Vector2.INF, false, -1, 1)
@@ -648,6 +661,21 @@ func lift(port = -1, instant = false):
 		arrive(Atlas.DISTRICTS[port], Atlas.STOPS[port], true)
 
 
+func at_stone(i: int):
+	if mode != "explore" or not game.wild.warp(game, i):
+		return
+	resume_game()
+	game.lineage.pending.clear()
+	blades.wipe()
+	echo.wipe()
+	land.tracks.reset()
+	land.rain.clear_wake()
+	camera.reset_motion()
+	sync(.0)
+	look_around(.0)
+	profile.write(game)
+
+
 func arrive(site: int, p: Vector2, instant = false):
 	var same = (
 		not game.isolated()
@@ -664,6 +692,9 @@ func arrive(site: int, p: Vector2, instant = false):
 	resume_game()
 	game.set_ordeal(travel_ordeal)
 	if same:
+		var local = sky.waypoint if not instant and sky.landing == Atlas.Storm.ZONE else -1
+		if local >= 0:
+			game.set_auto(false)
 		game.thunder.reset()
 		game.lineage.pending.clear()
 		blades.clear_storm()
@@ -678,7 +709,13 @@ func arrive(site: int, p: Vector2, instant = false):
 		game.immune = maxf(game.immune, .59)
 		game.find_marks()
 		game.wild.landing(game)
-		if game.auto_hunt and game.zone in Atlas.FIELDS:
+		if local == Atlas.Country.VAULT:
+			# Fly to the mouth and walk the last few metres under the roof.
+			game.wild.guide(game, local)
+		elif local in Atlas.Storm.CAMPS or local in Atlas.Storm.CHALLENGES or local == Atlas.Country.KING:
+			game.wild.activate(game, local)
+			game.set_auto(true)
+		elif game.auto_hunt and game.zone in Atlas.FIELDS:
 			game.wild.resume(game)
 		blades.history.clear()
 		echo.wipe()
@@ -690,6 +727,12 @@ func arrive(site: int, p: Vector2, instant = false):
 		angle = -1.472
 	if site == 4 and game.pos.distance_to(Atlas.STOPS[5]) < 3.:
 		angle = .0
+	look_around(angle)
+	hud.notice("抵达  ·  " + Atlas.name_of(site), 1.48)
+	profile.write(game)
+
+
+func look_around(angle: float):
 	camera.yaw = angle
 	camera.pitch = .264
 	camera.last_view = ""
@@ -698,8 +741,7 @@ func arrive(site: int, p: Vector2, instant = false):
 	hero.rotation.y = angle + PI
 	hero_pose(.001)
 	camera.aim(.0, "play", hero, game)
-	hud.notice("抵达  ·  " + Atlas.name_of(site), 1.48)
-	profile.write(game)
+	land.eye(camera.position, hero.position)
 
 
 func smith() -> bool:
@@ -781,6 +823,9 @@ func tap(id: String):
 				storm_trial(Atlas.SCENIC[0], true)
 		"prevview", "nextview":
 			scenic_step(-1 if id == "prevview" else 1)
+		"plain":
+			if mode == "home":
+				storm_trial(7, false, false, false, true)
 		"stormfield", "stormvault":
 			storm_trial(7 if id == "stormfield" else 12)
 		"volumes":
@@ -1011,11 +1056,13 @@ func _input(e):
 		if key == KEY_F5 and mode in ["home", "play", "map"]:
 			tap("hunts")
 			return
-		if mode == "home" and key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]:
-			tap(["stormfield", "stormvault", "scenic", "disaster", "mirrors"][key - KEY_1])
+		if mode == "home" and key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
+			tap(["stormfield", "stormvault", "scenic", "disaster", "mirrors", "plain"][key - KEY_1])
 			return
 		if mode == "play" and not campaign.is_empty() and key in [KEY_LEFT, KEY_RIGHT]:
-			if campaign.get("mirrors", false):
+			if campaign.get("plain", false):
+				tap("visit")
+			elif campaign.get("mirrors", false):
 				tap("realm")
 			elif campaign.get("disaster", false):
 				tap("hunts")
@@ -1072,6 +1119,12 @@ func _input(e):
 			match key:
 				KEY_Y:
 					tap("back")
+				KEY_TAB:
+					tap("pageNext")
+				KEY_F:
+					tap("overland")
+				KEY_R:
+					tap("recall")
 				KEY_M:
 					resume_game()
 					chart()
@@ -1367,6 +1420,7 @@ func hero_pose(dt: float):
 func sync(dt: float):
 	land.tracks.advance(game.zone, game.pos, game.running and game.clip == "Run", age)
 	land.regions.posts.sync(game)
+	land.regions.plain.sync(game)
 	if game.zone == 12:
 		land.rain.dragon.pose(game, dt)
 	companion.equip(self)
@@ -1409,10 +1463,10 @@ func sync(dt: float):
 					)
 				else:
 					song.play("gather", .312, .689)
-			"bell", "wander", "light":
+			"bell", "wander", "light", "stone", "summit", "tempest":
 				dirty = true
 				song.play("jade", .431)
-				if event.kind != "bell":
+				if event.kind not in ["bell", "tempest"]:
 					blades.circle(blades.point(event.at), 1.97, blades.FILIGREE, 1.1)
 			"cache":
 				land.regions.frontier.show_caches(game.journal.secrets)

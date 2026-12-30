@@ -86,7 +86,7 @@ func place(k: int):
 	var field = k in Atlas.FIELDS or k == 4
 	for node in [bank, shafts]:
 		var rays = node == shafts
-		var wide = Atlas.LIMITS[k]
+		var wide = 57. if k == Atlas.Storm.ZONE else Atlas.LIMITS[k]
 		node.position = Atlas.ORIGINS[k]
 		for i in node.multimesh.instance_count:
 			var angle = i * 2.399963 + .722 * k
@@ -143,14 +143,23 @@ func focus(hero: Vector3):
 	var nearest = 0
 	for k in Atlas.ORIGINS.size():
 		var dist = Atlas.ORIGINS[k].distance_squared_to(hero)
+		if k == Atlas.Storm.ZONE:
+			var local = Atlas.local_point(k, hero)
+			dist = pow(maxf(.0, local.length() - Atlas.edge(k, local)), 2.)
 		if dist < best:
 			nearest = k
 			best = dist
 	if zone != nearest:
 		place(nearest)
 	var width = Atlas.LIMITS[nearest]
+	if nearest == Atlas.Storm.ZONE:
+		width = 0.
 	density = 1. - smoothstep(width + 7., width + 33., sqrt(best))
 	refresh()
+	if zone == Atlas.Storm.ZONE:
+		var p = Atlas.local_point(zone, hero)
+		bank.position = Atlas.world(zone, p, -Atlas.level(zone, Vector2.ZERO))
+		shafts.position = bank.position
 	for node in [bank, shafts]:
 		node.material_override.set_shader_parameter("power", density)
 	shafts.material_override.set_shader_parameter("beam", sun.basis.z.normalized())

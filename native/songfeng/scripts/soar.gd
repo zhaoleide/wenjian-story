@@ -3,10 +3,11 @@ extends RefCounted
 ## manual flight. Cancelling via Escape recovers the original encounter.
 const Atlas = preload("res://scripts/atlas.gd")
 const SOUTH = Vector2(-390., -399.)
-const NORTH = Vector2(390., 315.)
+const NORTH = Vector2(967., 315.)
 var at = Vector3.ZERO
 var goal = Vector3.ZERO
 var route = -1
+var waypoint = -1
 var landing = -1
 var course = PI
 var altitude = 5.4
@@ -51,13 +52,14 @@ func begin(app, id: int):
 	frame(.0, app)
 
 
-func guide(id: int):
+func guide(id: int, point := -1, destination := Vector3.ZERO):
+	waypoint = point
 	route = id
 	landing = -1
 	manual = .0
 	warn_time = .0
 	if route >= 0:
-		goal = Atlas.destination(id)
+		goal = destination if waypoint >= 0 else Atlas.destination(id)
 		length0 = maxf(.1, Atlas.xz(goal - at).length())
 		heading = atan2(goal.x - at.x, goal.z - at.z)
 		if clock == 0.:
@@ -92,6 +94,7 @@ func possible(game) -> int:
 
 
 func descend(game):
+	waypoint = -1
 	landing = possible(game)
 	route = -1
 	if landing < 0:

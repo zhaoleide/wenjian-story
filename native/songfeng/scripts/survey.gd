@@ -95,6 +95,7 @@ const LETTERS = {
 		"那夜，照水镇又多亮了一扇窗。"
 	]
 }
+var chart = preload("res://scripts/stormchart.gd").new()
 var pick = 0
 var route = PackedVector2Array()
 var length0 = .0
@@ -116,7 +117,9 @@ func open(g):
 
 
 func select(g, i: int):
-	pick = posmod(i, C.LABELS.size())
+	pick = posmod(i, Atlas.Storm.EYE + 1 if g.zone == Atlas.Storm.ZONE else C.LABELS.size())
+	if g.zone == Atlas.Storm.ZONE:
+		chart.locate(pick)
 	route.clear()
 	length0 = .0
 	if g.wild.available(g, pick):
@@ -138,8 +141,10 @@ func can_answer(g) -> bool:
 
 func receive(app, id: String) -> bool:
 	var g = app.game
+	if g.zone == Atlas.Storm.ZONE and chart.receive(app, self, id):
+		return true
 	if id.begins_with("site") or id.begins_with("local"):
-		select(g, int(id.right(1)))
+		select(g, int(id.trim_prefix("site").trim_prefix("local")))
 	elif id in ["forward", "previous"]:
 		select(g, pick + (1 if id == "forward" else -1))
 	elif id.begins_with("radius"):
@@ -176,6 +181,8 @@ func compass(h, c: Vector2, yaw: float):
 		var p = c + (v.rotated(yaw) * 3.443).limit_length(55.)
 		h.diamond(p.x, p.y, 5.6, h.VOID, 1.21)
 		h.diamond(p.x, p.y, 3.7, TINT[i], 1.21)
+	if g.zone == Atlas.Storm.ZONE:
+		chart.compass(h, c, yaw)
 	if w.walking():
 		var direction = (w.route[0] - g.pos).rotated(yaw).normalized()
 		var p = c + direction * 49.
@@ -307,6 +314,9 @@ func terrain(h, c: Vector2):
 
 
 func draw(h):
+	if h.g.zone == Atlas.Storm.ZONE:
+		chart.draw(h, self)
+		return
 	var g = h.g
 	var z = g.zone
 	var w = g.wild

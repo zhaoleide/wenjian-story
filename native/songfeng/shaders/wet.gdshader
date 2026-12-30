@@ -39,7 +39,12 @@ void fragment(){
     float flecks=noise(x*4.1);
     float pool=.61*noise(x*.37+flecks*.076)+.26*noise(x*1.16)+.13*flecks;
     float wet=smoothstep(.373,.56,pool);
-    if (!underground && wet<.012) discard;
+    if (!underground) {
+        float paved=max(1.-smoothstep(1.7,3.7,UV.y),1.-smoothstep(19.,39.,length(local)));
+        paved=max(paved,1.-smoothstep(18.,31.,length(local-vec2(112.,92.))));
+        wet*=mix(.22,1.,paved);
+        if (wet<.025 || UV2.x<9.) discard;
+    }
     vec3 rain=vec3(.0);
     vec2 distortion=vec2(noise(x*vec2(9.,16.)+clock),noise(x*vec2(13.,8.)-clock))-.5;
     if (!underground && d<22.) {

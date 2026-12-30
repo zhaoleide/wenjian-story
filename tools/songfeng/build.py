@@ -13,10 +13,12 @@ from relief import finish
 from functools import partial
 
 from vistas import KIT as VIEWS
+from rainworks import KIT as PLAIN
 from flora import KIT as WILD
 from divinities import KIT as WARDENS
 
 LIBRARY = {
+    **{k: "rainworks." + f.__name__ for k, f in PLAIN.items()},
     **{k: "divinities." + f.__name__ for k, f in WARDENS.items()},
     **{k: "flora." + f.__name__ for k, f in WILD.items()},
     **{k: "vistas." + f.__name__ for k, f in VIEWS.items()},

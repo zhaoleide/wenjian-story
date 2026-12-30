@@ -8,7 +8,7 @@ motion in Godot. Part names stay consistent across species for animation.
 from math import tau, sin, cos, pi
 from forge import Carving, V, X, Y, Z, GOLD, LIGHT, GLASS, BOTH, shade, colors
 from terrace import BRONZE, GILT, EDGE
-from roster import ROWS
+from roster import ROWS, PLAIN
 
 # Only the creature branch of lacquer reads this brush as fired enamel.
 ENAMEL = 8
@@ -17,6 +17,7 @@ BEAD = 0xFFFDC6
 COOL = 0x90BCCE
 DARK = 0x312537
 LOCAL = {recipe[0]: (k, index) for k, zone in enumerate(ROWS) for index, recipe in enumerate(zone)}
+LOCAL.update({row[1]: (7, row[-1]) for row in PLAIN})
 
 
 def ribbon(m, controls, width, axis, base, end, border=EDGE, paint=ENAMEL, stripe=False, fold=0.32):
