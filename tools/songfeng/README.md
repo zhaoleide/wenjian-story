@@ -4,7 +4,7 @@
 
 ## 角色与转职
 
-[wardrobe.py](wardrobe.py) 使用云行舟的 57 根骨骼制作 20 件装备与 4 个突破部件，沿用原角色的绑定姿势。[heirlooms.py](heirlooms.py) 在同一骨架上再制作九套地域装备，每套二十件，合计 200 款。游戏在 [wardrobe.gd](../../native/songfeng/scripts/wardrobe.gd) 中选择部件、同步动作与染色。炼气保留角色基础轮廓。境界、装备和淬炼数据分别保存。
+[wardrobe.py](wardrobe.py) 使用云行舟的 57 根骨骼制作 20 件装备与 4 个突破部件，沿用原角色的绑定姿势。[heirlooms.py](heirlooms.py) 在同一骨架上再制作九套人间地域装备，[cloud_silk.py](cloud_silk.py) 增加三套仙界装备。每套二十件，共 260 款。游戏在 [wardrobe.gd](../../native/songfeng/scripts/wardrobe.gd) 中选择部件、同步动作与染色。炼气保留角色基础轮廓。境界、装备和淬炼数据分别保存。
 
 ```bash
 blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/wardrobe.py
@@ -49,7 +49,7 @@ godot --path native/songfeng --resolution 1280x800 --fixed-fps 30 \
 
 ### 霓裳衣橱
 
-[tailor.py](tailor.py) 生成八套共用原角色骨骼的服饰，每套由衣料、配件和可切换头饰三个网格构成。顶点色保存部件类型，主色、辅色、绣线、宝石等八种材质在 [damask.gdshader](../../native/songfeng/shaders/damask.gdshader) 中着色。Blender 工程提供绑定与基础色预览。[damask.mjs](damask.mjs) 使用项目已有的 sharp 将原创矢量图案制成三个通道的遮罩，分别表示金属线、亮丝和撞色。保留每个文件同名的 .import 设置。
+[tailor.py](tailor.py) 生成十二套共用原角色骨骼的服饰，每套由衣料、配件和可切换头饰三个网格构成。顶点色保存部件类型，主色、辅色、绣线、宝石等八种材质在 [damask.gdshader](../../native/songfeng/shaders/damask.gdshader) 中着色。Blender 工程提供绑定与基础色预览。[damask.mjs](damask.mjs) 使用项目已有的 sharp 将原创矢量图案制成三个通道的遮罩，分别表示金属线、亮丝和撞色。保留每个文件同名的 .import 设置。
 
 ~~~bash
 node tools/songfeng/damask.mjs
@@ -62,14 +62,15 @@ cp output/songfeng/damask/Silk.png native/songfeng/art/Silk/
 godot --headless --editor --path native/songfeng --import
 ~~~
 
-最后一张图集由 Godot 在透明背景上实际渲染，使用原角色、原动作和八套初始配色。仅重建一套可在 Blender 命令末尾加 `-- 3` 等编号。编号与 [fashion.gd](../../native/songfeng/scripts/fashion.gd) 相同，从 0 起。
+最后一张图集由 Godot 在透明背景上实际渲染，使用原角色、原动作和十二套初始配色。仅重建一套可在 Blender 命令末尾加 `-- 3` 等编号。编号与 [fashion.gd](../../native/songfeng/scripts/fashion.gd) 相同，从 0 起。
 
 ### 地域装备与图标
 
-在备好角色骨架后，执行以下命令生成 Set1 到 Set9。也可在第一条命令的最后加 -- 7 只生成震泽套。每个 Blender 工程默认仅显示仙品。游戏中的套系序号、部位和品质顺序与 [treasures.gd](../../native/songfeng/scripts/treasures.gd) 一致，0 保留给松风。
+在备好角色骨架后，执行以下命令生成人间 Set1 至 Set9，以及仙界 Set10 至 Set12。也可在第一条命令的最后加 `-- 7` 只生成震泽套。每个 Blender 工程默认仅显示仙品。游戏中的套系序号、部位和品质顺序与 [treasures.gd](../../native/songfeng/scripts/treasures.gd) 一致，0 保留给松风。
 
 ~~~bash
 blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/heirlooms.py
+blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/cloud_silk.py
 python3 tools/songfeng/check_models.py output/songfeng/Set*.glb
 cp output/songfeng/Set*.glb native/songfeng/art/Robes/
 godot --headless --editor --path native/songfeng --import
@@ -78,7 +79,7 @@ cp output/songfeng/Portraits.webp native/songfeng/art/
 godot --headless --editor --path native/songfeng --import
 ~~~
 
-[portraits.gd](capture/portraits.gd) 需要可用的渲染器。以正交镜头直接渲染 200 个穿戴网格，缩小后写入透明图集。每格 144 × 144，横向按部位和品质分 20 列，纵向按套系分 10 行。保留导入文件里的 mipmap 设置。图鉴、战报与实际掉落都读取同一张图集。
+[portraits.gd](capture/portraits.gd) 需要可用的渲染器。以正交镜头直接渲染 260 个穿戴网格，缩小后写入透明图集。每格 144 × 144，横向按部位和品质分 20 列，纵向按套系分 13 行。保留导入文件里的 mipmap 设置。图鉴、战报与实际掉落都读取同一张图集。
 
 ## 地图与生物
 
@@ -93,6 +94,38 @@ blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemb
 ```
 
 `output/songfeng/Songfeng.blend` 含松风台及周边 305 个静态摆件。只重建单个模型可在 `build.py` 命令末尾加 `-- Tower`。将确认后的 GLB 从 `output/songfeng/models/` 复制到 `native/songfeng/art/Stage/`。修改中心布局时还需把 `output/songfeng/Terrace.json` 复制到 `native/songfeng/art/`。保留同名导入设置。
+
+### 九霄仙途
+
+[firmament.gd](../../native/songfeng/scripts/firmament.gd) 保存三域的浮岛中心、标高、半径、桥和风道。岛面、地图、寻路和御剑高度都引用这些坐标。改动后可运行 `skyways`、`sky_clearance` 和 `sky_letters` 检查地面可达性、地标净空与纸鹤落点。仙界使用独立的场景坐标，原有存档中的十五处人间位置和十四印仍按旧编号读取。
+
+[upper_air.py](upper_air.py) 提供仙宫、飞瀑下的石柱、三类庭园、剑碑、天仪、玉栏、纸鹤与天灯等静态和分件模型。六处战区共用 [SkyHosts.json](../../native/songfeng/art/SkyHosts.json) 的 33 条记录。[sky_hosts.py](sky_hosts.py) 在生物骨架上安装冠饰、武器和转动法轮。可在仓库根目录单独重做这一批模型。以下命令使用 Bash、Blender 和 Python。
+
+~~~bash
+hosts=()
+while IFS= read -r model
+do
+  hosts+=("$model")
+done < <(python3 -c 'import json; print(*(row[0] for group in json.load(open("native/songfeng/art/SkyHosts.json")) for row in group), sep=chr(10))')
+stage=(AetherBase AetherNeedle HighLamp JadeRail PhoenixWay StarPavilion StormEye SunPalace SunWheel WinterJian PeachBank FrostBank FulguriteBank CloudCourier WishLamp)
+blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/build.py -- "${stage[@]}" "${hosts[@]}"
+for model in "${stage[@]}" "${hosts[@]}"
+do
+  cp "output/songfeng/models/$model.glb" native/songfeng/art/Stage/
+done
+python3 tools/songfeng/check_models.py
+~~~
+
+[sky_inlay.py](sky_inlay.py) 使用 NumPy 和 Inkscape 生成云海噪声与三种庭院纹样。改动仙界模型或场景后，在可用图形显示的环境里用 [celestial_views.gd](celestial_views.gd) 实拍六张目的地卡片。图标、服装、怪物名称和界面词条有变动时，还需按上面的步骤重新渲染相应图集，并用 `typefaces.py` 更新字体子集。
+
+~~~bash
+python3 tools/songfeng/sky_inlay.py
+python3 tools/songfeng/typefaces.py
+godot --headless --editor --path native/songfeng --import
+godot --path native/songfeng --resolution 960x600 --script "$PWD/tools/songfeng/celestial_views.gd" -- --probe
+godot --headless --editor --path native/songfeng --import
+python3 tools/songfeng/test.py --skip-import
+~~~
 
 ### 人间万灯
 
@@ -206,8 +239,8 @@ blender -b output/songfeng/Shanhai.blend --python-exit-code 1 --python tools/son
 | [landscapes.py](landscapes.py)、[sanctuaries.py](sanctuaries.py)、[talismans.py](talismans.py) | 各地标志物、秘境、宝匣与法宝 |
 | [festival.py](festival.py) | 归灯终战、花灯与桥边小景 |
 | [forge.py](forge.py)、[layout.py](layout.py) | 几何工具、场景坐标 |
-| [check_models.py](check_models.py) | 默认检查 134 个场景和生物模型，再校验 200 款装备与四个突破部件、四个衣饰部件、八套时装和八位同道与各自的佩剑，包括骨骼顺序、权重与动作 |
-| [test.py](test.py)、[package_mac.py](package_mac.py) | 95 组行为测试及 Mac 试玩包导出 |
+| [check_models.py](check_models.py) | 默认检查 248 个场景和生物模型，再校验 260 款装备与四个突破部件、四个衣饰部件、十二套时装和八位同道与各自的佩剑，包括骨骼顺序、权重与动作 |
+| [test.py](test.py)、[package_mac.py](package_mac.py) | 122 组检查及 Mac 试玩包导出 |
 
 空间以米计，glTF 使用 Y 轴向上、角色面向 +Z 的局部坐标。Blender 源文件中对应 `(x, -z, y)`。每件摆件的角度以度为单位，围绕竖轴旋转，`vertical` 指定额外的高度缩放。场景网格的 `COLOR_0` 保存顶点颜色，第一套 UV 对应贴图。导出后用 `round(UV2.x * 16)` 选择表面类型，用 `1 - UV2.y` 还原顶点遮蔽。[land.gd](../../native/songfeng/scripts/land.gd) 按部件名分配材质。
 
