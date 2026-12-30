@@ -1032,8 +1032,13 @@ func hit(
 				events.append({"kind": "reaction", "at": spirit.pos})
 	if spirit.species == QUEEN and arts.focus == 3:
 		mult *= 1.27 + arts.mastery[2] * .061
-	if spirit.species == QUEEN and complete(5):
-		mult *= 1.28
+	if spirit.species == QUEEN:
+		if complete(5):
+			mult *= 1.28
+		elif complete(11):
+			mult *= 1.36
+	if source >= Thunder.BOLT and complete(12):
+		mult *= 1.36
 	if source > 0 and complete(8):
 		mult *= 1.2
 	if spirit.species == ELITE and spirit.warning > 0. and spirit.frost <= .0:

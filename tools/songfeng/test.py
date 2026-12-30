@@ -8,6 +8,8 @@ import subprocess
 TOOLS = Path(__file__).resolve().parent
 GAME = TOOLS.parents[1] / "native" / "songfeng"
 SUITES = {
+    "celestial_record": "CELESTIAL_RECORD 0 failures",
+    "skyways": "SKYWAYS 0 failures",
     "dueltest": "CHECKS 0 failures",
     "profiletest": "PROFILE 0 failures",
     "ranks": "RANKS 0 failures",

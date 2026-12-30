@@ -15,7 +15,7 @@ const AWAKE = 16
 const EXTRA = 0.12
 const SHARDS = 2
 const DUST = 4
-var insignia = Items.blanks(200)
+var insignia = Items.blanks(Items.COUNT)
 var style = 0
 var builds = [{}, {}, {}, {}]
 var pair = []
@@ -237,10 +237,10 @@ func read(data: Dictionary, profile, journal, outfits) -> bool:
 	if not data.has("awakening"):
 		return true
 	var a = data.awakening
-	if data.get("format") != 3 or not a is Dictionary or not profile.table(a, "insignia", 200, 31):
+	if data.get("format") != 3 or not a is Dictionary or not profile.table(a, "insignia", Items.COUNT, 31):
 		return false
 	insignia = profile.unpack(a.insignia)
-	for i in 200:
+	for i in Items.COUNT:
 		if (insignia[i] and not data.locker[i]) or (insignia[i] & AWAKE and i % 5 != 4):
 			return false
 	if not profile.number(a.get("style")) or not unlocked(int(a.style), insignia, journal):
@@ -257,7 +257,7 @@ func read(data: Dictionary, profile, journal, outfits) -> bool:
 			return false
 		if row.is_empty():
 			continue
-		if not profile.table(row, "keys", 4, 199) or not profile.table(row, "paths", 14, 2):
+		if not profile.table(row, "keys", 4, Items.COUNT - 1) or not profile.table(row, "paths", 14, 2):
 			return false
 		for j in 4:
 			var key = int(row.keys[j])

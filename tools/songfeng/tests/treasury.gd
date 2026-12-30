@@ -86,7 +86,7 @@ func collect_all(g):
 				check(not names.has(name0), "duplicate catalogue name " + name0)
 				names[name0] = true
 				g.equip(item(f, i, r, 14 + f * 5 + r, 1 + r))
-	check(g.pieces() == 200 and g.locker.size() == 200, "200 independent slots")
+	check(g.pieces() == 200 and g.locker.size() == 260, "200 mortal items plus sixty empty celestial slots")
 	check(
 		g.families == [9, 9, 9, 9] and g.rarity == [4, 4, 4, 4] and g.attuned() == 4,
 		"auto best across entire shelf"
@@ -97,7 +97,7 @@ func collect_all(g):
 	check(g.attuned() == 4 and g.set_count(9) == 4, "regional sets mix grades")
 	g.wear(3, 4, 1)
 	check(g.set_count(9) == 3 and g.attack() < full, "remove a set bonus")
-	check(not g.wear(0, 1, 10) and not g.wear(0, 1, -1), "reject nonexistent school")
+	check(not g.wear(0, 1, 13) and not g.wear(0, 1, -1), "reject nonexistent school")
 	var prior = g.snapshot()
 	g.pickups.append(item(9, 2, 2, 182, 19))
 	g.pickups.append(item(9, 2, 2, 109, 11))
@@ -117,7 +117,7 @@ func collect_all(g):
 	for bad in [
 		{"marks": [1]},
 		{"locker": [1]},
-		{"families": [10, 0, 0, 0]},
+		{"families": [13, 0, 0, 0]},
 		{"gems": [9, 1, 1, 1]},
 		{"gem_levels": [-1, 1, 1, 1]},
 		{"seals": []},

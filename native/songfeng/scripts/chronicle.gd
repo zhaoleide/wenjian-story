@@ -2,11 +2,11 @@ extends RefCounted
 ## Tracks area clears and local discoveries independently of the current hunt.
 const Atlas = preload("res://scripts/atlas.gd")
 const Treasures = preload("res://scripts/treasures.gd")
-var wins = Treasures.blanks(15)
-var records = Treasures.blanks(15)
-var ordeals = Treasures.blanks(15)
-var fastest = Treasures.blanks(15)
-var encounters = Treasures.blanks(75)
+var wins = Treasures.blanks(21)
+var records = Treasures.blanks(21)
+var ordeals = Treasures.blanks(21)
+var fastest = Treasures.blanks(21)
+var encounters = Treasures.blanks(105)
 var secrets = 0
 var ordeal = false
 var wish = -1
@@ -100,7 +100,7 @@ func read(data: Dictionary, profile) -> bool:
 	if not book is Dictionary or not book.get("ordeal") is bool:
 		return false
 	for key in ["wins", "records", "ordeals", "fastest", "encounters"]:
-		if not profile.table(book, key, 75 if key == "encounters" else 15, 999999999):
+		if not profile.table(book, key, 105 if key == "encounters" else 21, 999999999):
 			return false
 		set(key, profile.unpack(book[key]))
 	if not profile.number(book.get("secrets")) or book.secrets < 0 or book.secrets > 1023:

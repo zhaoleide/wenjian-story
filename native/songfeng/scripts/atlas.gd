@@ -1,6 +1,7 @@
 extends RefCounted
 ## One metre per unit. Each instance uses a local horizontal plane for combat.
 ## Flight, charts, surface sampling and discovery all share these coordinates.
+const Isles = preload("res://scripts/firmament.gd")
 const Country = preload("res://scripts/country.gd")
 const Storm = preload("res://scripts/stormland.gd")
 const Groves = preload("res://scripts/stormgroves.gd")
@@ -18,13 +19,13 @@ const CAMPAIGN = [0, 1, 5, 2, 10, 3, 6, 11, 7, 12, 8, 13, 9, 14]
 const ITINERARY = [0, 1, 9, 2, 14, 3, 10, 15, 11, 16, 12, 17, 13, 18, 4, 5, 6, 7, 8]
 const FIELDS = [1, 2, 5, 6, 7, 8, 9]
 const DUNGEONS = [10, 3, 11, 12, 13, 14]
-const REQUIRED = [1, 1, 1, 16, 1, 6, 20, 32, 47, 65, 10, 28, 40, 56, 78]
-const RANK = [0, 0, 0, 0, 0, 1, 3, 4, 4, 4, 2, 4, 4, 4, 4]
-const LEVEL = [1, 3, 8, 16, 1, 6, 20, 32, 47, 65, 10, 28, 40, 56, 78]
-const CEILING = [72, 11, 21, 31, 1, 15, 35, 51, 68, 99, 19, 43, 58, 79, 99]
-const LOOT = [0, 1, 2, 5, -1, 1, 2, 3, 3, 3, 4, 6, 7, 8, 9]
-const QUOTA = [6, 8, 10, 9, 0, 9, 10, 11, 12, 13, 8, 10, 11, 12, 13]
-const TRIAL_SECONDS = [0, 0, 0, 90, 0, 0, 0, 0, 0, 0, 80, 90, 95, 105, 120]
+const REQUIRED = [1, 1, 1, 16, 1, 6, 20, 32, 47, 65, 10, 28, 40, 56, 78, 48, 57, 66, 58, 68, 73]
+const RANK = [0, 0, 0, 0, 0, 1, 3, 4, 4, 4, 2, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]
+const LEVEL = [1, 3, 8, 16, 1, 6, 20, 32, 47, 65, 10, 28, 40, 56, 78, 48, 57, 66, 58, 68, 73]
+const CEILING = [72, 11, 21, 31, 1, 15, 35, 51, 68, 99, 19, 43, 58, 79, 99, 88, 94, 99, 97, 99, 99]
+const LOOT = [0, 1, 2, 5, -1, 1, 2, 3, 3, 3, 4, 6, 7, 8, 9, 10, 11, 12, 11, 12, 10]
+const QUOTA = [6, 8, 10, 9, 0, 9, 10, 11, 12, 13, 8, 10, 11, 12, 13, 10, 11, 12, 8, 10, 12]
+const TRIAL_SECONDS = [0, 0, 0, 90, 0, 0, 0, 0, 0, 0, 80, 90, 95, 105, 120, 0, 0, 0, 105, 120, 135]
 const ORIGINS = [
 	Vector3.ZERO,
 	Vector3(-605., .36, .0),
@@ -124,7 +125,13 @@ const OPPONENTS = [
 	["荒冢尸卫", "引魂幡", "渡川 · 千灯冥使", "墓门石狮", "金甲尸王"],
 	["雷甲兵", "悬雷鼓", "天钧 · 铜甲雷将", "地宫雷蝎", "紫电犀"],
 	["断刃傀", "剑匣灵", "无悔 · 百刃剑鬼", "镇陵剑将", "霜锋剑灵"],
-	["覆海蟹", "潮鸣鲛", "玄沧 · 金鳞云蛟", "青鳞蛟卫", "月白龙子"]
+	["覆海蟹", "潮鸣鲛", "玄沧 · 金鳞云蛟", "青鳞蛟卫", "月白龙子"],
+	["玉阶仙卫", "丹顶鹤灵", "金羽 · 司辰仙官", "照影金猊", "月华仙姬"],
+	["逐锋剑侍", "鸣剑灵", "霜华 · 问剑使", "断山铁卫", "青锋剑傀"],
+	["巡海雷兵", "唤雨鸢", "云霆 · 驭电真君", "玄水龙獒", "雷鼓力士"],
+	["踏风斥候", "追光飞剑", "天阁剑主", "剑阁镇兽", "天门剑侍"],
+	["持锁刑卫", "劫雷灵", "行刑雷尊", "啸海雷蛟", "雷狱夜叉"],
+	["接引天将", "玉册灵", "封仙执笔官", "天禄兽", "御印金将"]
 ]
 const INVOCATIONS = [
 	"霜华奔袭",
@@ -141,9 +148,37 @@ const INVOCATIONS = [
 	"冥灯引渡",
 	"紫电织网",
 	"剑冢齐鸣",
-	"九天龙劫"
+	"九天龙劫",
+	"金乌照夜",
+	"万刃归心",
+	"风眼逐雷",
+	"千峰剑雨",
+	"三重天劫",
+	"天册除名"
 ]
-const HERBS = ["松脂", "竹露", "泽兰", "", "", "月见草", "落英", "雷公藤", "雪莲", "火绒草", "", "", "", "", ""]
+const HERBS = [
+	"松脂",
+	"竹露",
+	"泽兰",
+	"",
+	"",
+	"月见草",
+	"落英",
+	"雷公藤",
+	"雪莲",
+	"火绒草",
+	"",
+	"",
+	"",
+	"",
+	"",
+	"琼露",
+	"剑心莲",
+	"风雷果",
+	"",
+	"",
+	""
+]
 const SECRETS = [
 	Vector2.ZERO,
 	Vector2(22, -9),
@@ -167,7 +202,29 @@ const WILD_ORIGINS = [
 	Vector2(18., 16.),
 	Vector2(1., 21.)
 ]
-const LIMITS = [12.16, 68., 68., 15., 34., 68., 69., 200., 71., 72., 16., 17., 17.5, 18., 19.]
+const LIMITS = [
+	12.16,
+	68.,
+	68.,
+	15.,
+	34.,
+	68.,
+	69.,
+	200.,
+	71.,
+	72.,
+	16.,
+	17.,
+	17.5,
+	18.,
+	19.,
+	200.,
+	200.,
+	200.,
+	18.,
+	19.,
+	20.
+]
 const GROVES = [
 	Vector3(-23., -4., 2.81),
 	Vector3(17.71, -17.41, 2.663),
@@ -185,12 +242,24 @@ static func xz(p: Vector3) -> Vector2:
 	return Vector2(p.x, p.z)
 
 
+static func celestial(zone: int) -> bool:
+	return zone in Isles.ZONES
+
+
+static func roaming(zone: int) -> bool:
+	return zone in FIELDS or zone in Isles.FIELDS
+
+
+static func origin(zone: int) -> Vector3:
+	return Isles.origin(zone) if celestial(zone) else ORIGINS[zone]
+
+
 static func world(zone: int, local: Vector2, h = .0) -> Vector3:
-	return ORIGINS[zone] + Vector3(local.x, level(zone, local) + h, local.y)
+	return origin(zone) + Vector3(local.x, level(zone, local) + h, local.y)
 
 
 static func local_point(zone: int, p: Vector3) -> Vector2:
-	return xz(p - ORIGINS[zone])
+	return xz(p - origin(zone))
 
 
 static func destination(id: int) -> Vector3:
@@ -198,16 +267,21 @@ static func destination(id: int) -> Vector3:
 
 
 static func expanded(zone: int) -> bool:
-	return zone == TOWN or zone in FIELDS
+	return zone == TOWN or roaming(zone)
 
 
 static func edge(zone: int, dir: Vector2) -> float:
+	if zone in Isles.FIELDS:
+		var d = dir.normalized().abs() / Isles.HALF
+		return 1.0 / maxf(d.x, d.y) if not d.is_zero_approx() else Isles.HALF.y
 	if zone == Storm.ZONE:
 		return Storm.coast(dir)
 	return P.coast(zone, dir) if zone in P.AREAS else LIMITS[zone]
 
 
 static func level(zone: int, local: Vector2) -> float:
+	if zone in Isles.FIELDS:
+		return Isles.height(zone, local)
 	if zone in FIELDS:
 		var base = Country.overland(zone, local, relief(zone, local))
 		if zone == Storm.ZONE:
@@ -235,6 +309,8 @@ static func relief(zone: int, local: Vector2) -> float:
 
 
 static func bound(zone: int, p: Vector2) -> Vector2:
+	if zone in Isles.FIELDS:
+		return Isles.bound(zone, p)
 	var v = p.limit_length(edge(zone, p))
 	if zone in FIELDS and v.length_squared() < 68. * 68.:
 		for clump in groves(zone):
@@ -290,6 +366,8 @@ static func can_land(zone: int, p: Vector2) -> bool:
 static func suitable(zone: int, p: Vector2) -> bool:
 	if zone < 0:
 		return false
+	if zone in Isles.FIELDS:
+		return Isles.ground(zone, p)
 	if p.length() > edge(zone, p) - .19:
 		return false
 	if zone in P.AREAS:
@@ -343,7 +421,7 @@ static func groves(zone: int) -> Array:
 
 
 static func dungeon(zone: int) -> bool:
-	return zone in DUNGEONS
+	return zone in DUNGEONS or zone in Isles.HALLS
 
 
 static func port(zone: int) -> int:
@@ -351,11 +429,11 @@ static func port(zone: int) -> int:
 
 
 static func stop(zone: int) -> Vector2:
-	return STOPS[port(zone)]
+	return Vector2(0, 9) if celestial(zone) else STOPS[port(zone)]
 
 
 static func name_of(zone: int) -> String:
-	return ROUTES[port(zone)]
+	return Isles.NAMES[zone - 15] if celestial(zone) else ROUTES[port(zone)]
 
 
 static func next_stop(g) -> int:
@@ -390,19 +468,25 @@ static func next_stop(g) -> int:
 
 
 static func can_enter(zone: int, g) -> bool:
+	if celestial(zone):
+		return gate(zone, g).is_empty()
 	if zone < 0 or zone >= ORIGINS.size() or g.level < REQUIRED[zone] or g.realm < RANK[zone]:
 		return false
 	return zone != 14 or g.journal.has_keys()
 
 
 static func gate(zone: int, g) -> String:
+	if zone < 0 or zone >= REQUIRED.size():
+		return "未开放"
+	if celestial(zone) and g.immortal.guest:
+		return ""
 	if zone == 14 and not g.journal.has_keys():
 		return "集齐十三印  %d/13" % g.journal.total(false)
 	if g.realm < RANK[zone]:
 		return "%d 级 · %s境" % [REQUIRED[zone], g.REALMS[RANK[zone]]]
 	if g.level < REQUIRED[zone]:
 		return "%d 级开放" % REQUIRED[zone]
-	return ""
+	return g.immortal.gate(zone, g.journal) if celestial(zone) else ""
 
 
 static func open(id: int, g) -> bool:

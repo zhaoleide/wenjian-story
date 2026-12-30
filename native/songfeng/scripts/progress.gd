@@ -5,7 +5,7 @@ const EQUIPMENT = ["剑", "戒", "衣", "佩"]
 const RANKS = ["凡", "青", "玄", "绝", "仙"]
 const Treasures = preload("res://scripts/treasures.gd")
 const SETS = Treasures.CATALOGUE[0]
-const ITEM_COUNT = 200
+const ITEM_COUNT = Treasures.COUNT
 const REALMS = ["炼气", "筑基", "金丹", "元婴", "化神", "炼虚", "合体", "大乘", "渡劫"]
 const ROBES = ["青玉行舟", "碧羽凌霄", "丹凤照夜", "月下霓裳", "金乌临世", "青霄听雨", "绛雪流霞", "太清鹤影", "紫极星阙"]
 const LEVELS = [1, 3, 8, 16, 28, 42, 60, 78, 96]
@@ -16,6 +16,8 @@ const MAX_SCORE = 550
 
 const Chronicle = preload("res://scripts/chronicle.gd")
 var journal = Chronicle.new()
+const Immortal = preload("res://scripts/immortal.gd")
+var immortal = Immortal.new()
 const Patrol = preload("res://scripts/patrol.gd")
 var patrol = Patrol.new()
 const Cultivation = preload("res://scripts/cultivation.gd")
@@ -108,7 +110,7 @@ func stat(kind: int) -> int:
 
 func max_health() -> int:
 	var base = 425 + level * 24 + gear[2] * 7 + gear[1] * 2 + realm * 62
-	return roundi(base * (1. + stat(2) * .01 + (.24 if complete(6) else .0)))
+	return roundi(base * (1. + stat(2) * .01 + (.24 if complete(6) else .18 if complete(10) else .0)))
 
 
 func attack() -> int:
@@ -127,7 +129,7 @@ func defense() -> float:
 	var armour = minf(.489, gear[1] * .003 + gear[2] * .0022 + realm * .013)
 	if arts.focus == 1:
 		armour += .06 + .012 * arts.mastery[0]
-	return minf(.72, armour + stat(4) * .01)
+	return minf(.72, armour + stat(4) * .01 + (.08 if complete(10) else 0.))
 
 
 func lucky() -> float:
@@ -405,6 +407,7 @@ func snapshot() -> Dictionary:
 	return {
 		"format": 3,
 		"journal": journal.snapshot(),
+		"immortal": immortal.snapshot(),
 		"patrol": patrol.snapshot(),
 		"arts": arts.snapshot(),
 		"runes": runes.snapshot(),
@@ -480,7 +483,41 @@ static func unpack(values: Array) -> Array:
 	return values.map(func(v): return int(v))
 
 
+# 1.7 and earlier format-three arrays are a strict prefix of 1.8.
+# Only extend a complete old layout and never mutate the caller's backup.
+static func extend_legacy(old: Dictionary) -> Dictionary:
+	var d = old.duplicate(true)
+	if not d.get("journal") is Dictionary:
+		return {}
+	for key in [
+		"locker", "marks", "seals", "insignia", "wins", "records", "ordeals", "fastest", "encounters"
+	]:
+		var owner = d
+		var n = 200
+		var size = ITEM_COUNT
+		if key == "seals":
+			n = 10
+			size = Treasures.CATALOGUE.size()
+		elif key == "insignia":
+			if not d.has("awakening"):
+				continue
+			if not d.awakening is Dictionary:
+				return {}
+			owner = d.awakening
+		elif key not in ["locker", "marks"]:
+			owner = d.journal
+			n = 75 if key == "encounters" else 15
+			size = 105 if key == "encounters" else 21
+		if not owner.get(key) is Array or owner[key].size() != n:
+			return {}
+		owner[key].append_array(Treasures.blanks(size - n))
+	d.immortal = Immortal.new().snapshot()
+	return d
+
+
 func restore(data: Dictionary) -> bool:
+	if data.get("format") == 3 and not data.has("immortal"):
+		data = extend_legacy(data)
 	var expanded = data.get("format") == 3
 	var modern = expanded or data.get("format") == 2
 	if not modern and data.get("format") != 1:
@@ -546,6 +583,10 @@ func restore(data: Dictionary) -> bool:
 	var path = Ascent.new()
 	if not path.read(data, self, chapter, contracts, tale):
 		return false
+	var heaven = Immortal.new()
+	if not heaven.read(data, self):
+		return false
+	immortal = heaven
 	ascent = path
 	hunts = contracts
 	awakening = schools
@@ -613,7 +654,9 @@ func price(rank: int, family = 0) -> int:
 func make_score(rank: int, family = 0) -> int:
 	if family == 0:
 		return 5 + level + 2 * mini(45, maxi(mini(level, stage), realm * 4)) + 3 * rank
-	var item_level = mini(level, Treasures.LEVELS[family] + [0, 12, 23, 67, 16, 17, 19, 25, 27, 21][family])
+	var item_level = mini(
+		level, Treasures.LEVELS[family] + [0, 12, 23, 67, 16, 17, 19, 25, 27, 21, 51, 42, 33][family]
+	)
 	return 5 + item_level * 3 + rank * (4 + floori(item_level * .10)) + (9 if family >= 4 else 0)
 
 
