@@ -53,7 +53,6 @@ void fragment(){
     float edge=max(seam.x,seam.y)*joined;
     vec2 bev=(1.-smoothstep(vec2(.0015),.0088+width0*.933,gap))*sign(.5-v);
     float cloud=smoothstep(.376,.777,sweep.r*.617+sweep.g*.383);
-    float r=span?1.:a;
     float golden=.0;
     float jade=.0;
     vec3 inlay=vec3(.0);
@@ -63,7 +62,6 @@ void fragment(){
         jade=clamp(inlay.r+strip(a-.702,.024,pixel)+strip(a-.949,.027,pixel),0.,1.);
         golden=strip(a-.659,.0014,pixel)+strip(a-.731,.0028,pixel)+strip(a-.909,.002,pixel)+strip(a-.983,.004,pixel);
         golden+=inlay.g*.89+inlay.b*.163;
-        float rad=length(disk);
         float wind=sin(24.*atan(disk.x,disk.y)+.33)*.5+.5;
         float leaf=strip(abs(a-.583)-wind*.048,.002,pixel);
         golden+=leaf*.674;
@@ -86,10 +84,10 @@ void fragment(){
     vec3 ambient=(.33*color+.029*base)*mix(vec3(.926,1.,1.12),vec3(.559,.624,1.),night);
     float fresnel=pow(max(.0,1.-abs(view.y)),3.81);
     vec3 spec=skyline*(.81+.381*grainy.r)*fresnel;
-    ambient+=rim+spec*.467+spark*exp(-.236*d)*.48;
+    ambient+=rim*.645+spec*.266+spark*exp(-.236*d)*.48;
     float spot=pow(max(.0,dot(view,normalize(vec3(.316,.624,.74)))),24.);
-    ambient+=gilt*metal*(.19+spot*.731+fresnel*.541);
-    float level=1.-.169*cloud;
+    ambient+=gilt*metal*(.114+spot*.473+fresnel*.322);
+    float level=.932-.223*cloud;
     ALBEDO=color*(1.-haze)*level;
     ROUGHNESS=.753-.47*metal;
     EMISSION=mix(ambient*level+glint*flash*.116,skyline,haze);

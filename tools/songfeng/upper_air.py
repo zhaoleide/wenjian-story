@@ -532,17 +532,17 @@ def obelisk():
 
 def monument():
     m = Carving("SwordOfWinter")
+    # True bevels along a central fuller with a split silver guard.
+    m.tube(
+        [(0, -5.21, 0), (0, 0.43, 0), (0, 17.964, 0), (0, 19.836, 0)],
+        [(0.04, 0.04), (1.977, 0.424), (2.171, 0.741), (1.186, 0.482)],
+        [INDIGO, 0xB5C5FE, 0x5267BC, BLUE],
+        GLASS,
+        4,
+        axis=X,
+        smooth=False,
+    )
     for d in BOTH:
-        # True bevels along a central fuller with a split silver guard.
-        m.tube(
-            [(0, -5.21, 0), (0, 0.43, 0), (0, 17.964, 0), (0, 19.836, 0)],
-            [(0.04, 0.04), (1.977, 0.424), (2.171, 0.741), (1.186, 0.482)],
-            [INDIGO, 0xB5C5FE, 0x5267BC, BLUE],
-            GLASS,
-            4,
-            axis=X,
-            smooth=False,
-        )
         m.tube(
             [(d * 0.02, -4.87, 0), (d * 1.96, 0.411, 0), (d * 2.178, 17.972, 0), (d * 1.447, 19.13, 0)],
             [0.007, 0.098, 0.144, 0.003],
@@ -627,5 +627,223 @@ KIT.update(
         "HighLamp": beacon,
         "StormEye": obelisk,
         "WinterJian": monument,
+    }
+)
+
+
+def parapet():
+    """One four-metre run of carved balustrade. Share the end post with the next run."""
+    m = Carving("MoonRail")
+    for y, w, d, c, kind in [
+        (0.108, 0.22, 0.392, STONE0, STONE),
+        (0.215, 0.066, 0.401, JADE, STONE),
+        (0.725, 0.096, 0.196, PALE, STONE),
+        (0.816, 0.081, 0.219, GOLD0, GOLD),
+    ]:
+        m.block((0, y, 0), (4.03, w, d), c, kind, 0.0)
+    for x in [-1.99, 0.0]:
+        m.lathe(
+            (x, 0, 0),
+            [
+                (-0.13, 0.211),
+                (0.327, 0.196),
+                (0.356, 0.142),
+                (0.791, 0.142),
+                (0.868, 0.216),
+                (0.963, 0.152),
+            ],
+            PALE,
+            STONE,
+            6,
+            smooth=False,
+        )
+        m.lathe(
+            (x, 0, 0), [(0.957, 0.15), (1.041, 0.185), (1.099, 0.093), (1.263, 0.017)], GOLD0, GOLD, 6
+        )
+    for d in BOTH:
+        for v in BOTH:
+            m.tube(
+                [(d + 0.74 * v, 0.472, 0), (d + 0.347 * v, 0.472, 0), (d, 0.697, 0)],
+                0.047,
+                JADE,
+                STONE,
+                4,
+            )
+            m.tube([(d, 0.708, 0), (d + 0.308 * v, 0.487, 0), (d, 0.247, 0)], 0.034, GOLD0, GOLD, 4)
+        m.oval((d, 0.483, 0), (0.172, 0.182, 0.121), ICE, GLASS, 6, 3)
+    return [m]
+
+
+def terrace_garden(theme):
+    """Island garden facing +Z. The weathered shelf meets the walkable lip."""
+    from garden import rock
+    from grove import leaf
+
+    rng = Random(61819 + theme)
+    m = Carving(["PeachBank", "FrostBank", "FulguriteBank"][theme])
+    jade, verdure, mica, petal, hue = [
+        (0x235F56, 0x7FA254, 0x97EDBD, 0xDC4569, 0xFFEBCC),
+        (0x1F4360, 0x5586BA, 0xA5DCFB, 0x7E48BA, 0xFFD1FB),
+        (0x17334F, 0x267685, 0x63EBDE, 0x2732B9, 0xABF8FF),
+    ][theme]
+    for k in range(21):
+        a = k * 2.4
+        p = V((5.24 * cos(a), -5.86 - rng.random() * 2.4, 3.27 * sin(a)))
+        h = -p.y - 0.27 + rng.uniform(-0.12, 0.32)
+        rock(m, p, (rng.uniform(1.68, 2.49), h, 2.342), k, shade(jade, 0.86), 6, 3)
+    m.tube(
+        [(0, -1.9, 0), (0, -0.48, 0), (0, -0.244, 0)],
+        [(7.69, 5.35), (7.67, 5.32), (7.44, 5.12)],
+        [IRON, jade, verdure],
+        STONE,
+        34,
+        axis=X,
+        smooth=False,
+    )
+    for i in range(12):
+        s = -1 if i % 2 else 1
+        x = s * rng.uniform(2.91, 5.66)
+        z = rng.uniform(-2.97, 2.98)
+        up = rng.uniform(0.66, 1.71)
+        rock(
+            m,
+            (x, -0.71, z),
+            (1.032 * up, 1.716 * up, 1.2),
+            29 + i,
+            colors(jade, mica, rng.random() * 0.387),
+            6,
+            3,
+        )
+        if theme:
+            for n in range(4):
+                height = rng.uniform(2.731, 7.946) * (0.92 if theme == 1 else 0.67)
+                base = V((x + rng.uniform(-0.536, 0.536), 0.0, z + rng.uniform(-0.561, 0.56)))
+                tip = base + V(
+                    (rng.uniform(-1.276, 1.276) + s * 0.82, height, rng.uniform(-0.843, 1.18))
+                )
+                axis = (tip - base).normalized()
+                if theme == 1:
+                    w = height * 0.038
+                    cross = (axis.cross(Z)).normalized()
+                    m.tube(
+                        [base, base.lerp(tip, 0.719), base.lerp(tip, 0.805)],
+                        [(w, 0.043), (w * 1.17, 0.093), (w * 0.41, 0.052)],
+                        [0x2A3998, 0x98B6FF, 0x27519C],
+                        GLASS,
+                        4,
+                        axis=cross,
+                        smooth=False,
+                    )
+                    at = base.lerp(tip, 0.761)
+                    m.tube(
+                        [at - cross * 3 * w + Y * 0.104, at, at + cross * 3 * w + Y * 0.104],
+                        [0.011, w * 0.646, 0.018],
+                        GOLD0,
+                        GOLD,
+                        4,
+                    )
+                    m.tube(
+                        [at, tip - Y * 0.04, tip],
+                        [w * 0.32, w * 0.34, w * 0.51],
+                        [INDIGO, JADE, PEARL],
+                        STONE,
+                        5,
+                    )
+                else:
+                    w = rng.uniform(0.16, 0.48)
+                    m.tube(
+                        [base, base.lerp(tip, 0.799), tip],
+                        [w, w * 0.631, 0.003],
+                        [jade, 0x348ACC, mica],
+                        GLASS,
+                        6,
+                        smooth=False,
+                    )
+                    m.oval(tip, w * 0.12, mica, LIGHT, 5, 3)
+    if theme == 0:
+        m.tube(
+            [(0, -0.43, 2.2), (0, 0.158, 2.2)],
+            [(4.72, 2.921), (4.531, 2.726)],
+            0x38ABA3,
+            GLAZE,
+            21,
+            axis=X,
+        )
+        for i in range(33):
+            rad = rng.random() ** 0.62
+            a = rng.random() * tau
+            p = V((cos(a) * 4.233 * rad, 0.191 + i * 0.002, 2.2 + sin(a) * 2.379 * rad))
+            width = rng.uniform(0.156, 0.423)
+            m.oval(p, (width, 0.042, width * 0.91), colors(jade, verdure, rng.random()), LEAF, 7, 3)
+            if i % 3:
+                continue
+            for n in range(13):
+                angle = n * 2.4
+                d = polar(angle, 0.27 if n > 5 else 0.143, 0.204 if n > 5 else 0.367)
+                tangent = polar(angle + 0.5 * pi, 0.113)
+                mid = p + d * 0.57 - Y * 0.054
+                m.panel([p, mid - tangent, p + d, mid + tangent], [0xFFCAD6, hue, petal, hue], PAINT)
+            m.oval(p + Y * 0.107, 0.105, GOLD0, GOLD, 6, 3)
+    for j in range(175):
+        a = tau * rng.random()
+        p = V((cos(a) * rng.uniform(4.19, 7.47), -0.26, sin(a) * rng.uniform(3.47, 5.46)))
+        h = rng.uniform(0.22, 1.22)
+        if theme == 0 and abs(p.x) < 4.27 and p.z > 1.02:
+            h *= 0.539
+        for n in range(10):
+            angle = n * 2.412 + a
+            span = h * rng.uniform(0.3, 0.847)
+            d = polar(angle, span, rng.uniform(0.43, 1.031) * h)
+            leaf(
+                m, p, d, polar(angle + 1.571, 1.0), 0.09 * h, colors(jade, verdure, rng.random()), 0.167
+            )
+        if j % 2:
+            continue
+        q = p + Y * h * 0.843
+        for n in range(5):
+            d = polar(n * tau / 5, 0.254 * h, h * 0.183)
+            side = polar(n * tau / 5 + 1.571, 0.106 * h)
+            mid = q + d * 0.55
+            m.panel([q, mid - side, q + d, mid + side], [petal, hue, hue, petal], PAINT)
+    for j in range(21):
+        a = tau * j / 21.0
+        p = V((cos(a) * 7.641, -0.39, sin(a) * 5.64))
+        for i in range(3):
+            x = p + polar(a + pi * 0.5, 0.24 * (i - 1))
+            h = rng.uniform(2.0, 7.39)
+            d = V((0.448 * sin(i + j), -h, 0.227))
+            m.tube([x, x + d * 0.52, x + d], [0.141, 0.092, 0.007], [jade, verdure, mica], SILK, 4)
+            for n in range(8):
+                q = x + d * (n / 8) + Y * 0.047
+                leaf(
+                    m,
+                    q,
+                    polar(a, 0.36, -0.51),
+                    polar(a + 1.57, 1.0),
+                    0.18,
+                    colors(jade, mica, n / 16.0),
+                    0.07,
+                )
+    return [m]
+
+
+def peach_bank():
+    return terrace_garden(0)
+
+
+def frost_bank():
+    return terrace_garden(1)
+
+
+def fulgurite_bank():
+    return terrace_garden(2)
+
+
+KIT.update(
+    {
+        "JadeRail": parapet,
+        "PeachBank": peach_bank,
+        "FrostBank": frost_bank,
+        "FulguriteBank": fulgurite_bank,
     }
 )

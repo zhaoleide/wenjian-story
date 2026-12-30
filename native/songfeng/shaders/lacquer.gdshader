@@ -69,7 +69,7 @@ void vertex(){
     haze=clamp(1.-exp(-max(0.,dist-6.)*(.0031+.0059*smoothstep(17.,81.,dist)+.0052*low*smoothstep(16.,61.,dist))),0.,.959);
     if(aether){
         skyline=smoothstep(184.,420.,length(view_dir));
-        haze=1.-exp(-max(.0,dist-10.)*.00437);
+        haze=1.-exp(-max(.0,dist-10.)*.00337);
         haze=max(haze,1.-smoothstep(72.,109.,pos.y));
     }
     haze=mix(haze,1.,skyline);
@@ -91,6 +91,11 @@ void fragment(){
     float k=brush;
     vec3 bank=mix(mist*.779,vec3(.031,.077,.15),dusk)*mix(vec3(1.),local_tint,.743);
     if(!walkable && camera_space>0. && pos.y>.117 && dot(pos.xz,pos.xz)>144. && obscures(pos,CAMERA_POSITION_WORLD,camera_space,FRAGCOORD.xy)) discard;
+    if(aether && pos.y<105.){
+        float air=pos.y+2.93*sin(pos.x*.196+pos.z*.207);
+        float seed=fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711,.005837))));
+        if(smoothstep(82.,101.,air)<seed)discard;
+    }
     float release = 0.;
     if (dissolve>.0){
         // Keep the edge attached to each falling limb in object space.
@@ -297,7 +302,7 @@ void fragment(){
         amb+=lightning*vec3(.082,.216,.41)*(.126+.789*rim);
         bank=mix(bank,vec3(.059,.122,.23)*(.78+.577*lightning-.37*dusk),storm);
     }
-    if(aether) bank=mix(bank,horizon,.468);
+    if(aether) bank=mix(bank,horizon,.584);
     bank=mix(bank,horizon,skyline);
     ALBEDO=clamp(c*clamp(occ,.0,1.)*(1.-haze),vec3(0.),vec3(1.65));
     EMISSION=clamp(mix(amb+glow,bank,haze),vec3(.0),vec3(3.));

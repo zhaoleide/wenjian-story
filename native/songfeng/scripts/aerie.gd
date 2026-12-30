@@ -37,6 +37,9 @@ var symbol: Node3D
 var wheel = []
 var fragments = []
 var lights = {}
+var beds = {}
+var rails = {}
+var atmosphere
 var base_mesh: Mesh
 var cascade_mesh: Mesh
 var time = 0.
@@ -129,6 +132,9 @@ func enter(host, z: int):
 		stage = null
 	lod.clear()
 	lights.clear()
+	beds.clear()
+	rails.clear()
+	atmosphere = null
 	surfaces.clear()
 	bridges.clear()
 	fragments.clear()
@@ -169,7 +175,12 @@ func enter(host, z: int):
 	if not hall:
 		build_bridges()
 	build_skyline(hall)
-	gather()
+	instances("HighLamp", "Lamps", lights, 144.)
+	instances("JadeRail", "Parapets", rails, 126.)
+	instances(["PeachBank", "FrostBank", "FulguriteBank"][theme], "Garden", beds, 168.)
+	atmosphere = preload("res://scripts/sky_weather.gd").new()
+	stage.add_child(atmosphere)
+	atmosphere.setup(self, hall)
 	rig()
 	quality(land.detail)
 	wind(0.)
@@ -185,6 +196,13 @@ func build_bridges():
 		var axis = a.direction_to(b)
 		var p = a + axis * I.radius(zone, link.x)
 		var q = b - axis * I.radius(zone, link.y)
+		var runs = ceili(p.distance_to(q) / 4.)
+		for j in runs:
+			var start = base(p.lerp(q, float(j) / runs), .073)
+			var finish = base(p.lerp(q, float(j + 1) / runs), .073)
+			for d in [-1., 1.]:
+				var shift = Vector3(-axis.y, .0, axis.x) * 4.389 * d
+				rail(start + shift, finish + shift)
 		var n = ceili(p.distance_to(q) / 14.)
 		for j in n + 1:
 			var center = p.lerp(q, float(j) / n)
@@ -196,30 +214,46 @@ func build_bridges():
 		swirls.append(lane)
 
 
-func lantern(p: Vector3, size: float):
+func batch(group: Dictionary, transform0: Transform3D):
+	var p = transform0.origin
 	var key = Vector2i(floori(p.x / 88.), floori(p.z / 88.))
-	if not lights.has(key):
-		lights[key] = []
-	lights[key].append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), p))
+	if not group.has(key):
+		group[key] = []
+	group[key].append(transform0)
 
 
-func gather():
-	var group = land.carving("HighLamp", false, true)
+func lantern(p: Vector3, size: float):
+	batch(lights, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), p))
+
+
+func rail(start: Vector3, finish: Vector3):
+	var dir = start.direction_to(finish)
+	var n = dir.cross(Vector3.UP).normalized()
+	var frame = Basis(dir * start.distance_to(finish) / 4., Vector3.UP, n)
+	batch(rails, Transform3D(frame, (start + finish) * .5))
+
+
+func instances(name0: String, label: String, table: Dictionary, distance: float):
+	var group = land.carving(name0, false, true)
 	var mesh = group.find_children("*", "MeshInstance3D", true, false)[0].mesh
 	group.free()
-	for key in lights:
+	var serial = 0
+	for key in table:
 		var m = MultiMesh.new()
 		m.mesh = mesh
 		m.transform_format = MultiMesh.TRANSFORM_3D
-		m.instance_count = lights[key].size()
-		for i in lights[key].size():
-			m.set_instance_transform(i, lights[key][i])
+		m.instance_count = table[key].size()
+		for i in table[key].size():
+			m.set_instance_transform(i, table[key][i])
 		var patch = MultiMeshInstance3D.new()
+		patch.name = label + str(serial)
+		serial += 1
 		patch.multimesh = m
 		patch.material_override = land.lacquer
 		patch.cast_shadow = NO_SHADOW
+		patch.lod_bias = .397
 		stage.add_child(patch)
-		lod.append([patch, 144.])
+		lod.append([patch, distance])
 
 
 func pour(p: Vector3, angle: float, width: float, height: float):
@@ -229,14 +263,14 @@ func pour(p: Vector3, angle: float, width: float, height: float):
 	lod.append([flow, 217.])
 
 
-func rim_slot(id: int, angle: float, r: float) -> bool:
+func rim_slot(id: int, angle: float, r: float, margin = 10.7) -> bool:
 	var origin = I.site(zone, id)
 	var at = Vector2(sin(angle), cos(angle)) * r
 	for edge in I.links(zone):
 		if edge.x != id and edge.y != id:
 			continue
 		var q = I.site(zone, edge.y if edge.x == id else edge.x) - origin
-		if at.distance_to(q.normalized() * r) < 10.7:
+		if at.distance_to(q.normalized() * r) < margin:
 			return false
 	return true
 
@@ -248,6 +282,15 @@ func build_island(id: int, p: Vector3, r: float, hall: bool):
 	var foot = prop("AetherBase", p, r / 40., .87 * id, 443.)
 	foot.scale.y = 1.
 	var gardens = []
+	var segments = floori(TAU * r / 4.)
+	for j in segments:
+		var a = (j + .5) * TAU / segments
+		if not hall and not rim_slot(id, a, r, 7.25):
+			continue
+		var b = a - PI / segments
+		var c = a + PI / segments
+		var at = p + Vector3.UP * -.061
+		rail(at + Vector3(sin(b), .0, cos(b)) * (r + .36), at + Vector3(sin(c), .0, cos(c)) * (r + .36))
 	for j in 20:
 		var a = j * TAU / 20. + .046 * sin(2.88 * id)
 		var v = Vector3(sin(a), 0., cos(a))
@@ -265,6 +308,12 @@ func build_island(id: int, p: Vector3, r: float, hall: bool):
 		var a = row[0]
 		var v = Vector3(sin(a), 0., cos(a))
 		var at = p + v * (r + 6.14)
+		batch(
+			beds,
+			Transform3D(
+				Basis(Vector3.UP, a + PI).scaled_local(Vector3(row[1], .97, 1.046)), at - Vector3.UP * .08
+			)
+		)
 		if row[2]:
 			var plant = ["Blossom", "MistCedar", "FrostFir"][theme]
 			prop(plant, at - Vector3.UP * .61, 1.21 * row[1], a + PI, 160., true)
@@ -390,6 +439,7 @@ func rig():
 func quality(level: int):
 	if not visible:
 		return
+	atmosphere.quality(level)
 	sky_mat.set_shader_parameter("samples_count", [5, 9, 15][level])
 	for item in lod:
 		item[0].visibility_range_end = item[1] * [.698, 1., 1.169][level]
@@ -441,8 +491,9 @@ func wind(t: float):
 	if not visible:
 		return
 	time = t
+	atmosphere.wind(t, land.rain.motion)
 	flash = .0
-	if theme == 2:
+	if theme == 2 and land.rain.motion:
 		var beat = fposmod(t, 7.841)
 		flash = exp(-7. * beat) + .571 * exp(-13. * absf(beat - .283))
 	for dial in wheel:
