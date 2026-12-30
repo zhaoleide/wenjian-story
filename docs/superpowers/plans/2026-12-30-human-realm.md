@@ -52,6 +52,8 @@
 
 ### 5. Mac 交付
 
-- [ ] 在 edition.gd 检查 `application/config/version == "1.7.0"` 和包内资源清单。验证旧版失败，更新 project.godot、说明、导出和发布配置。
-- [ ] 运行 `python3 tools/songfeng/test.py` 和 `python3 tools/songfeng/package_mac.py output/v17/Wenjian-Songfeng-macOS.zip`。核实全部套件、可执行文件、签名和资源封装。
-- [ ] 检查变更并推送 main，核对发布标签、GitHub 下载地址、文件摘要和下载包中的存档兼容。
+- [x] 在 edition.gd 检查 `application/config/version == "1.7.0"` 和包内资源清单。验证旧版失败，更新 project.godot、说明、导出和发布配置。
+- [x] 运行 `python3 tools/songfeng/test.py` 和 `python3 tools/songfeng/package_mac.py output/v17/final/distribution/Wenjian-Songfeng-macOS.zip`。核实全部套件、可执行文件、签名和资源封装。
+- [x] 检查变更和 GitHub 发布配置，验证七份由 1.6 公开包创建的存档。
+
+**发布验收**　审查完成后推送 main，从 GitHub 公开链接重新下载，核对发布标签、提交、文件摘要和下载包中的存档兼容，重跑完整测试。

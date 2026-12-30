@@ -94,6 +94,29 @@ blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/assemb
 
 `output/songfeng/Songfeng.blend` 含松风台及周边 305 个静态摆件。只重建单个模型可在 `build.py` 命令末尾加 `-- Tower`。将确认后的 GLB 从 `output/songfeng/models/` 复制到 `native/songfeng/art/Stage/`。修改中心布局时还需把 `output/songfeng/Terrace.json` 复制到 `native/songfeng/art/`。保留同名导入设置。
 
+### 人间万灯
+
+- [provinces.gd](../../native/songfeng/scripts/provinces.gd) 定义六处野外和照水城的坐标、河道与地标。[district.gd](../../native/songfeng/scripts/district.gd) 生成道路和通行边界。[wards.gd](../../native/songfeng/scripts/wards.gd) 布置城墙、街市与十六处灯火。
+- [watertown.py](watertown.py) 提供城门、商铺、木人和野外地标等十四个 Blender 模型。下例重建这组 GLB 文件。只改路线时可以跳过这一步。
+- [province_bake.gd](province_bake.gd) 按同一份地形数据为每区生成 63 块地表，[province_atlas.gd](province_atlas.gd) 输出当地全图的底图。默认生成全部七处，单独重做一处可在命令最后加 `-- 4` 指定照水城。行图底图由 [scroll.py](scroll.py) 生成，标记和路线由游戏实时绘制。
+- [realm.gd](capture/realm.gd) 从标题进入试玩，拍摄照水城、木人试剑、御剑、翠竹谷全图与战斗，再调整机位拍摄六处野外地标。最后一条命令需要图形显示环境。
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python tools/songfeng/build.py -- \
+  RiverGate WardWall LanternArch RiverInn PhoenixHall ShellPavilion TeaBooth LionPlinth \
+  OchreStack WaterRow QuayRail LightRope JianStand WillowPost
+python3 tools/songfeng/scroll.py
+godot --headless --editor --path native/songfeng --import
+godot --headless --path native/songfeng --script "$PWD/tools/songfeng/province_bake.gd"
+godot --headless --path native/songfeng --script "$PWD/tools/songfeng/province_atlas.gd"
+godot --headless --editor --path native/songfeng --import
+python3 tools/songfeng/check_models.py
+python3 tools/songfeng/test.py --skip-import
+mkdir -p output/songfeng/realm
+CAPTURE_DIR="$PWD/output/songfeng/realm" godot --path native/songfeng --resolution 1600x1000 \
+  --script "$PWD/tools/songfeng/capture/realm.gd" -- --probe
+```
+
 ### 惊雷原
 
 - [stormland.gd](../../native/songfeng/scripts/stormland.gd) 定义海岸、河床、三座桥的通行宽度、道路和猎场坐标。[stormgroves.gd](../../native/songfeng/scripts/stormgroves.gd) 用固定种子布局树木与障碍物。更新地形、障碍物或寻路网格后，从仓库根目录重新生成分块地表、草丛、通行掩码和寻踪图，连同生成物提交。

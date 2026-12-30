@@ -2,9 +2,33 @@ extends "controls.gd"
 
 
 func run():
-	check(ProjectSettings.get_setting("application/config/version") == "1.6.0", "release version")
+	check(ProjectSettings.get_setting("application/config/version") == "1.7.0", "release version")
 	check(ProjectSettings.get_setting("rendering/rendering_device/driver.macos") == "metal", "Mac driver")
+	for z in [1, 2, 4, 5, 6, 8, 9]:
+		check(ResourceLoader.exists("res://art/Province%d.scn" % z), "packaged terrain " + str(z))
+		check(ResourceLoader.exists("res://art/Relief%d.webp" % z), "packaged map " + str(z))
 	for path in [
+		"scripts/provinces.gd",
+		"scripts/district.gd",
+		"scripts/wards.gd",
+		"scripts/province_view.gd",
+		"scripts/field_fights.gd",
+		"scripts/town.gd",
+		"scripts/town_chart.gd",
+		"art/Stage/JianStand.glb",
+		"art/Stage/LanternArch.glb",
+		"art/Stage/LightRope.glb",
+		"art/Stage/LionPlinth.glb",
+		"art/Stage/OchreStack.glb",
+		"art/Stage/PhoenixHall.glb",
+		"art/Stage/QuayRail.glb",
+		"art/Stage/RiverGate.glb",
+		"art/Stage/RiverInn.glb",
+		"art/Stage/ShellPavilion.glb",
+		"art/Stage/TeaBooth.glb",
+		"art/Stage/WardWall.glb",
+		"art/Stage/WaterRow.glb",
+		"art/Stage/WillowPost.glb",
 		"art/StormCoast.scn",
 		"art/StormRelief.webp",
 		"art/Stage/StormPost.glb",
