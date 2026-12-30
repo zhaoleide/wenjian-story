@@ -28,7 +28,10 @@ func run():
 	var g = app.game
 	var original = g.snapshot()
 	var meshes = {}
-	for family in 10:
+	for family in g.Treasures.SCHOOLS.size():
+		if family and not ResourceLoader.exists("res://art/Robes/Set%d.glb" % family):
+			check(false, "missing model family %d" % family)
+			continue
 		for grade in 5:
 			w.fit(grade, [grade, grade, grade, grade], [family, family, family, family])
 			var worn = w.items.values().filter(func(m): return m.visible)
@@ -41,7 +44,7 @@ func run():
 				check(item.skin and item.skin.get_bind_count() == 57, "57-bone skin for " + item.name)
 			app.simulate(.016)
 		await process_frame
-	check(g.snapshot() == original and meshes.size() == 200, "every preview is cosmetic")
+	check(g.snapshot() == original and meshes.size() == 260, "every preview is cosmetic")
 	for i in 4:
 		g.equip({"slot": i, "rank": i, "rating": 84, "family": 9 - i, "id": i + 12})
 	app.update_attire()

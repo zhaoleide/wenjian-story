@@ -16,7 +16,19 @@ const DYES = ["148f5e", "337edd", "9046c6", "dc7f22", "c62436"]
 const MANTLES = ["156460", "1074a2", "ae1025", "7653bb", "2a243f"]
 const SILK = ["39bdb3", "5be4f6", "ff7727", "ebc1ff", "ffdf82"]
 const THREADS = [
-	"", "239075", "de6087", "3d5997", "d63e1b", "5cb5e1", "148b83", "8159bb", "3b506d", "2d807b"
+	"",
+	"239075",
+	"de6087",
+	"3d5997",
+	"d63e1b",
+	"5cb5e1",
+	"148b83",
+	"8159bb",
+	"3b506d",
+	"2d807b",
+	"f6ac48",
+	"7887de",
+	"246699"
 ]
 const Finial = preload("res://scripts/finial.gd")
 var finial

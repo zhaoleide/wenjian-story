@@ -1,5 +1,5 @@
 extends SceneTree
-## Render a transparent 20-column atlas directly from the 200 skinned meshes
+## Render a transparent 20-column atlas directly from the 260 skinned meshes
 ## in their rest poses. Each tile contains one accessory, no spare hero rig.
 const Couture = preload("res://scripts/wardrobe.gd")
 const Items = preload("res://scripts/treasures.gd")
@@ -72,7 +72,7 @@ func run():
 	cam.position.z = 10.
 	canvas.add_child(cam)
 	cam.make_current()
-	var tex = Image.create_empty(SIDE * 20, SIDE * 10, false, Image.FORMAT_RGBA8)
+	var tex = Image.create_empty(SIDE * 20, SIDE * Items.SCHOOLS.size(), false, Image.FORMAT_RGBA8)
 	var base = OS.get_environment("CAPTURE_DIR")
 	for family in Items.SCHOOLS.size():
 		var model = (

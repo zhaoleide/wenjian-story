@@ -505,12 +505,17 @@ def shawl(p, f, tier):
             stone(p, cross, 0.967, enamel, "Chest")
 
 
-def build(f):
+def build(f, patterns=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     armature = skeleton()
     garments = Workshop()
     for q in range(5):
-        for name, pattern in [("Blade", blade), ("Shawl", shawl), ("Ring", ring), ("Jade", jade)]:
+        for name, pattern in patterns or [
+            ("Blade", blade),
+            ("Shawl", shawl),
+            ("Ring", ring),
+            ("Jade", jade),
+        ]:
             pattern(garments[f"Set{f}{name}{q}"], f, q)
     for piece in garments.values():
         piece.emit(armature)

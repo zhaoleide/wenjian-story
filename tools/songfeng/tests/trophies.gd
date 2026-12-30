@@ -15,16 +15,18 @@ func run():
 	if h.has_method("portrait_rect"):
 		var regions = {}
 		var tex = h.LOOT.get_image()
-		for f in 10:
+		for f in g.Treasures.SCHOOLS.size():
 			for slot in 4:
 				for rank in 5:
 					var box = h.portrait_rect(slot, rank, f)
 					check(box.size.x >= 96 and box.size.x == box.size.y, "square, high definition portrait")
 					check(Rect2i(Vector2i.ZERO, tex.get_size()).encloses(box), "inside atlas")
+					if not Rect2i(Vector2i.ZERO, tex.get_size()).encloses(box):
+						continue
 					var img = tex.get_region(box)
 					check(img.get_used_rect().size.length() > .48 * box.size.x, "nonempty icon")
 					regions[hash(img.get_data())] = true
-		check(regions.size() == 200, "two hundred distinct rendered thumbnails")
+		check(regions.size() == 260, "260 distinct rendered thumbnails")
 	else:
 		check(false, "unique item portrait lookup")
 	g.realm = 4

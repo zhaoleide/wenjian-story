@@ -224,7 +224,7 @@ func receive(id: String) -> bool:
 		layered = not layered
 		preview()
 	elif page == "shelf" and id.begins_with("school"):
-		family = int(id.right(1))
+		family = int(id.trim_prefix("school"))
 		set_preview = false
 		hold = .0
 		preview()
@@ -246,7 +246,11 @@ func receive(id: String) -> bool:
 		else:
 			flash("需集齐同品四件" if family == 0 else "尚未集齐这一套的四个部位")
 	elif page == "shelf" and id == "source":
-		app.chart(Atlas.port(destination()))
+		var area = destination()
+		if Atlas.celestial(area):
+			app.sky_chart(area)
+		else:
+			app.chart(Atlas.port(area))
 	elif page == "shelf" and id == "workshop":
 		order = [family, part, grade]
 		app.chart(8)
@@ -698,10 +702,10 @@ func shelf():
 		16
 	)
 	h.words("四件  " + Items.BONUS[family], right, top + 182, 16, h.GOLD, h.TEXT, 1)
-	for f in 10:
-		var x = left + 126 * (f % 5)
-		var y = top + 205 + int(f / 5) * 38
-		var box = Rect2(x, y, 116, 33)
+	for f in Items.SCHOOLS.size():
+		var x = left + 89 * (f % 7)
+		var y = top + 205 + int(f / 7) * 38
+		var box = Rect2(x, y, 83, 33)
 		var hot = h.zone("school" + str(f), box)
 		var count = 20 - g.locker.slice(f * 20, f * 20 + 20).count(0)
 		h.slot(
@@ -710,8 +714,8 @@ func shelf():
 			Color(h.GOLD, .92 if family == f else .28),
 			5.
 		)
-		h.words(Items.SCHOOLS[f], x + 18, y + 16, 17, h.GOLD if family == f else h.WHITE, h.BRUSH, -1)
-		h.words(str(count), x + 99, y + 17, 15, h.JADE if count else h.DIM, h.HEAVY, 1)
+		h.words(Items.SCHOOLS[f], x + 9, y + 16, 16, h.GOLD if family == f else h.WHITE, h.BRUSH, -1)
+		h.words(str(count), x + 73, y + 17, 15, h.JADE if count else h.DIM, h.HEAVY, 1)
 	h.words("掉落  " + Items.SOURCES[family], left, top + 302, 16, h.WHITE, h.TEXT, -1)
 	h.words("印记 " + str(g.seals[family]), right - 136, top + 302, 16, h.JADE, h.HEAVY, 1)
 	h.button("source", "查看地图", Rect2(right - 116, top + 284, 116, 36), false, "", 16)
