@@ -165,7 +165,11 @@ func draw(h):
 	h.shortcut("blade", "收剑" if armed else "亮剑", "Q", 314, 53, 111.)
 	h.shortcut("expression", FACES[expression], "E", 437, 53, 113.)
 	var index = app.wardrobe.fitted
-	var title = F.NAMES[index] if index >= 0 else "云行舟"
+	var title = (
+		app.game.ROBES[app.wardrobe.cloak]
+		if index >= app.wardrobe.BEYOND
+		else F.NAMES[index] if index >= 0 else "云行舟"
+	)
 	h.words(title, x, 53, 27, h.GOLD, h.BRUSH)
 	if fitting:
 		h.shortcut("previous_dress", "上款", "Z", h.width - 575, 53, 113.)

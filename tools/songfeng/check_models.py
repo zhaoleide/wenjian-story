@@ -195,8 +195,9 @@ def inspect(path):
     found = {n["name"] for n in doc["nodes"] if "mesh" in n}
     assert not LANDMARKS.get(path.stem, set()) - found, (path.stem, found)
     regional = path.stem.startswith("Set")
+    beyond = path.stem == "Beyond"
     fashion = path.stem.startswith("Look")
-    clothing = path.stem in ("Regalia", "Finery", "Travellers") or regional or fashion
+    clothing = path.stem in ("Regalia", "Finery", "Travellers") or regional or fashion or beyond
     required = {"POSITION", "NORMAL", "COLOR_0", "TEXCOORD_0", "TEXCOORD_1"}
     if clothing:
         player = (ROOT / "native/songfeng/art/jianxian.glb").read_bytes()
@@ -259,9 +260,14 @@ def inspect(path):
             assert found == {path.stem + name for name in garments}
             assert not doc.get("animations")
         else:
-            garments.update({"Realm" + str(r) for r in range(1, 5)})
+            if beyond:
+                garments = {"Beyond" + str(r) for r in range(5, 9)}
+                ceremonies = {"Mist", "Ember", "Crane", "Ascension"}
+            else:
+                garments.update({"Realm" + str(r) for r in range(1, 5)})
+                ceremonies = {"Lotus", "Phoenix", "Moon", "Sun"}
             assert found == garments, found ^ garments
-            assert {clip["name"] for clip in doc["animations"]} == {"Lotus", "Phoenix", "Moon", "Sun"}
+            assert {clip["name"] for clip in doc["animations"]} == ceremonies
             for clip in doc["animations"]:
                 targets = [c["target"] for c in clip["channels"]]
                 rotation = {doc["nodes"][c["node"]]["name"] for c in targets if c["path"] == "rotation"}
@@ -272,7 +278,7 @@ def inspect(path):
                     assert all(a < b for a, b in zip(times, times[1:]))
         assert all(n.get("skin") == 0 for n in doc["nodes"] if "mesh" in n)
         required = {"POSITION", "NORMAL", "COLOR_0", "WEIGHTS_0", "JOINTS_0"}
-    if fashion:
+    if fashion or beyond:
         required.add("TEXCOORD_0")
     triangle_count = 0
     facets = 0
@@ -281,7 +287,7 @@ def inspect(path):
             a = primitive["attributes"]
             if path.stem in BESTIARY:
                 facets += sum(round(brush * 16) == 15 for brush, _ in values(a["TEXCOORD_1"]))
-            if fashion:
+            if fashion or beyond:
                 # Palette roles must be discrete. All UVs are normalized after packing.
                 roles = set(tuple(row[:3]) for row in values(a["COLOR_0"]))
                 assert all(set(row) <= {0, 1} for row in roles)
@@ -293,7 +299,17 @@ def inspect(path):
                     for bone, weight in zip(indices, weights0)
                     if weight
                 }
-                if mesh["name"].endswith("Silk"):
+                if beyond:
+                    assert {
+                        "Head",
+                        "Train1",
+                        "Sash2L",
+                        "Ribbon1R",
+                        "PendantR",
+                        "ShoulderR",
+                        "ShoulderL",
+                    } <= used
+                if beyond or mesh["name"].endswith("Silk"):
                     assert {
                         "Hips",
                         "Spine",
@@ -324,6 +340,8 @@ def inspect(path):
             ]
             assert all(0 <= v < count for (v,) in values(primitive["indices"]))
             triangle_count += doc["accessors"][primitive["indices"]]["count"] // 3
+    if beyond:
+        assert 310000 <= triangle_count <= 490000 and size < 18 * 1048576
     if fashion:
         assert 45000 <= triangle_count <= 120000 and size < 4 * 1048576
     if path.stem in ("Islet", "Drummer", "Cinnabar", "Astrologer"):
@@ -352,6 +370,7 @@ if __name__ == "__main__":
         missing = (required | set(LANDMARKS)) - {s.stem for s in sources}
         assert not missing, missing
         sources.append(art / "Regalia.glb")
+        sources.append(art / "Beyond.glb")
         sources.append(art / "Finery.glb")
         sources.extend(art / "Silk" / f"Look{j}.glb" for j in range(8))
         sources.append(art / "Travellers.glb")

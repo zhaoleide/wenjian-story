@@ -109,7 +109,7 @@ func allowed(g, stage: int) -> bool:
 		stage >= 0
 		and stage < RUNS
 		and g.journal.cleared()
-		and g.realm == 4
+		and g.realm >= 4
 		and g.level >= 78
 		and stage <= highest()
 	)
@@ -159,7 +159,7 @@ func read(data: Dictionary, g, journal, w) -> bool:
 	for j in RUNS:
 		if (victories[j] > 0) != (best[j] > 0) or (j > 0 and victories[j] > 0 and victories[j - 1] == 0):
 			return false
-	if victories[0] > 0 and (not journal.cleared() or data.level < 78 or data.get("realm", 0) != 4):
+	if victories[0] > 0 and (not journal.cleared() or data.level < 78 or data.get("realm", 0) < 4):
 		return false
 	for i in PAGES:
 		if known(i) and not permitted(journal, w, i):

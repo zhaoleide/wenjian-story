@@ -3,6 +3,7 @@ extends RefCounted
 ## and the breakthrough panel can call fit() without touching player data.
 const REGALIA = preload("res://art/Regalia.glb")
 const INK = preload("res://shaders/ink.gdshader")
+const FROST = ["Locks", "Wisps", "Frostlocks", "Hairline"]
 const PART = ["Blade", "Ring", "Shawl", "Jade"]
 const GLEAM = [
 	Color(.053, .97, .367),
@@ -52,8 +53,82 @@ var looks = {}
 var tailoring = {}
 var saved = {}
 
+const BEYOND = 8
+const SILKS = [
+	["8bdbd0", "125369", "d8fff7", "ffda89", "45ffe0"],
+	["b61e37", "33142c", "f7874c", "ffbe63", "fc5451"],
+	["fff2d2", "213347", "87a8a0", "eabd76", "57e3d0"],
+	["473984", "151437", "b9a1f8", "e0edff", "61d9ff"]
+]
+var animation: AnimationPlayer
+
+
+func load_silks():
+	if looks.has(BEYOND):
+		return
+	var tray = load("res://art/Beyond.glb").instantiate()
+	var player = tray.find_child("AnimationPlayer", true, false)
+	animation.add_animation_library("Beyond", player.get_animation_library(""))
+	for i in 4:
+		var part = tray.find_child("Beyond" + str(i + 5), true, false)
+		var index = BEYOND + i
+		part.owner = null
+		part.get_parent().remove_child(part)
+		skeleton.add_child(part)
+		part.skeleton = NodePath("..")
+		part.extra_cull_margin = 2.1
+		part.hide()
+		var mat = ShaderMaterial.new()
+		mat.shader = MATERIAL
+		mat.set_shader_parameter("look", index)
+		mat.set_shader_parameter("stitches", load("res://art/Silk/Beyond%d.png" % (i + 5)))
+		for j in 5:
+			mat.set_shader_parameter(
+				["primary", "secondary", "lining", "thread", "jewel"][j], rgb(SILKS[i][j])
+			)
+		part.material_override = mat
+		tailoring[index] = mat
+		looks[index] = [part]
+	tray.free()
+
+
+func beyond(rank: int):
+	load_silks()
+	cover()
+	fitted = BEYOND + rank - 5
+	var mat = tailoring[fitted]
+	var palette = SILKS[rank - 5]
+	var shine = .0
+	# The three fitted accessories keep their own colours without clipping
+	# through a second pair of sleeves or a second train. Use the original
+	# palette every time so a fitting or a grade change never compounds.
+	for slot in range(1, 4):
+		var base = rgb(palette[[0, 3, 2, 4][slot]])
+		if worn[slot] >= 0:
+			var metal = vec(GLEAM[worn[slot]])
+			if styles[slot] > 0:
+				metal = metal.lerp(rgb(THREADS[styles[slot]]) * 1.34, .41)
+			base = base.lerp(metal, [.0, .263, .398, .529][slot])
+			if slot == 2:
+				shine = .061 * (worn[slot] + 1)
+		mat.set_shader_parameter(["", "thread", "lining", "jewel"][slot], base)
+	mat.set_shader_parameter("inlay", shine)
+	mat.set_shader_parameter("dusk", dusk)
+	looks[fitted][0].show()
+	plume.append(mat)
+
+
+func cover():
+	for name0 in HIDE:
+		saved[name0] = originals[name0].visible
+		originals[name0].hide()
+	for part in items.values():
+		if not String(part.name).contains("Blade"):
+			part.hide()
+
 
 func dress(rig: Skeleton3D, player: AnimationPlayer):
+	animation = player
 	for part in rig.get_children():
 		if part is MeshInstance3D:
 			originals[String(part.name)] = part
@@ -181,13 +256,14 @@ func fit(rank: int, tiers: Array, schools = [0, 0, 0, 0]):
 	# Large ceremonial collars and the sun mantle supply their own silhouette.
 	originals.CloudYoke.visible = rank == 0 and attire < 2
 	originals.SilkVeil.visible = rank < 3 and attire < 3
-	var sleeve = rgb(MANTLES[rank])
+	var tint_rank = mini(rank, 4)
+	var sleeve = rgb(MANTLES[tint_rank])
 	var dye = rgb(DYES[attire]) if attire >= 0 else sleeve
 	if styles[2] > 0 and attire >= 0:
 		var cloth = rgb(THREADS[styles[2]])
 		sleeve = cloth.lerp(sleeve, .26)
 		dye = cloth.lerp(dye, .23)
-	var glow = rgb(SILK[rank])
+	var glow = rgb(SILK[tint_rank])
 	for name0 in originals:
 		var mat = originals[name0].material_override
 		var mix0 = .0
@@ -207,16 +283,24 @@ func fit(rank: int, tiers: Array, schools = [0, 0, 0, 0]):
 				mix0 = .806 if rank > 0 or attire >= 0 else .0
 				accent = sleeve.lerp(dye, .32) if rank > 0 else dye
 			"Locks", "Wisps", "Frostlocks":
-				mix0 = [.0, .026, .083, .431, .814][rank]
+				mix0 = [.0, .026, .083, .431, .814, .067, .173, .282, .903][rank]
 				accent = [
 					Vector3.ZERO,
 					Vector3(.041, .07, .081),
 					Vector3(.141, .008, .022),
 					Vector3(.383, .291, .624),
-					Vector3(.966, .916, .806)
+					Vector3(.966, .916, .806),
+					Vector3(.028, .236, .211),
+					Vector3(.217, .043, .084),
+					Vector3(.116, .124, .201),
+					Vector3(.727, .732, 1.096)
 				][rank]
 		mat.set_shader_parameter("dye_ratio", mix0)
 		mat.set_shader_parameter("accent", accent)
+	for knot in FROST:
+		originals[knot].material_override.set_shader_parameter("silver", rank == 8)
+	if rank >= 5:
+		beyond(rank)
 	return colour
 
 
@@ -258,14 +342,10 @@ func costume(fashion, index: int, design: Array):
 	if not looks.has(index):
 		load_look(index)
 	clear_costume()
-	for name0 in HIDE:
-		saved[name0] = originals[name0].visible
-		originals[name0].hide()
-	for name0 in ["Locks", "Wisps", "Frostlocks"]:
+	cover()
+	for name0 in FROST:
 		originals[name0].material_override.set_shader_parameter("dye_ratio", .0)
-	for part in items.values():
-		if not String(part.name).contains("Blade"):
-			part.hide()
+		originals[name0].material_override.set_shader_parameter("silver", false)
 	var palette = fashion.palette(index, design)
 	var mat = tailoring[index]
 	for j in 5:

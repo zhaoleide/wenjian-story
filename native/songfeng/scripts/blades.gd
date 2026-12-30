@@ -343,6 +343,8 @@ func handle(e: Dictionary):
 	arts.simple = simple
 	var p = point(e.get("at", Vector2.ZERO))
 	match e.kind:
+		"mirror_ready", "mirror_enter", "mirror_cast", "mirror_turn", "lineage", "innate":
+			arts.meridian.emit(self, e, p)
 		"proc", "rune", "sunder", "fury", "stun", "land":
 			extras.handle(self, p, e)
 		"descent", "fall", "veil", "unseal", "omen", "stormbreak", "pursuit", "sigil", "aura", "aurahit":

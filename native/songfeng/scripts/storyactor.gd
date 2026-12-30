@@ -37,7 +37,7 @@ func setup(app, clips, is_senior):
 	if senior:
 		wardrobe.fit(0, [-1, -1, -1, -1])
 		wardrobe.costume(app.game.fashion, 4, [5, 12, 2, 1])
-		for part in ["Locks", "Wisps", "Frostlocks", "Hairline"]:
+		for part in wardrobe.FROST:
 			wardrobe.originals[part].material_override.set_shader_parameter("silver", true)
 		wardrobe.originals["Eyes"].material_override.set_shader_parameter("tint", Vector3(1.61, .81, .617))
 		wardrobe.originals["Face"].material_override.set_shader_parameter("tint", Vector3(.984, .954, .958))

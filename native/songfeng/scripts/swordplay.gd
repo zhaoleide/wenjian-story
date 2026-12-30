@@ -14,6 +14,7 @@ const FERN = Color(.22, 1.16, .639)
 const IVORY = Color(1.6, 1.43, .835)
 const ORCHID = Color(.727, .302, 1.316)
 const MAX_ACTIVE = 144
+var meridian = preload("res://scripts/meridian.gd").new()
 var impacts = preload("res://scripts/impacts.gd").new()
 var silk = paint(preload("res://shaders/silk_arc.gdshader"))
 var gust = paint(preload("res://shaders/spindrift.gdshader"))
@@ -256,12 +257,15 @@ func awakening(rank: int, yaw: float):
 	var face = Vector3.BACK.rotated(Vector3.UP, yaw)
 	var side = Vector3.RIGHT.rotated(Vector3.UP, yaw)
 	var backdrop = Vector3.UP * 1.275 - face * 1.226
-	var tint = [MINT, FERN, FIRE, ORCHID, GOLD][rank]
+	var tint = [MINT, FERN, FIRE, ORCHID, GOLD, MINT, FIRE, IVORY, ORCHID][rank]
 	sigil(Vector3.ZERO, 1.79, tint, 2.591, rank % 2 == 0, 1.03)
 	flecks(Vector3.ZERO, tint, 2., 1.382, 2.67, .44, 2.46)
 	flecks(Vector3.ZERO, Color(IVORY, .791), 1. if rank == 3 else 2., 1.812, 2.613, .306, 1.723, .383, true)
 	for i in 4:
 		flare(Vector3.UP * (.207 + .407 * i), tint, .59, .79, .453, float(i) * .87, .067 * i)
+	if rank >= 5:
+		meridian.awaken(self, rank - 5, face, side, backdrop)
+		return
 	match rank:
 		1:
 			# Two tiers of lotus petals unfurl, then the jade lights rise.
@@ -642,6 +646,19 @@ func advance(dt: float, cam: Camera3D):
 			"current", "downpour", "surge", "contact", "pulse_link", "slipstream":
 				# The first visible frame is also the one held on contact.
 				alpha = 1. - smoothstep(a.hold, 1., t)
+			"flying":
+				spot = a.birth.lerp(a.end, t) + Vector3.UP * (a.curve * sin(t * PI))
+				var heading = (a.end - a.birth) + Vector3.UP * (a.curve * PI * cos(t * PI))
+				basis0 = (
+					Basis.looking_at(heading.normalized(), Vector3.UP, true)
+					* Basis(Vector3.BACK, .143 * sin(PI * 2. * t))
+				)
+			"rainblade":
+				spot = a.birth.lerp(a.end, pow(t, 1.342))
+			"lotusblade":
+				var turn = Basis(Vector3.UP, 2.37 * t)
+				basis0 = turn * a.turn
+				spot = turn * a.birth * (1. + .749 * t) + Vector3.UP * .938 * pow(t, 3.)
 			"corona":
 				spot += a.turn.z * (.191 * sin(t * PI) + .379 * t * t * t)
 			"phoenix":

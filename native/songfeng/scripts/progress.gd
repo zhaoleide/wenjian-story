@@ -6,12 +6,12 @@ const RANKS = ["凡", "青", "玄", "绝", "仙"]
 const Treasures = preload("res://scripts/treasures.gd")
 const SETS = Treasures.CATALOGUE[0]
 const ITEM_COUNT = 200
-const REALMS = ["炼气", "筑基", "金丹", "元婴", "化神"]
-const ROBES = ["青玉行舟", "碧羽凌霄", "丹凤照夜", "月下霓裳", "金乌临世"]
-const LEVELS = [1, 3, 8, 16, 28]
-const DUTIES = ["松风初试", "竹海寻踪", "霞浦听潮", "九重问心"]
+const REALMS = ["炼气", "筑基", "金丹", "元婴", "化神", "炼虚", "合体", "大乘", "渡劫"]
+const ROBES = ["青玉行舟", "碧羽凌霄", "丹凤照夜", "月下霓裳", "金乌临世", "青霄听雨", "绛雪流霞", "太清鹤影", "紫极星阙"]
+const LEVELS = [1, 3, 8, 16, 28, 42, 60, 78, 96]
+const DUTIES = ["松风初试", "竹海寻踪", "霞浦听潮", "九重问心", "雷雨问心", "星火归身", "鹤游人间", "九霄渡劫"]
 const TARGETS = [0, 6, 8, 0]
-const REWARDS = [86, 188, 356, 888]
+const REWARDS = [86, 188, 356, 888, 1288, 1888, 2888, 3888]
 const MAX_SCORE = 550
 
 const Chronicle = preload("res://scripts/chronicle.gd")
@@ -32,6 +32,8 @@ const Awakening = preload("res://scripts/awakening.gd")
 var awakening = Awakening.new()
 const Hunts = preload("res://scripts/hunts.gd")
 var hunts = Hunts.new()
+const Ascent = preload("res://scripts/ascension.gd")
+var ascent = Ascent.new()
 var hp: int
 var level = 1
 var xp = 0
@@ -159,7 +161,9 @@ func quest_hit(zone: int, leader: bool):
 
 
 func ready() -> bool:
-	if realm >= 4 or level < LEVELS[realm + 1] or not quest_boss:
+	if realm >= 4:
+		return realm < 8 and ascent.wins[realm - 4] > 0 and ascent.allowed(self, realm - 4)
+	if level < LEVELS[realm + 1] or not quest_boss:
 		return false
 	if realm == 1 and (relics & 1) == 0:
 		return false
@@ -185,6 +189,9 @@ func promote() -> bool:
 	var reward = REWARDS[realm]
 	realm += 1
 	robe_override = -1
+	if realm >= 5:
+		fashion.remove()
+		awakening.current = -1
 	funds += reward
 	hp = max_health()
 	quest_count = 0
@@ -406,6 +413,7 @@ func snapshot() -> Dictionary:
 		"story": story.snapshot(),
 		"awakening": awakening.snapshot(pickups),
 		"hunts": hunts.snapshot(),
+		"ascent": ascent.snapshot(),
 		"families": styles,
 		"marks": traits,
 		"seals": seals.duplicate(),
@@ -486,7 +494,7 @@ func restore(data: Dictionary) -> bool:
 		for k in ["realm", "quest_count", "relics", "realm_mask", "dungeon_wins", "record"]:
 			if not number(data.get(k)) or data[k] < 0:
 				return false
-		if data.realm > 4 or not data.get("quest_boss") is bool:
+		if data.realm >= REALMS.size() or not data.get("quest_boss") is bool:
 			return false
 		var appearance = data.get("robe", data.realm)
 		if not number(appearance) or appearance < 0 or appearance > data.realm:
@@ -535,6 +543,10 @@ func restore(data: Dictionary) -> bool:
 	var contracts = Hunts.new()
 	if not contracts.read(data, self):
 		return false
+	var path = Ascent.new()
+	if not path.read(data, self, chapter, contracts, tale):
+		return false
+	ascent = path
 	hunts = contracts
 	awakening = schools
 	story = tale
@@ -606,7 +618,15 @@ func make_score(rank: int, family = 0) -> int:
 
 
 func craft(slot: int, rank: int, family = 0) -> bool:
-	if slot < 0 or slot > 3 or rank < 0 or rank > realm or family < 0 or family >= seals.size():
+	if (
+		slot < 0
+		or slot > 3
+		or rank < 0
+		or rank > realm
+		or rank >= RANKS.size()
+		or family < 0
+		or family >= seals.size()
+	):
 		return false
 	if (
 		realm < Treasures.REALMS[family]

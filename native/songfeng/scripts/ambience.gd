@@ -41,7 +41,11 @@ const FOLEY = [
 	"conch",
 	"drum",
 	"sunbird",
-	"orbit"
+	"orbit",
+	"raincut",
+	"blossom",
+	"windfeather",
+	"stormseal"
 ]
 var day: AudioStreamPlayer
 var battle: AudioStreamPlayer
@@ -201,6 +205,25 @@ func contact(e: Dictionary):
 
 func handle(e: Dictionary):
 	match e.kind:
+		"mirror_ready":
+			play(["sleet", "blossom", "quills", "gather"][e.index], .234, .893)
+		"mirror_turn":
+			play("tension", .384, .749)
+			play(["raincut", "blossom", "windfeather", "stormseal"][e.index], .336, .784)
+		"mirror_cast":
+			play(["raincut", "cinder", "airbreak", "peal"][e.index], .309, .938)
+		"lineage":
+			if e.index != 3:
+				play(["raincut", "blossom", "windfeather"][e.index], .235)
+		"innate":
+			if e.index == 2:
+				play("clash", .186, 1.123 - .071 * e.beat)
+			if e.index == 3:
+				play(
+					"stormseal" if e.beat == 2 else "snap",
+					.276 if e.beat == 2 else .183,
+					1.213 - .163 * e.beat
+				)
 		"omen":
 			play(["conch", "drum", "sunbird", "orbit"][e.index], .426, .961 + .121 * e.phase)
 		"stormbreak":

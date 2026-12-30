@@ -146,6 +146,10 @@ func struck(event: Dictionary):
 			gleam *= 1.021 if event.critical else .689
 
 
+func hour(amount):
+	mat.set_shader_parameter("dusk", amount)
+
+
 func flash(dt: float):
 	if scorch > 0.:
 		scorch = maxf(.0, scorch - dt * 2.821)

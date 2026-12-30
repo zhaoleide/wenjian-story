@@ -2,6 +2,7 @@ extends Node3D
 const Atlas = preload("res://scripts/atlas.gd")
 const Painting = preload("res://scripts/painting.gd")
 const Trial = preload("res://scripts/trial.gd")
+const Reflection = preload("res://scripts/reflection.gd")
 const Puppet = preload("res://scripts/spirits.gd")
 const HUD = preload("res://scripts/hud.gd")
 const Album = preload("res://scripts/save.gd")
@@ -41,6 +42,7 @@ var campaign = {}
 var archives = preload("res://scripts/archives.gd").new()
 var actors = Node3D.new()
 var stagecraft
+var introduction = preload("res://scripts/introduction.gd").new()
 var procession = preload("res://scripts/wishes.gd").new()
 var people = preload("res://scripts/travellers.gd").new()
 var companion = preload("res://scripts/familiar.gd").new()
@@ -189,7 +191,7 @@ func lighting(amount: float):
 	for dye in hero_dyes:
 		dye.set_shader_parameter("dusk", amount)
 	for foe in living.values():
-		foe.mat.set_shader_parameter("dusk", amount)
+		foe.hour(amount)
 
 
 func render_scale(actual: Vector2i, q: int, portrait: bool) -> float:
@@ -282,7 +284,17 @@ func depart():
 	blades.circle(blades.point(game.pos), 2.164, blades.FILIGREE, 1.23)
 
 
-func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, challenge = -1, hunt = -1):
+func start(
+	automatic: bool,
+	site = 0,
+	arrival = Vector2.INF,
+	touring = false,
+	challenge = -1,
+	hunt = -1,
+	mirror = -1
+):
+	if mirror != -1 and not game.can_duel(mirror, site, challenge, touring, arrival, hunt):
+		return
 	if hunt != -1 and not game.can_join(hunt, site, challenge, touring, arrival):
 		return
 	if challenge != -1 and (site != 14 or touring or not game.story.allowed(game, challenge)):
@@ -290,7 +302,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, ch
 	if not Atlas.can_enter(site, game):
 		return
 	clean_world()
-	game.start(automatic, site, arrival, touring, challenge, hunt)
+	game.start(automatic, site, arrival, touring, challenge, hunt, mirror)
 	actors.position = Atlas.ORIGINS[site]
 	blades.position = actors.position
 	blades.district = site
@@ -305,6 +317,10 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, ch
 	if profile.options.distance > 0.:
 		camera.desired = profile.options.distance
 		camera.radius = camera.desired
+	elif game.duel.active():
+		camera.desired = 9.73
+		camera.radius = camera.desired
+		camera.pitch = .241
 	elif game.incursion.active():
 		camera.desired = 14.389 if hunt >= 3 else 13.428
 		camera.radius = camera.desired
@@ -322,6 +338,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, ch
 
 
 func clean_world():
+	introduction.finish(self)
 	land.tracks.reset()
 	land.rain.clear_wake()
 	land.rain.dragon.reset()
@@ -364,6 +381,8 @@ func home():
 	game.vault.reset(0)
 	game.rite.reset(-1, game.story.prize)
 	game.incursion.reset(-1)
+	game.duel.reset(-1)
+	game.lineage.reset()
 	game.hunts.reset()
 	game.boss = null
 	game.hazards.clear()
@@ -433,20 +452,25 @@ func scenic_step(delta: int):
 	start(auto_mode, target)
 
 
-func storm_trial(site: int, scenic = false, disaster = false):
+func storm_trial(site: int, scenic = false, disaster = false, mirrors = false):
 	if mode == "home":
 		campaign = {
-			"game": game, "profile": profile, "ledger": ledger, "scenic": scenic, "disaster": disaster
+			"game": game,
+			"profile": profile,
+			"ledger": ledger,
+			"scenic": scenic,
+			"disaster": disaster,
+			"mirrors": mirrors
 		}
 		var guest = Album.new()
 		guest.allow = false
 		guest.options = profile.options.duplicate()
 		var visitor = Trial.new()
-		visitor.level = 96 if disaster else 90 if scenic else 48
+		visitor.level = 99 if mirrors else 96 if disaster else 90 if scenic else 48
 		if disaster:
 			visitor.hunts.clock = visitor.Hunts.STEP
 			visitor.hunts.exhibition = true
-		if scenic or disaster:
+		if scenic or disaster or mirrors:
 			for district in Atlas.CAMPAIGN:
 				visitor.journal.wins[district] = 1
 			visitor.realm_mask = 32767
@@ -455,8 +479,17 @@ func storm_trial(site: int, scenic = false, disaster = false):
 		visitor.wild.finds[Atlas.FOREST] |= 1 << Atlas.Country.KING
 		visitor.wild.silk = Trial.Fashion.COSTS[3]
 		visitor.fashion.wear(visitor, 3, Trial.Fashion.FRESH)
-		hud.schools.visitor(visitor, site, 396 if disaster else 174)
-		if disaster:
+		hud.schools.visitor(visitor, site, 396 if mirrors or disaster else 174)
+		if mirrors:
+			# Import campaign achievements only into this disposable profile.
+			# The four duels and confirmations still use the normal rules.
+			for i in 6:
+				visitor.hunts.score(visitor, i, 360 + i * 25)
+			visitor.hunts.equip(1)
+			visitor.story.score(0, 476)
+			visitor.fashion.remove()
+			visitor.awakening.current = -1
+		elif disaster:
 			visitor.awakening.load_build(visitor, 1)
 			visitor.awakening.order.clear()
 		elif scenic:
@@ -464,10 +497,19 @@ func storm_trial(site: int, scenic = false, disaster = false):
 		install(visitor, guest, Ledger.new())
 	elif mode != "play" or campaign.is_empty() or game.zone == site:
 		return
-	if disaster:
+	if mirrors:
+		challenge(0, true)
+	elif disaster:
 		start(true, game.hunts.site(1), Vector2.INF, false, -1, 1)
 	else:
 		start(game.auto_hunt, site)
+
+
+func challenge(i: int, automatic: bool):
+	if not game.ascent.allowed(game, i):
+		return
+	start(automatic, game.Ascent.SITES[i], Vector2.INF, false, -1, -1, i)
+	introduction.begin(self)
 
 
 func open_panel(panel: String, tab = "gear"):
@@ -608,7 +650,7 @@ func lift(port = -1, instant = false):
 
 func arrive(site: int, p: Vector2, instant = false):
 	var same = (
-		not game.incursion.active()
+		not game.isolated()
 		and return_mode == "play"
 		and site == game.zone
 		and game.journal.ordeal == travel_ordeal
@@ -623,6 +665,7 @@ func arrive(site: int, p: Vector2, instant = false):
 	game.set_ordeal(travel_ordeal)
 	if same:
 		game.thunder.reset()
+		game.lineage.pending.clear()
 		blades.clear_storm()
 		game.patrol.stop()
 		game.pos = game.border(p)
@@ -664,6 +707,10 @@ func smith() -> bool:
 
 
 func tap(id: String):
+	if introduction.active():
+		introduction.finish(self)
+		if id == "skip":
+			return
 	if id == "" or id == "block":
 		return
 	if not KINDS.has(id):
@@ -701,7 +748,19 @@ func tap(id: String):
 	if mode == "gear" and hud.book.receive(id):
 		hud.queue_redraw()
 		return
+	if mode == "play" and id.begins_with("innate"):
+		var rank = int(id.right(1)) + 5
+		if rank <= game.realm:
+			open_panel("gear", "realm")
+			hud.book.receive("form" + str(rank))
+		return
 	match id:
+		"claim":
+			if game.duel.active() and game.result:
+				open_panel("gear", "realm")
+		"mirrors":
+			if mode == "home":
+				storm_trial(7, false, false, true)
 		"disaster":
 			if mode == "home":
 				storm_trial(7, false, true)
@@ -781,7 +840,7 @@ func tap(id: String):
 			if mode == "map" and Atlas.open(next_port, game):
 				lift(next_port)
 		"visit":
-			if mode == "play" and game.zone in Atlas.FIELDS and not game.incursion.active():
+			if mode == "play" and game.zone in Atlas.FIELDS and not game.isolated():
 				open_panel("explore")
 				hud.survey.open(game)
 			elif mode == "play" and smith():
@@ -790,7 +849,15 @@ func tap(id: String):
 				game.retry()
 		"mission":
 			var chapter = game.story.mission(game)
-			if chapter > 0:
+			if (
+				game.duel.active()
+				or (
+					game.realm >= 4
+					and (game.ready() or (chapter == 0 and game.ascent.allowed(game, game.realm - 4)))
+				)
+			):
+				open_panel("gear", "realm")
+			elif chapter > 0:
 				open_panel("story")
 				hud.folio.choose_tab(game, chapter)
 			elif game.ready() or (game.realm < 4 and Atlas.next_stop(game) == Atlas.port(game.zone)):
@@ -902,6 +969,10 @@ func _input(e):
 		if e.meta_pressed or e.ctrl_pressed:
 			return
 		var key = e.physical_keycode if e.physical_keycode != 0 else e.keycode
+		if introduction.active():
+			introduction.finish(self)
+			if key in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE, KEY_SPACE]:
+				return
 		if mode in ["play", "soar", "flight"]:
 			if key in [KEY_0, KEY_KP_0]:
 				if mode == "play":
@@ -915,6 +986,19 @@ func _input(e):
 			if key in [KEY_MINUS, KEY_KP_SUBTRACT, KEY_EQUAL, KEY_PLUS, KEY_KP_ADD]:
 				zoom(.205 if key in [KEY_MINUS, KEY_KP_SUBTRACT] else -.205)
 				return
+		if mode == "gear" and hud.book.page == "realm" and key in [KEY_U, KEY_ENTER, KEY_KP_ENTER]:
+			if hud.book.shine > .0:
+				return
+			if game.ready() and key != KEY_U:
+				tap("ascend")
+			elif game.ascent.allowed(game, game.realm - 4) and not game.ready():
+				tap("duel_auto" if key == KEY_U else "duel")
+			elif key != KEY_U:
+				tap("back")
+			return
+		if mode == "play" and key in [KEY_ENTER, KEY_KP_ENTER] and game.duel.active() and game.result:
+			tap("realm")
+			return
 		if mode == "gear" and hud.book.page == "fashion" and key == KEY_T:
 			tap("portrait")
 			return
@@ -927,11 +1011,13 @@ func _input(e):
 		if key == KEY_F5 and mode in ["home", "play", "map"]:
 			tap("hunts")
 			return
-		if mode == "home" and key in [KEY_1, KEY_2, KEY_3, KEY_4]:
-			tap(["stormfield", "stormvault", "scenic", "disaster"][key - KEY_1])
+		if mode == "home" and key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]:
+			tap(["stormfield", "stormvault", "scenic", "disaster", "mirrors"][key - KEY_1])
 			return
 		if mode == "play" and not campaign.is_empty() and key in [KEY_LEFT, KEY_RIGHT]:
-			if campaign.get("disaster", false):
+			if campaign.get("mirrors", false):
+				tap("realm")
+			elif campaign.get("disaster", false):
 				tap("hunts")
 			elif campaign.get("scenic", false):
 				scenic_step(-1 if key == KEY_LEFT else 1)
@@ -1103,7 +1189,11 @@ func _input(e):
 			if key == KEY_C:
 				tap("chase")
 		elif key == KEY_ENTER:
-			tap("ascend" if mode == "gear" and hud.book.page == "realm" and game.ready() else "back")
+			tap("back")
+	if introduction.active() and e is InputEventMouseButton:
+		if e.pressed:
+			introduction.finish(self)
+		return
 	if e is InputEventMouseButton:
 		var b = e.button_index
 		if b == MOUSE_BUTTON_WHEEL_DOWN or b == MOUSE_BUTTON_WHEEL_UP:
@@ -1336,11 +1426,7 @@ func sync(dt: float):
 				update_attire()
 				dirty = true
 			"verdict", "gear", "level", "break":
-				if (
-					event.kind == "verdict"
-					and event.won
-					and (game.rite.active() or game.incursion.active())
-				):
+				if event.kind == "verdict" and event.won and (game.rite.active() or game.isolated()):
 					profile.write(game)
 				if event.kind == "gear" and event.improved:
 					update_attire()
@@ -1352,7 +1438,7 @@ func sync(dt: float):
 	game.events.clear()
 	for spirit in game.foes:
 		if not living.has(spirit.id):
-			var puppet = Puppet.new()
+			var puppet = Reflection.new() if spirit.mirror >= 0 else Puppet.new()
 			actors.add_child(puppet)
 			puppet.setup(spirit, land, blades)
 			living[spirit.id] = puppet
@@ -1387,6 +1473,16 @@ func _process(raw: float):
 
 func simulate(dt: float, move = Vector2.ZERO, holding = false, vertical = .0):
 	elapsed += dt
+	if introduction.active():
+		if move.length_squared() > .01 or holding:
+			introduction.finish(self)
+		else:
+			age += dt
+			land.wind(age)
+			introduction.advance(self, dt)
+			song.tick(dt, false, false)
+			hud.tick(dt)
+			return
 	var goal = 1. if profile.options.night else 0.
 	if game.rite.active() and mode == "play":
 		goal = maxf(goal, .764 + .118 * game.rite.phase)

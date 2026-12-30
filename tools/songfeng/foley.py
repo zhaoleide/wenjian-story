@@ -501,4 +501,33 @@ save(
     0.682,
 )
 
+# Four short material gestures. The follow-up swings and the thunder tail
+# are triggered at collision by the game, even if time slows during a strike.
+t = clock(0.646)
+spray = noise(t, 717, 6547) * (arc(t, 0.104, 0.083) + 0.761 * arc(t, 0.272, 0.074))
+slice_wind = noise(t, 126, 743) * (arc(t, 0.081, 0.056) + arc(t, 0.242, 0.058))
+save("raincut", spray * 0.415 + slice_wind * 0.612 + strike(t, 1038, 0.081) * 0.12, 0.36)
+t = clock(0.939)
+flame = noise(t, 83, 396) * arc(t, 0.223, 0.158) + noise(t, 934, 3876) * arc(t, 0.308, 0.244) * 0.413
+for i in range(16):
+    flame += noise(t, 972, 7217) * arc(t, rng.uniform(0.05, 0.674), rng.uniform(0.001, 0.009)) * 0.236
+save("blossom", flame + 0.867 * thud(t, 127.0, 48.0, 11.0) * arc(t, 0.201, 0.094), 0.33)
+t = clock(0.841)
+flutter = noise(t, 263, 4511) * 0.267 + noise(t, 89, 597) * 0.613
+wing = flutter * (arc(t, 0.126, 0.092) + arc(t, 0.378, 0.115) * 0.607)
+save(
+    "windfeather",
+    wing + strike(t, 814, 0.21) * 0.216 + noise(t, 3553, 10587) * arc(t, 0.223, 0.138) * 0.134,
+    0.338,
+)
+t = clock(1.269)
+air = noise(t, 39, 171) * np.exp(-3.62 * t) + 0.28 * noise(t, 472, 1741) * arc(t, 0.168, 0.186)
+tear = noise(t, 640, 7342) * np.exp(-51.0 * t)
+ground = thud(t, 196.0, 56.0, 42.0) * np.exp(-7.7 * t)
+save(
+    "stormseal",
+    air * 0.683 + tear * 0.75 + ground * 1.236 + noise(t, 42, 191) * arc(t, 0.41, 0.291) * 0.41,
+    0.513,
+)
+
 print("Foley", len(list(DEST.glob("*.wav"))), "sounds")

@@ -300,7 +300,7 @@ def boots(p, k):
         )
 
 
-def sleeves(p, k):
+def sleeves(p, k, *, free_wrist=False):
     for d, side in SIDES:
         cuff = [0, 0.076, 0.022, 0, 0.128, 0.061][k]
         rows = [
@@ -371,6 +371,12 @@ def sleeves(p, k):
                     13,
                 )
         end = [0.42, 0.898, 0.94, 0.314, 0.96, 0.786][k] - (0.072 * d if k == 3 else 0)
+
+        # A raised, palm-out gesture needs a little more clearance than the
+        # resting costumes. Preserve the bell flare at the trailing edge.
+        if free_wrist and d > 0 and k in (1, 4):
+            end = min(end, 0.79 if k == 4 else 0.81)
+            cuff *= 0.846
 
         def outer(u, v):
             return sleeve(u, v * end, True)

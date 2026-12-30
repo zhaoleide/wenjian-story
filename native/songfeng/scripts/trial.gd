@@ -58,6 +58,7 @@ class Spirit:
 	var vessel = false
 	var keeper = false
 	var guardian = -1
+	var mirror = -1
 	var beacon = false
 	var veiled = false
 
@@ -104,6 +105,8 @@ class Spirit:
 		return 4. * f * (1. - f) * (.74 if species == 3 else .947)
 
 	func size() -> float:
+		if mirror >= 0:
+			return 1.119
 		if guardian >= 0:
 			return [1.79, 1.764, 1.432, 1.816][guardian]
 		if keeper:
@@ -117,6 +120,8 @@ class Spirit:
 		return [.781 if district == 2 else .842, .914, 1., 1.118, 1.096][species]
 
 	func rig() -> String:
+		if mirror >= 0:
+			return "mirror"
 		if guardian >= 0:
 			return "guardian"
 		if keeper:
@@ -126,6 +131,8 @@ class Spirit:
 		return Atlas.models[skin()][species][1]
 
 	func chest_height() -> float:
+		if mirror >= 0:
+			return 1.166 * size()
 		if guardian >= 0:
 			return [1.13, 1.551, 1.971, 2.168][guardian] * size()
 		match rig():
@@ -138,6 +145,8 @@ class Spirit:
 		return (1.094 if district == 1 else .936) * size()
 
 	func label_height() -> float:
+		if mirror >= 0:
+			return 2.276 * size()
 		if guardian >= 0:
 			return [3.863, 3.936, 4.851, 4.863][guardian] * size()
 		match rig():
@@ -150,6 +159,8 @@ class Spirit:
 		return (2.629 if district == 1 or district == 8 else 2.147) * size()
 
 	func body() -> float:
+		if mirror >= 0:
+			return .568
 		if guardian >= 0:
 			return [2.059, 1.871, 1.35, 1.418][guardian]
 		return [.546, .474, 1.052, .716, .619][species]
@@ -161,6 +172,8 @@ var returns: Array[Dictionary] = []
 var cooldowns = []
 var thunder = Thunder.new()
 var vault = preload("res://scripts/vault.gd").new()
+var lineage = preload("res://scripts/lineage.gd").new()
+var duel = preload("res://scripts/duel.gd").new()
 var incursion = preload("res://scripts/incursion.gd").new()
 var rite = preload("res://scripts/rite.gd").new()
 var shield = 0
@@ -246,11 +259,17 @@ func tier() -> int:
 	return field_tier + wild.bonus()
 
 
+func isolated() -> bool:
+	return incursion.active() or duel.active()
+
+
 func dungeon() -> bool:
-	return incursion.active() or Atlas.dungeon(zone)
+	return isolated() or Atlas.dungeon(zone)
 
 
 func title(kind: int) -> String:
+	if duel.active():
+		return Ascent.TITLES[duel.index]
 	if incursion.active():
 		return (
 			Hunts.TITLES[incursion.current()] if kind == QUEEN else incursion.MINIONS[incursion.current()]
@@ -277,6 +296,8 @@ func threshold() -> int:
 
 
 func time_limit() -> float:
+	if duel.active():
+		return Ascent.LIMITS[duel.index]
 	if incursion.active():
 		return Hunts.LIMITS[incursion.index]
 	return Story.LIMIT * .1 if rite.active() else float(Atlas.TRIAL_SECONDS[zone])
@@ -292,7 +313,28 @@ func can_join(hunt, site, challenge, touring, arrival) -> bool:
 	)
 
 
-func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, challenge = -1, hunt = -1):
+func can_duel(i, site, challenge, touring, arrival, hunt) -> bool:
+	return (
+		challenge == -1
+		and hunt == -1
+		and not touring
+		and arrival == Vector2.INF
+		and ascent.allowed(self, i)
+		and Ascent.SITES[i] == site
+	)
+
+
+func start(
+	automatic: bool,
+	site = 0,
+	arrival = Vector2.INF,
+	touring = false,
+	challenge = -1,
+	hunt = -1,
+	mirror = -1
+):
+	if mirror != -1 and not can_duel(mirror, site, challenge, touring, arrival, hunt):
+		return false
 	if hunt != -1 and not can_join(hunt, site, challenge, touring, arrival):
 		return false
 	if challenge != -1 and (site != 14 or touring or not story.allowed(self, challenge)):
@@ -311,7 +353,9 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, ch
 	vault.reset(zone)
 	rite.reset(challenge, story.prize)
 	incursion.reset(hunt)
+	duel.reset(mirror)
 	hunts.reset()
+	lineage.reset()
 	wild.reset()
 	realm_mask |= 1 << zone
 	time_left = time_limit()
@@ -361,7 +405,7 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, ch
 	if zone == 4:
 		find_marks()
 		return true
-	if zone in Atlas.FIELDS and not incursion.active():
+	if zone in Atlas.FIELDS and not isolated():
 		find_marks()
 		if arrival != Vector2.INF:
 			wild.landing(self)
@@ -374,6 +418,9 @@ func start(automatic: bool, site = 0, arrival = Vector2.INF, touring = false, ch
 
 
 func seed_wave():
+	if duel.active():
+		duel.seed(self)
+		return
 	if incursion.active():
 		incursion.seed(self)
 		return
@@ -394,6 +441,8 @@ func prepare_wave():
 
 
 func encounter_level() -> int:
+	if duel.active():
+		return LEVELS[duel.index + 5]
 	if incursion.active():
 		return incursion.level(self)
 	if rite.active():
@@ -432,6 +481,7 @@ func retry():
 	runes.reset()
 	awakening.reset()
 	hunts.reset()
+	lineage.reset()
 	attempt += 1
 	wave += 1
 	time_left = time_limit()
@@ -456,6 +506,7 @@ func conclude(won: bool):
 	if result != 0:
 		return
 	thunder.reset()
+	lineage.reset()
 	result = 1 if won else -1
 	if vault.stage >= 0:
 		vault.stage = 3
@@ -463,7 +514,11 @@ func conclude(won: bool):
 		patrol.finish(false)
 	var elapsed0 = clampi(ceili((time_limit() - time_left) * 10.), 1, int(time_limit() * 10.))
 	var jade = 136 + Atlas.LEVEL[zone] * 4 if won else 0
-	if incursion.active():
+	if duel.active():
+		jade = 210 + duel.index * 150 if won else 0
+		funds += jade
+		duel.finish(self, elapsed0, won)
+	elif incursion.active():
 		jade = (160 + incursion.index * 93) if won else 0
 		funds += jade
 		incursion.finish(self, elapsed0, won)
@@ -502,7 +557,7 @@ func conclude(won: bool):
 
 
 func border(p: Vector2) -> Vector2:
-	if incursion.active() and zone in Atlas.FIELDS:
+	if isolated() and zone in Atlas.FIELDS:
 		p = p.limit_length(19.8)
 	return p.limit_length(LIMIT) if zone == 0 else Atlas.bound(zone, p)
 
@@ -675,7 +730,7 @@ func set_auto(value: bool):
 	wild.cancel()
 	awakening.current = -1
 	auto_hunt = value and zone != 4
-	if auto_hunt and zone in Atlas.FIELDS and not incursion.active():
+	if auto_hunt and zone in Atlas.FIELDS and not isolated():
 		wild.resume(self)
 	if not auto_hunt:
 		patrol.stop()
@@ -685,6 +740,8 @@ func set_auto(value: bool):
 
 
 func learned(rank: int) -> String:
+	if rank >= 5 and rank < REALMS.size():
+		return Ascent.ARTS[rank - 5]
 	var list = PackedStringArray()
 	for i in SKILLS.size():
 		if Cultivation.GATES[i] == rank:
@@ -800,6 +857,8 @@ func cast(slot: int):
 		immune = .531 if arts.paths[slot] == 1 else .368
 		glide = face if dodge_vector.is_zero_approx() else dodge_vector
 		face = glide
+	if realm >= 5 and slot in [4, Thunder.DASH]:
+		lineage.prompt(self, 0, target)
 	running = false
 	events.append(
 		{
@@ -853,6 +912,7 @@ func can_hit(s: Spirit) -> bool:
 		s.hp > 0
 		and not s.veiled
 		and (s.guardian < 0 or s.hp > incursion.floor_hp(s))
+		and (s.mirror < 0 or s.hp > duel.floor_hp(s))
 		and (not s.keeper or s.hp > rite.floor_hp(s))
 	)
 
@@ -883,6 +943,8 @@ func hit(
 		mult *= .68
 	var crit = random.randf() < lucky()
 	var amount = roundi(attack() * mult * random.randf_range(.922, 1.09) * (1.73 if crit else 1.))
+	if spirit.mirror >= 0:
+		amount = mini(amount, spirit.hp - duel.floor_hp(spirit))
 	if spirit.guardian >= 0:
 		amount = mini(amount, spirit.hp - incursion.floor_hp(spirit))
 	if spirit.keeper:
@@ -925,6 +987,8 @@ func hit(
 		}
 	)
 	var contact: Dictionary = events.back()
+	if realm >= 6 and source >= 0 and beat >= 0:
+		lineage.contact(self, spirit, discharge)
 	if source >= 0 and hunts.equipped > 0:
 		hunts.contact(self, contact)
 	if awakening.style and source >= 0:
@@ -1057,10 +1121,10 @@ func fell(s: Spirit):
 		return
 	var big = s.species == QUEEN
 	kills += 1
-	if not incursion.active() and not s.keeper and not (big and wild.special()):
+	if not isolated() and not s.keeper and not (big and wild.special()):
 		quest_hit(zone, big)
 	sessions += 1
-	if not incursion.active() and not s.keeper and not (big and wild.special()):
+	if not isolated() and not s.keeper and not (big and wild.special()):
 		journal.encounters[zone * 5 + s.species] += 1
 	var gain = Spoils.experience(self, s.species)
 	for i in 2:
@@ -1094,6 +1158,11 @@ func fell(s: Spirit):
 	else:
 		Spoils.award(self, s)
 	runes.reward(self, s)
+	if duel.active():
+		boss = null
+		hazards.clear()
+		next_gate = 1.
+		return
 	if incursion.active():
 		incursion.fell(self, s)
 		return
@@ -1159,7 +1228,7 @@ func grant(kind: String, shards: int, dust0: int, jade: int):
 
 
 func hurt(amount: int):
-	if immune > 0. or revive > 0.:
+	if amount <= 0 or immune > 0. or revive > 0.:
 		return
 	idle_time = 0.
 	var n = maxi(1, roundi(amount * (1. - defense())))
@@ -1183,6 +1252,7 @@ func hurt(amount: int):
 		hunts.protect(self)
 		runes.on_wound(self)
 	if hp == 0:
+		lineage.pending.clear()
 		incursion.pursuit = .0
 		thunder.reset()
 		revive = 1.776
@@ -1320,12 +1390,32 @@ func resolve_hazards(dt: float):
 			else:
 				hurt(
 					(
-						incursion.damage()
-						if incursion.active()
-						else roundi(
-							(
-								[0., 57., 67., 92., 0., 71., 79., 85., 88., 91., 84., 91., 99., 111., 122.][zone]
-								* (1. + minf(.114 * (tier() - 1), 12.))
+						duel.damage()
+						if duel.active()
+						else (
+							incursion.damage()
+							if incursion.active()
+							else roundi(
+								(
+									[
+										0.,
+										57.,
+										67.,
+										92.,
+										0.,
+										71.,
+										79.,
+										85.,
+										88.,
+										91.,
+										84.,
+										91.,
+										99.,
+										111.,
+										122.
+									][zone]
+									* (1. + minf(.114 * (tier() - 1), 12.))
+								)
 							)
 						)
 					)
@@ -1360,6 +1450,9 @@ func enemy_ai(s: Spirit, dt: float):
 		s.frost = maxf(0., s.frost - dt)
 		return
 	if Pressure.advance(self, s, dt):
+		return
+	if s.mirror >= 0:
+		duel.ai(self, s, dt)
 		return
 	if s.guardian >= 0:
 		incursion.ai(self, s, dt)
@@ -1686,9 +1779,9 @@ func tick(dt: float, move: Vector2, holding: bool):
 				return
 	clock += dt
 	# The story's final duels use a separate clock and leave the world on hold.
-	if zone != 4 and not rite.active() and (not result or auto_hunt):
+	if zone != 4 and not rite.active() and not duel.active() and (not result or auto_hunt):
 		hunts.advance(self, dt)
-	if zone in Atlas.FIELDS and not incursion.active():
+	if zone in Atlas.FIELDS and not isolated():
 		wild.tick(self, dt)
 	if dungeon():
 		if result:
@@ -1720,7 +1813,7 @@ func tick(dt: float, move: Vector2, holding: bool):
 		if revive == 0.:
 			pos = (
 				Vector2(.0, 7.4)
-				if incursion.active()
+				if isolated()
 				else (wild.anchor(self) if wild.camp > 0 else Atlas.stop(zone))
 			)
 			hp = max_health()
@@ -1744,14 +1837,16 @@ func tick(dt: float, move: Vector2, holding: bool):
 		runes.tick(self)
 		if hunts.equipped >= 0:
 			hunts.pulse(self, dt)
+		if realm >= 5:
+			lineage.tick(self, dt)
 		companion(dt)
-		if zone in Atlas.FIELDS:
+		if zone in Atlas.FIELDS and not isolated():
 			pos = border(wild.constrain(self, pos + force * dt))
 		else:
 			pos = border(pos + force * dt)
-		if not incursion.active() and (zone in Atlas.FIELDS or zone == 4):
+		if not isolated() and (zone in Atlas.FIELDS or zone == 4):
 			find_marks()
-		if zone in Atlas.FIELDS and not incursion.active():
+		if zone in Atlas.FIELDS and not isolated():
 			wild.look(self)
 		force = force.lerp(Vector2.ZERO, minf(dt * 10.446, 1.))
 	if zone == 12:
@@ -1766,6 +1861,8 @@ func tick(dt: float, move: Vector2, holding: bool):
 			foes.remove_at(i)
 	if rite.active():
 		rite.tick(self, dt)
+	if duel.active():
+		duel.tick(self, dt)
 	if incursion.active():
 		incursion.tick(self, dt)
 	avoid(dt)

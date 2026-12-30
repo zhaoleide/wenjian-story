@@ -14,6 +14,7 @@ uniform vec4 lantern;
 uniform float dusk;
 uniform float age;
 uniform int look;
+uniform float inlay=0.;
 varying vec3 local;
 varying float role;
 
@@ -83,6 +84,22 @@ void fragment() {
         float star=pow(.5+.5*sin(age*2.3+UV.y*21.+3.8*cos(16.*UV.x)),6.);
         rgb+=jewel*(motif.r*star*1.138+motif.g*(.139+.501*star))*embroider;
         rgb+=jewel*(id==6?1.5*pulse:rim*.261);
+    }
+    // The four court robes use the same bound attributes as the boutique,
+    // with an additional glint on seams linked to equipped armour.
+    if(look>=8){
+        float t=age*1.6+local.y*10.+cos(16.*UV.x+local.z);
+        float sweep=pow(.5+.5*cos(t),9.);
+        float lit_stitch=motif.r*embroider;
+        float wire=id==3?1.:.0;
+        rgb+=jewel*((wire*.21+lit_stitch)*(.15+inlay+.654*sweep)+rim*.12);
+        if(look==8)rgb+=jewel*motif.g*embroider*(.21+.87*sweep);
+        if(look==9)rgb+=vec3(1.,.19,.06)*pow(pulse,3.)*rim*.28;
+        if(look==10)rgb+=thread*rim*.146*(.5+.5*cos(t));
+        if(look==11){
+            float spark=pow(.5+.5*sin(35.*UV.x+13.*UV.y+age*3.8),12.);
+            rgb+=jewel*(id==6?1.186*pulse:motif.g*embroider*(.57+1.76*spark));
+        }
     }
     ALBEDO=clamp(rgb+aura*(.414*rim+.068*max(.0,-n.y)),vec3(.0),vec3(2.41));
 }

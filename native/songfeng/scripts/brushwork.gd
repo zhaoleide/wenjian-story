@@ -83,6 +83,50 @@ func ribbon(side: float) -> ArrayMesh:
 	return finish()
 
 
+# Folded rice paper. Red is the wing mask, green the face value, blue the ink.
+func fold(a: Vector3, b: Vector3, c: Vector3, paint: Color):
+	for p in [a, b, c]:
+		triangles.append(xyz.size())
+		xyz.append(p)
+		uv.append(Vector2(absf(p.x), p.z))
+		rgb.append(paint)
+
+
+func paper_crane() -> ArrayMesh:
+	var chest = Vector3(.0, .0, .193)
+	var back = Vector3(.0, .167, -.063)
+	var keel = Vector3(.0, -.103, -.074)
+	var tail = Vector3(.0, .282, -.781)
+	var neck = Vector3(.0, .447, .366)
+	var beak = Vector3(.0, .355, .665)
+	for sign0 in [-1., 1.]:
+		var root = Vector3(sign0 * .105, .053, -.126)
+		var inner = Vector3(sign0 * .165, .045, .014)
+		var edge = Vector3(sign0 * .684, .093, -.046)
+		var peak = Vector3(sign0 * .743, .111, -.221)
+		fold(chest, back, root, Color(0, .62, 0))
+		fold(root, keel, chest, Color(0, .36, .22))
+		fold(back, root, tail, Color(0, .97, .23))
+		fold(root, keel, tail, Color(0, .27, .57))
+		fold(back, chest, neck, Color(0, .67, .21))
+		fold(neck, chest, Vector3(sign0 * .042, .351, .273), Color(0, .43, .14))
+		fold(neck, beak, Vector3(sign0 * .044, .367, .338), Color(0, .85, .92))
+		fold(root, inner, chest, Color(0, .78, .21))
+		fold(root, peak, back, Color(1., .75, .06))
+		fold(inner, peak, root, Color(1., .83, .0))
+		fold(inner, edge, peak, Color(1., .51, .08))
+		for n in 8:
+			var u = float(n) / 8.
+			var tip = Vector3(sign0 * (.929 - .513 * u), .116, -.095 - u * .4)
+			var a = Vector3(sign0 * (.57 - .37 * u), .093, -.057 - u * .114)
+			var foot = a + Vector3(-sign0 * .147, -.02, -.046)
+			fold(a, tip, foot, Color(1., .79, .715 + u * .185))
+			fold(a, tip, tip + Vector3(sign0 * .023, .01, .018), Color(1., 1., .0))
+	var shape = finish()
+	shape.custom_aabb = AABB(Vector3(-1.4, -1.2, -1.), Vector3(2.8, 2.4, 2.))
+	return shape
+
+
 func steel(sections: Array, tone: Color, depth = .011):
 	for i in sections.size():
 		var v = sections[i]

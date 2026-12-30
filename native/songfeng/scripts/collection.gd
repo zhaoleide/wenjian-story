@@ -7,7 +7,17 @@ const PAGES = ["gear", "shelf", "realm", "arts", "journal", "fashion"]
 const TABS = ["随身", "图鉴", "境界", "修行", "妖录", "时装"]
 const SHORTCUTS = ["B", "I", "K", "N", "O", "9"]
 const HINTS = ["剑身与剑光", "护腕与指戒", "肩甲与外裳", "腰佩与流苏"]
-const NAMES = ["青玉簪与白绫长裙", "孔雀翎冠与碧羽披风", "丹凤金冠与朱羽长翎", "霜紫长发与月轮霞帔", "银发日冕与金乌羽翼"]
+const NAMES = [
+	"青玉簪与白绫长裙",
+	"孔雀翎冠与碧羽披风",
+	"丹凤金冠与朱羽长翎",
+	"霜紫长发与月轮霞帔",
+	"银发日冕与金乌披帛",
+	"雨青绣梅与双飞长帛",
+	"玄红战裙与流火短披",
+	"墨鹤云肩与月白大袖",
+	"霜发星冠与叠层雷绣"
+]
 const BENEFITS = ["攻击", "气血与减伤", "气血与减伤", "攻击与会心"]
 var training = preload("res://scripts/training.gd").new()
 var atelier = preload("res://scripts/atelier.gd").new()
@@ -21,6 +31,7 @@ var inscribing = false
 var order = []
 var look = 0
 var set_preview = false
+var layered = false
 var message = ""
 var hold = .0
 var ritual
@@ -33,7 +44,10 @@ var mid
 var right
 const WIDTH = 620.
 const RITE_TIME = 2.728
-const RITES = ["Idle", "Rites/Lotus", "Rites/Phoenix", "Rites/Moon", "Rites/Sun"]
+const RITES = (
+	["Idle", "Rites/Lotus", "Rites/Phoenix", "Rites/Moon", "Rites/Sun"]
+	+ preload("res://scripts/reflection.gd").TURNS
+)
 
 
 func open(hud, tab):
@@ -64,6 +78,7 @@ func select(tab):
 	if tab == "realm":
 		look = g.robe()
 	set_preview = false
+	layered = false
 	hold = .0
 	clear_ritual()
 	preview()
@@ -96,7 +111,8 @@ func preview():
 		else:
 			tiers[part] = grade
 			styles[part] = family
-		h.app.wardrobe.fit(g.robe(), tiers, styles)
+		var show_robe = layered or g.robe() < 5
+		h.app.wardrobe.fit(g.robe() if show_robe else 0, tiers, styles)
 		h.app.wardrobe.engrave(g, tiers, styles)
 	elif page == "realm":
 		h.app.wardrobe.fit(look, h.app.wardrobe.worn, g.families)
@@ -131,7 +147,15 @@ func celebrate():
 	ritual.awakening(look, app.camera.yaw)
 	shine = RITE_TIME
 	app.song.play("jade", .412, .832)
-	app.song.play(["gust", "gust", "quills", "rime", "verdict"][look], .217, .81)
+	(
+		app
+		. song
+		. play(
+			["gust", "gust", "quills", "rime", "verdict", "raincut", "blossom", "windfeather", "stormseal"][look],
+			.217,
+			.81
+		)
+	)
 
 
 func receive(id: String) -> bool:
@@ -196,6 +220,9 @@ func receive(id: String) -> bool:
 		grade = g.rarity[part]
 		family = g.families[part]
 		select("shelf")
+	elif page == "shelf" and id == "layer" and g.robe() >= 5:
+		layered = not layered
+		preview()
 	elif page == "shelf" and id.begins_with("school"):
 		family = int(id.right(1))
 		set_preview = false
@@ -258,6 +285,25 @@ func receive(id: String) -> bool:
 					else "已改为自动穿戴最高分的" + g.EQUIPMENT[part]
 				)
 			)
+	elif page == "realm" and id in ["duel", "duel_auto", "repeat_duel"]:
+		var i = look - 5 if id == "repeat_duel" else g.realm - 4
+		if (
+			shine <= 0.
+			and g.ascent.allowed(g, i)
+			and (
+				(id == "repeat_duel" and look <= g.realm and look >= 5)
+				or (id != "repeat_duel" and not g.ready())
+			)
+		):
+			app.resume_game()
+			app.challenge(i, id == "duel_auto")
+	elif page == "realm" and id == "lead":
+		if g.realm >= 4 and g.realm < 8 and not g.ready():
+			guide()
+	elif page == "realm" and id == "leave_duel":
+		if g.duel.active():
+			app.resume_game()
+			app.start(false, g.zone)
 	elif page == "realm" and id.begins_with("form"):
 		look = int(id.right(1))
 		clear_ritual()
@@ -268,7 +314,9 @@ func receive(id: String) -> bool:
 			celebrate()
 			flash(g.REALMS[look] + "    ·    " + g.ROBES[look] + "    ·    " + g.learned(look))
 	elif page == "realm" and id == "dress":
-		if look != g.robe() and g.wear_robe(look):
+		if (look != g.robe() or g.fashion.current >= 0) and g.wear_robe(look):
+			g.fashion.remove()
+			g.awakening.current = -1
 			app.profile.write(g)
 			preview()
 			app.song.play("jade", .277)
@@ -306,11 +354,15 @@ func draw():
 	h.shortcut("back", "返回", "Esc", 43, 53, 133.)
 	h.shortcut("night", "清晨" if h.app.profile.options.night else "月夜", "L", 191, 53, 111.)
 	h.words("拖动环视    滚轮缩放", 44, h.height - 56, 17, h.WHITE, h.TEXT, -1)
-	if g.fashion.current >= 0 and page in ["shelf", "realm", "gear"]:
+	if g.fashion.current >= 0 and page in ["shelf", "gear"]:
 		var title = g.fashion.NAMES[g.fashion.current]
 		h.words("已穿时装「" + title + "」    按 9 可脱下", 320, 53, 16, h.JADE, h.TEXT, -1)
+	if page == "shelf" and g.robe() >= 5:
+		h.shortcut("layer", "查看原装" if layered else "搭配法衣", "", 43, 108, 133.)
+		var note = "戒映金边，衣染内衬，佩染珠玉" if layered else "图鉴试穿    ·    暂隐法衣"
+		h.words(note, 194, 108, 16, h.WHITE, h.TEXT, -1)
 	var ghost = (
-		page == "realm" and look != g.robe()
+		page == "realm" and (look != g.robe() or g.fashion.current >= 0)
 		or (
 			page == "shelf"
 			and (set_preview or not g.gear[part] or g.rarity[part] != grade or g.families[part] != family)
@@ -751,80 +803,178 @@ func shelf():
 	forge_offer()
 
 
-func realm():
-	if look <= g.realm and look != g.robe():
-		h.words("只更换外观，保留境界、属性与剑诀。", left, top + 193, 17, h.DIM, h.TEXT, -1)
-		h.button("dress", "换上" + g.ROBES[look], Rect2(right - 193, top + 170, 193, 44), true, "", 19)
-	else:
-		var hint = "选择任意境界试穿，完成历练后可突破。"
-		if look > g.realm:
-			hint = "试穿中，突破至" + g.REALMS[look] + "后可穿戴。"
-		elif g.realm > 0:
-			hint = "已穿戴 " + g.ROBES[look] + "    ·    可换回已解锁的衣装"
-		h.words(hint, left, top + 193, 17, h.DIM, h.TEXT, -1)
-		if look > 0 and look == g.robe() and shine <= 0.:
-			h.button("replay", "重温突破", Rect2(right - 168, top + 170, 168, 44), false, "", 18)
-		else:
-			h.words("已突破    " + str(g.realm) + " / 4", right, top + 193, 17, h.JADE, h.HEAVY, 1)
-	for i in 5:
-		var c = Vector2(left + 57 + i * 126.5, top + 267)
-		var hot = h.zone("form" + str(i), Rect2(c - Vector2(57, 48), Vector2(114, 115)))
-		var tone = h.JADE if i <= g.realm else h.GOLD if i == g.realm + 1 else h.DIM
-		if i < 4:
-			h.stroke(c.x + 39, c.y, c.x + 87, c.y, Color(tone, .53), 1.2)
-			h.diamond(c.x + 63, c.y, 4., tone)
-		h.draw_circle(c, 35., Color("#17464b") if look == i else h.VOID)
-		h.draw_arc(c, 35, 0, TAU, 72, Color(tone, .85), 1.51, true)
-		if hot or i == look:
-			h.draw_arc(c, 39, 0, TAU, 72, h.GOLD, 1.43, true)
-			h.diamond(c.x, c.y - 39, 5., h.GOLD)
-		h.words(g.REALMS[i], c.x, c.y, 21, h.WHITE if i == look else tone, h.BRUSH)
-		h.words(
-			(
-				"当前境界"
-				if g.realm == i
-				else "穿戴中" if g.robe() == i else "已达成" if g.realm > i else str(g.LEVELS[i]) + " 级"
-			),
-			c.x,
-			c.y + 57,
-			16,
-			tone
-		)
-	var y = top + 410
-	h.slot(Rect2(left, y - 59, WIDTH, 118), Color("#102d33"), Color(h.GOLD, .421))
-	h.gradient(Rect2(left + 2, y - 54, WIDTH * .68, 108), Color(h.GOLD, .058), Color(h.VOID, .0))
-	h.words(g.ROBES[look], left + 21, y - 23, 26, h.GOLD, h.BRUSH, -1)
-	h.words(NAMES[look], left + 21, y + 20, 16, h.DIM, h.TEXT, -1)
-	var skill = 4 + look if look else 9
-	h.medallion(Vector2(left + 281, y), 30., h.ARTS, g.ICONS[skill])
-	h.draw_arc(Vector2(left + 281, y), 31., 0., TAU, 48, h.GOLD, 1.32, true)
-	h.words(g.learned(look) if look else "引雷诀、奔雷链", left + 332, y - 24, 21, h.WHITE, h.BRUSH, -1)
-	var keys = ["4 / 5", "Z / 6", "X / 7", "V", "G / 8"]
-	h.keycap(keys[look], right - 42, y - 23)
-	var detail = ["引雷挂印，雷链追敌并引爆", "莲华护体，化电突进斩击沿途敌人", "丹凤燎原，雷狱三震聚敌", "凝结寒月，冻结目标周围的妖灵", "剑阵合围，天罚三击引爆雷印"]
-	h.words(detail[look], left + 332, y + 19, 15, h.DIM, h.TEXT, -1)
-	if g.realm == 4:
-		h.studs(mid, top + 522, WIDTH * .5, 84.)
-		h.words("化 神 圆 满", mid, top + 522, 25, h.GOLD, h.BRUSH)
-		var progress = "等级已满" if g.level == 99 else "仍可提升至 99 级"
-		h.words("十四式已开    ·    三卷四十二招    ·    " + progress, mid, top + 575, 18, h.WHITE)
-		h.words(
-			"秘境通关   %d 次     ·     人间印   %d / 14" % [g.dungeon_wins, g.journal.total(false)],
-			mid,
-			top + 622,
-			18,
-			h.JADE
-		)
-		var note = "集齐十三印，78 级进入龙渊禁地"
-		if g.journal.cleared():
-			note = (
-				"人间已平    ·    天劫印 %d / 14" % g.journal.total(true)
-				if g.level >= 85
-				else "人间已平    ·    85 级开启天劫"
+func high_realm():
+	var r = g.realm
+	var i = r - 4
+	if r == 8:
+		h.studs(mid, top + 508, WIDTH * .5, 92.)
+		h.words("九 境 圆 满", mid, top + 508, 26, h.GOLD, h.BRUSH)
+		for n in 4:
+			var x = left + 79 + n * 154
+			var tone = g.Ascent.TONES[n]
+			h.words(g.Ascent.NAMES[n], x, top + 567, 24, tone, h.BRUSH)
+			h.words(
+				"%d 胜    %.1f 秒" % [g.ascent.wins[n], .1 * g.ascent.best[n]],
+				x,
+				top + 610,
+				16,
+				h.WHITE,
+				h.HEAVY
 			)
-		h.words(note, mid, top + 672, 18, h.GOLD)
-		h.button("journal", "人间妖录", Rect2(left + 42, top + 724, 245, 45), false, "O", 18)
-		h.button("map", "历练引路", Rect2(right - 287, top + 724, 245, 45), true, "M", 18)
+		h.words("穿上对应境界的衣装后，可重温突破或再战剑影。", mid, top + 671, 18, h.DIM)
+		h.button("journal", "人间妖录", Rect2(left + 37, top + 722, 254, 47), false, "O", 18)
+		h.button("map", "历练引路", Rect2(right - 291, top + 722, 254, 47), true, "M", 18)
+		return
+	h.words("历练    ·    " + g.DUTIES[r], left, top + 505, 22, h.GOLD, h.BRUSH, -1)
+	h.words("下一境    " + g.REALMS[r + 1], right, top + 505, 19, h.WHITE, h.BRUSH, 1)
+	h.stroke(left, top + 529, right, top + 529, Color(h.GOLD, .36))
+	var goals = g.ascent.tasks(g, i)
+	for k in goals.size():
+		var label = goals[k][0]
+		var done = goals[k][1]
+		var y = top + 559 + k * (36 if goals.size() == 4 else 46)
+		h.diamond(left + 9, y, 5., h.JADE if done else h.FAWN)
+		h.words(label, left + 28, y, 17, h.WHITE, h.TEXT, -1)
+		var end = k == goals.size() - 1
+		var value = (
+			"最快 %.1f 秒" % (g.ascent.best[i] * .1)
+			if end and done
+			else "已完成" if done else "限时 %d 秒" % g.Ascent.LIMITS[i] if end else "进行中"
+		)
+		h.words(value, right, y, 16, h.JADE if done else h.GOLD, h.TEXT, 1)
+	h.stroke(left, top + 698, right, top + 698, Color(h.GOLD, .23))
+	h.words(
+		g.ROBES[r + 1] + "    ·    " + g.Ascent.ARTS[i], left, top + 733, 19, g.Ascent.TONES[i], h.BRUSH, -1
+	)
+	h.words("突破灵玉 +%d    ·    首胜必得仙品" % g.REWARDS[r], left, top + 767, 16, h.DIM, h.TEXT, -1)
+	if g.ready():
+		h.button("ascend", "突破" + g.REALMS[r + 1], Rect2(right - 213, top + 721, 213, 56), true, "回车", 20)
+	elif g.ascent.allowed(g, i):
+		if shine <= 0.:
+			h.button("duel", "亲自试剑", Rect2(right - 319, top + 721, 156, 56), false, "回车", 17)
+			h.button("duel_auto", "自动试剑", Rect2(right - 151, top + 721, 151, 56), true, "U", 18)
+		else:
+			h.words("突破中", right - 89, top + 744, 20, h.JADE, h.BRUSH)
+	else:
+		h.button("lead", destination_for_trial()[2], Rect2(right - 210, top + 721, 210, 56), true, "", 19)
+
+
+func destination_for_trial() -> Array:
+	var r = g.realm
+	if g.level < g.LEVELS[r + 1]:
+		return ["map", Atlas.next_stop(g), "历练升级"]
+	match r:
+		4:
+			if not g.journal.wins[7]:
+				return ["map", Atlas.port(7), "前往惊雷原"]
+			return ["map", Atlas.port(12), "前往地宫"]
+		5:
+			return ["hunts", g.hunts.wins.find(0), "追踪星灾"]
+		6:
+			if not g.journal.cleared():
+				return ["map", Atlas.next_stop(g), "收集人间印"]
+			return ["hunts", 3, "前往天关"]
+		7:
+			if not g.story.victories[0]:
+				return ["story", 1, "前往归灯"]
+			return ["hunts", g.hunts.wins.find(0), "挑战天关"]
+	return ["map", Atlas.next_stop(g), "历练引路"]
+
+
+func guide():
+	var info = destination_for_trial()
+	var app = h.app
+	app.resume_game()
+	match info[0]:
+		"hunts":
+			app.open_panel("hunts")
+			h.starboard.choose(app, info[1])
+		"story":
+			app.open_panel("story")
+			h.folio.choose_tab(g, info[1])
+		"map":
+			app.chart(info[1])
+
+
+func realm():
+	var matching = g.fashion.current < 0 and look == g.robe()
+	if g.duel.active():
+		h.shortcut("leave_duel", "退出试剑", "", 317, 53, 124)
+	if look <= g.realm and not matching:
+		if look >= 5:
+			h.words("试穿    ·    " + g.ROBES[look], left, top + 192, 17, h.DIM, h.TEXT, -1)
+			h.button("repeat_duel", "再战剑影", Rect2(right - 329, top + 170, 122, 43), false, "", 17)
+		else:
+			h.words("外观可随时换回，保留境界与剑诀。", left, top + 192, 17, h.DIM, h.TEXT, -1)
+		h.button("dress", "换上" + g.ROBES[look], Rect2(right - 193, top + 170, 193, 43), true, "", 19)
+	else:
+		var hint = "已穿戴  " + g.ROBES[look] if matching else "试穿中    ·    " + g.REALMS[look] + "境可穿戴"
+		h.words(hint, left, top + 192, 17, h.DIM, h.TEXT, -1)
+		if look > 0 and matching and shine <= 0.:
+			if look >= 5:
+				h.button("repeat_duel", "再战剑影", Rect2(right - 257, top + 170, 121, 43), false, "", 17)
+			h.button("replay", "重温突破", Rect2(right - 124, top + 170, 124, 43), false, "", 17)
+		else:
+			h.words("已突破    " + str(g.realm) + " / 8", right, top + 192, 17, h.JADE, h.HEAVY, 1)
+	# Two reading lines: five initial techniques, four lifelong follow-ups.
+	for i in 9:
+		var row = i >= 5
+		var w = 149. if row else 117.
+		var j = i - 5 if row else i
+		var cell = Rect2(
+			left + ((WIDTH - w) / float(3 if row else 4)) * j, top + (283 if row else 224), w, 51.
+		)
+		var hot = h.zone("form" + str(i), cell)
+		var c = cell.get_center()
+		var tone = h.JADE if i <= g.realm else h.GOLD if i == g.realm + 1 else h.DIM
+		var active = look == i or hot
+		h.slot(
+			cell,
+			Color("#18404b") if active else Color("#102832"),
+			Color(h.GOLD if active else tone, 1. if active else .361),
+			8
+		)
+		h.words(g.REALMS[i], cell.position.x + 33, c.y, 21, h.WHITE if active else tone, h.BRUSH)
+		var status = (
+			"本境"
+			if i == g.realm
+			else (
+				"穿戴"
+				if g.robe() == i and g.fashion.current < 0
+				else "已得" if i < g.realm else "%d级" % g.LEVELS[i]
+			)
+		)
+		if i == g.realm + 1 and g.ready():
+			status = "可升"
+		h.words(status, cell.end.x - (36 if row else 29), c.y, 15, tone, h.HEAVY)
+		if row:
+			h.diamond(c.x - 2, c.y, 3.2, g.Ascent.TONES[i - 5] if i <= g.realm + 1 else h.DIM)
+		if look == i:
+			h.diamond(c.x, cell.end.y, 4., h.GOLD)
+	var y = top + 408
+	h.slot(Rect2(left, y - 57, WIDTH, 115), Color("#102d33"), Color(h.GOLD, .421))
+	h.gradient(Rect2(left + 2, y - 54, WIDTH * .68, 108), Color(h.GOLD, .058), Color(h.VOID, .0))
+	h.words(g.ROBES[look], left + 21, y - 22, 26, h.GOLD, h.BRUSH, -1)
+	h.words(NAMES[look], left + 21, y + 19, 16, h.DIM, h.TEXT, -1)
+	if look >= 5:
+		h.medallion(Vector2(left + 281, y), 30., h.LINEAGE, look - 5)
+	else:
+		var skill = [9, 5, 6, 7, 8][look]
+		h.medallion(Vector2(left + 281, y), 30., h.ARTS, g.ICONS[skill])
+	h.draw_arc(Vector2(left + 281, y), 31., 0., TAU, 48, h.GOLD, 1.32, true)
+	h.words(g.learned(look) if look else "引雷诀、奔雷链", left + 332, y - 23, 21, h.WHITE, h.BRUSH, -1)
+	var keys = ["4 / 5", "Z / 6", "X / 7", "V", "G / 8"]
+	if look >= 5:
+		h.words("被动", right - 42, y - 23, 16, g.Ascent.TONES[look - 5], h.HEAVY)
+	else:
+		h.keycap(keys[look], right - 42, y - 23)
+	var detail = (
+		["引雷挂印，雷链追敌并引爆", "莲华护体，化电突进斩击沿途敌人", "丹凤燎原，雷狱三震聚敌", "凝结寒月，冻结目标周围的妖灵", "剑阵合围，天罚三击引爆雷印"]
+		+ g.Ascent.DETAILS
+	)
+	h.words(detail[look], left + 332, y + 19, 15, h.DIM, h.TEXT, -1)
+	if g.realm >= 4:
+		high_realm()
 		return
 	var r = g.realm
 	h.words("历练    ·    " + g.DUTIES[r], left, top + 511, 22, h.GOLD, h.BRUSH, -1)

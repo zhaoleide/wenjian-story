@@ -13,6 +13,13 @@ void vertex(){
     vec3 pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     float distance0=distance(pos,CAMERA_POSITION_WORLD);
     float lod=1.-smoothstep(reach*.715,reach,distance(root,CAMERA_POSITION_WORLD));
+    // Fold whole stalks down smoothly along the line from the lens to
+    // the hem. Use the plant pivot so petals never tear away from stems.
+    vec3 axis=traveler+vec3(0.,.43,0.)-CAMERA_POSITION_WORLD;
+    float u=clamp(dot(root-CAMERA_POSITION_WORLD,axis)/max(.01,dot(axis,axis)),.0,1.);
+    vec3 gap=root-(CAMERA_POSITION_WORLD+u*axis);
+    gap.y*=.66;
+    lod*=smoothstep(.71,1.78,length(gap));
     vec3 delta=pos-traveler;
     float flatten=(1.-smoothstep(.224,1.117,length(delta.xz)))*(1.-smoothstep(.4,2.6,abs(delta.y)));
     float wave=sin(pos.x*.661+pos.z*.889+breeze*1.71);

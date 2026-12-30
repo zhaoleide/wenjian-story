@@ -75,6 +75,8 @@ static func apply(g, s, slot: int, beat: int, discharge: bool, dir: Vector2):
 			if big:
 				g.hazards.clear()
 			effect(g, s, "sunder")
+			if g.realm >= 7 and slot >= 0 and beat >= 0:
+				g.lineage.prompt(g, 2, s)
 			return
 	if big or s.guard > .0 or s.broken > .0 or s.immune_control > .0 or slot < 0 or beat < 0:
 		return

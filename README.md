@@ -6,7 +6,11 @@
 
 **[下载《松风台》Mac 最新试玩包](https://github.com/zhaoleide/wenjian-story/releases/latest/download/Wenjian-Songfeng-macOS.zip)** · [历次发布](https://github.com/zhaoleide/wenjian-story/releases) · [安装与操作](native/README.md)
 
-**《松风台》1.4.0 · 单人离线 · 星灾天关**
+**《松风台》1.5.0 · 单人离线 · 九境问心**
+
+标题按 **5** 直接试[九境问心](native/README.md#九境问心)。用 99 级化神剑修连过四道问心试剑，首胜后按 **K → 回车** 突破。等演出结束，再按 **U** 自动挑战下一位。按 **Esc → 结束试玩** 回到原角色，试玩不会写入存档。
+
+[![绯樱渡、惊雷原、白鹿雪岭和赤砂谷的四位问心剑影](native/screens/four-mirrors.webp)](native/README.md#九境问心)
 
 标题按 **4**，跟随 96 级剑修在惊雷原迎战叩雷神牛。按 **F5** 打开[星灾天关](native/README.md#星灾天关)，选 **6** 再按 **U** 连战四位首领。正式角色可以收集四种星珏，用同款升阶。
 

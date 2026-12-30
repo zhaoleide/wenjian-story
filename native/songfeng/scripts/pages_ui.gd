@@ -79,6 +79,8 @@ static func guidance(g, i: int) -> Array:
 	var name0 = Atlas.ROUTES[route]
 	match i:
 		0:
+			if g.journal.cleared() and g.realm >= 4:
+				return homeward(g)
 			if g.ready():
 				return [
 					"境界已满，前往突破",
@@ -87,8 +89,14 @@ static func guidance(g, i: int) -> Array:
 					"realm",
 					"查看突破"
 				]
-			if g.journal.cleared():
-				return homeward(g)
+			if g.realm >= 4 and g.realm < 8 and g.ascent.allowed(g, g.realm - 4):
+				return [
+					"问心试剑    ·    " + g.REALMS[g.realm + 1],
+					"历练已完成，可在境界页挑战对应剑影。",
+					"亲自试剑或按 U 自动试剑，首胜必得仙品。",
+					"realm",
+					"前往试剑"
+				]
 			if g.realm < 4:
 				var r = g.realm
 				var level = g.LEVELS[r + 1]

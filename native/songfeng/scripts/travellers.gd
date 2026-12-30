@@ -81,7 +81,12 @@ func actor(app, id: int):
 func configure(app):
 	var q = app.profile.options.quality
 	var district = app.game.zone
-	if app.camera_mode == "home" or not app.profile.options.visitors or district in Atlas.DUNGEONS:
+	if (
+		app.camera_mode == "home"
+		or not app.profile.options.visitors
+		or district in Atlas.DUNGEONS
+		or app.game.duel.active()
+	):
 		if zone >= 0:
 			clear()
 		hide()

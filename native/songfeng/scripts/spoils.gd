@@ -15,7 +15,7 @@ static func experience(g, species: int) -> int:
 	if g.arts.meals[1] > 0:
 		bonus += .35
 	var base = BASE[species] + power * [3, 3, 9, 6, 7][species]
-	if g.incursion.active():
+	if g.isolated():
 		base = (620 + power * 31) if species == 2 else 33 + power * 3
 	elif g.rite.active():
 		base = g.rite.base_experience(g, g.rite.stage)
@@ -33,6 +33,8 @@ static func experience(g, species: int) -> int:
 static func grade(g, species: int) -> int:
 	var roll = g.random.randf()
 	if species == 2:
+		if g.duel.active():
+			return 4 if not g.ascent.wins[g.duel.index] or roll < .274 else 3
 		if g.incursion.active():
 			if g.incursion.complete() and (g.incursion.index >= 3 or g.hunts.wins[g.incursion.index] == 0):
 				return 4
@@ -80,7 +82,7 @@ static func award(g, s):
 	var wish = g.journal.target(g.zone)
 	if (
 		leader
-		and not g.incursion.active()
+		and not g.isolated()
 		and not g.wild.special()
 		and wish >= 0
 		and g.journal.remaining(g.zone, g.journal.ordeal) == 1
@@ -94,13 +96,17 @@ static func award(g, s):
 		level = mini(level, g.stage + 4)
 	if g.journal.ordeal:
 		level = g.level + 12
-	if g.incursion.active():
+	if g.duel.active():
+		level = g.tier()
+	elif g.incursion.active():
 		level = mini(g.level, g.tier()) + maxi(0, g.incursion.index - 2) * 4
 	level += g.wild.bonus()
 	var base = level * 3 + rank * (4 + floori(level * .1)) + (9 if Atlas.dungeon(g.zone) else 0)
 	if leader or rare:
 		base += 8 + floori(level * .162)
-		if g.incursion.active():
+		if g.duel.active():
+			base += 18 + g.duel.index * 16
+		elif g.incursion.active():
 			base += g.incursion.index * 8
 		elif g.journal.ordeal:
 			base += g.random.randi_range(37, 95)

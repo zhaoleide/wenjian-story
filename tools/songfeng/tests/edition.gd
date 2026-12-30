@@ -2,9 +2,22 @@ extends "controls.gd"
 
 
 func run():
-	check(ProjectSettings.get_setting("application/config/version") == "1.4.0", "release version")
+	check(ProjectSettings.get_setting("application/config/version") == "1.5.0", "release version")
 	check(ProjectSettings.get_setting("rendering/rendering_device/driver.macos") == "metal", "Mac driver")
 	for path in [
+		"art/Beyond.glb",
+		"art/Lineage.png",
+		"scripts/introduction.gd",
+		"scripts/ascension.gd",
+		"scripts/duel.gd",
+		"scripts/lineage.gd",
+		"scripts/reflection.gd",
+		"scripts/meridian.gd",
+		"shaders/fold.gdshader",
+		"art/Silk/Beyond5.png",
+		"art/Silk/Beyond6.png",
+		"art/Silk/Beyond7.png",
+		"art/Silk/Beyond8.png",
 		"art/Stage/Islet.glb",
 		"art/Stage/Drummer.glb",
 		"art/Stage/Cinnabar.glb",
@@ -153,6 +166,10 @@ func run():
 		"scripts/runes.gd",
 		"shaders/corona.gdshader",
 		"sound/splinter.wav",
+		"sound/raincut.wav",
+		"sound/blossom.wav",
+		"sound/windfeather.wav",
+		"sound/stormseal.wav",
 		"sound/prize.wav",
 		"scripts/tempest.gd",
 		"scripts/filament.gd",

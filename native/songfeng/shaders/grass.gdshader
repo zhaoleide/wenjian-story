@@ -46,7 +46,7 @@ void vertex(){
 	sway.y=-flatten*.196;
 	vec3 bend=inverse(mat3(MODEL_MATRIX))*sway;
 	VERTEX+=bend*(fit*fit);
-	VERTEX.y*=stubble;
+	VERTEX.y*=stubble*smoothstep(.61,1.684,faraway);
 	dust=faraway;
 }
 void fragment(){ALBEDO=paint;}
