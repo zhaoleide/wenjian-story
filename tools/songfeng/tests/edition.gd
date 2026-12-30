@@ -2,12 +2,53 @@ extends "controls.gd"
 
 
 func run():
-	check(ProjectSettings.get_setting("application/config/version") == "1.7.0", "release version")
+	check(ProjectSettings.get_setting("application/config/version") == "1.8.0", "release version")
 	check(ProjectSettings.get_setting("rendering/rendering_device/driver.macos") == "metal", "Mac driver")
 	for z in [1, 2, 4, 5, 6, 8, 9]:
 		check(ResourceLoader.exists("res://art/Province%d.scn" % z), "packaged terrain " + str(z))
 		check(ResourceLoader.exists("res://art/Relief%d.webp" % z), "packaged map " + str(z))
+	check(FileAccess.file_exists("res://art/SkyHosts.json"), "celestial bestiary")
+	for i in 6:
+		check(ResourceLoader.exists("res://art/Courts/Celestial%d.webp" % i), "sky atlas " + str(i))
+	for i in 3:
+		check(ResourceLoader.exists("res://art/Courts/Sky%d.png" % i), "sky inlay " + str(i))
+		check(ResourceLoader.exists("res://art/Robes/Set%d.glb" % (10 + i)), "sky set " + str(i))
+	for i in range(8, 12):
+		check(ResourceLoader.exists("res://art/Silk/Look%d.glb" % i), "sky costume " + str(i))
 	for path in [
+		"scripts/firmament.gd",
+		"scripts/immortal.gd",
+		"scripts/skyrider.gd",
+		"scripts/mandate.gd",
+		"scripts/aerie.gd",
+		"scripts/sky_mesh.gd",
+		"scripts/skyline.gd",
+		"scripts/sky_weather.gd",
+		"scripts/sky_chart.gd",
+		"scripts/decree.gd",
+		"scripts/cloud_letters.gd",
+		"scripts/postcard.gd",
+		"scripts/sky_post.gd",
+		"shaders/skyway.gdshader",
+		"shaders/stratus.gdshader",
+		"shaders/porphyry.gdshader",
+		"shaders/wishlight.gdshader",
+		"art/Courts/Nimbus.png",
+		"art/Stage/AetherBase.glb",
+		"art/Stage/AetherNeedle.glb",
+		"art/Stage/CloudCourier.glb",
+		"art/Stage/FrostBank.glb",
+		"art/Stage/FulguriteBank.glb",
+		"art/Stage/HighLamp.glb",
+		"art/Stage/JadeRail.glb",
+		"art/Stage/PeachBank.glb",
+		"art/Stage/PhoenixWay.glb",
+		"art/Stage/StarPavilion.glb",
+		"art/Stage/StormEye.glb",
+		"art/Stage/SunPalace.glb",
+		"art/Stage/SunWheel.glb",
+		"art/Stage/WinterJian.glb",
+		"art/Stage/WishLamp.glb",
 		"scripts/provinces.gd",
 		"scripts/district.gd",
 		"scripts/wards.gd",
