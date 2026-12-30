@@ -229,6 +229,9 @@ func prepare_labels(g, c):
 		Rect2(c + Vector2(284., -258.), Vector2(42., 62.))
 	]
 	occupied.append(Rect2(c + g.pos * SCALE - Vector2(14., 14.), Vector2(28., 28.)))
+	for span in spans(g.zone):
+		var deck = Rect2(c + span[0] * SCALE, (span[1] - span[0]) * SCALE)
+		occupied.append(deck.abs().grow(6.))
 	pins.clear()
 	for i in S.EYE + 1:
 		var p = c + g.wild.location(g.zone, i) * SCALE

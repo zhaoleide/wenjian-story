@@ -20,7 +20,7 @@ func run():
 		w.book(z).wins[0] = 1
 		w.book(z).timer = 0.
 		w.waits[z] = 0.
-		app.start(false, z)
+		app.start(false, z, Vector2(0, -12) if z == 6 else Vector2.INF)
 		key(KEY_Y)
 		await refresh()
 		check(app.mode == "explore", "open map " + str(z))
@@ -47,6 +47,10 @@ func run():
 			for rect in boxes.values():
 				check(not used.any(func(d): return d.intersects(rect)), "legible place name " + str(z))
 				used.append(rect)
+				for span in spans:
+					var origin = Vector2(h.cx - 232, h.cy - 11)
+					var road = Rect2(origin + span[0] * s.chart.SCALE, (span[1] - span[0]) * s.chart.SCALE)
+					check(not road.abs().grow(5.).intersects(rect), "keep bridges visible " + str(z))
 				for pin in pins:
 					check(not rect.intersects(pin.rect.grow(-3.)), "pin and label separate " + str(z))
 		if pins.size() != 21:
